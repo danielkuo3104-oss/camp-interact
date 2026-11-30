@@ -421,7 +421,51 @@ var Puzzle = (function () {
     var full4 = M.wheel && !M.done && (M.keys || []).length >= (M.need || 4);
     if (full4) setTimeout(function () { if (med && med.root === root) summon(false); }, 900);
     if (M.done) laterScene();   // 後四把：影子
+    coach(med);
     if (M.scroll && !M.done && !scrollSeen()) setTimeout(function () { if (med && med.root === root) scrollOpen(true); }, full4 ? 0 : 500);   // 第一次進中世紀：捲軸開場
+  }
+  /* 卡關提示（Daniel 11/30）
+   *   很久沒打開鑰匙庫：袋子輕輕晃、下面冒一句話（點了就打開）
+   *   八把都集齊、過了好一陣子還沒進工業：提醒轉輪還有一句話沒有應驗，按鈕直接打開「轉輪的話」 */
+  var GAL_IDLE = 75000, GAL_AGAIN = 150000, STUCK = 180000, STUCK_AGAIN = 240000;
+  function coach(cur) {
+    var t0 = Date.now(); cur.lastGal = t0; cur.tipAt = 0;
+    var iv = setInterval(function () {
+      if (med !== cur || !cur.root.isConnected) { clearInterval(iv); return; }
+      if (cur.busy || cur.gal || cur.wheel || cur.scroll || cur.tip || cur.demo) return;
+      var now = Date.now(), M = cur.M, all = allKeys(M);
+      if (!all.length || stage() >= 6) return;
+      if (M.done && all.length >= 8) {
+        var t8 = all8At(now);
+        if (now - t8 < STUCK || now - t0 < 15000 || now - cur.tipAt < STUCK_AGAIN || !(M.next && M.next.length)) return;
+        cur.tipAt = now;
+        tipShow(cur, '轉輪留下的三句話，還有一句在等你兌現。', '⚙ 再聽一次轉輪的話', function () { gallery('said'); });
+        return;
+      }
+      if (now - cur.lastGal < GAL_IDLE || now - cur.tipAt < GAL_AGAIN) return;
+      cur.tipAt = now;
+      tipShow(cur, '袋子裡的鑰匙好像在低語……點開聽聽看', null, function () { gallery(); });
+    }, 4000);
+  }
+  /** 第一次看到八把都集齊的時間（存不了就從這次進來算） */
+  function all8At(now) {
+    var k = 'ia_pz_all8_' + E.camp, v = 0;
+    try { v = +localStorage.getItem(k) || 0; if (!v) localStorage.setItem(k, String(now)); } catch (e) {}
+    if (!v) { v = now; }
+    return v;
+  }
+  function tipShow(cur, text, btn, fn) {
+    var t = el('div', 'pz-tip'), p = el('p', '', text); t.appendChild(p);
+    if (btn) { var b = el('button', 'pz-tip-btn', btn); b.type = 'button'; t.appendChild(b); }
+    t.onclick = function (e) { e.stopPropagation(); tipOff(cur); if (fn) fn(); };
+    cur.root.appendChild(t); cur.tip = t; cur.tray.classList.add('pz-tray-call');
+    tone(587, 900, 'triangle', 0.025); buzz(10);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { t.classList.add('on'); }); });
+    t.tm = setTimeout(function () { tipOff(cur); }, btn ? 12000 : 8000);
+  }
+  function tipOff(cur) {
+    var t = cur && cur.tip; if (!t) return; cur.tip = null; clearTimeout(t.tm);
+    cur.tray.classList.remove('pz-tray-call'); t.classList.remove('on'); setTimeout(function () { t.remove(); }, 500);
   }
   /** 已經在城堡看過恢復彩色的鑰匙（只是動畫要不要再跑；存不了就每次都跑） */
   function seenKeys() { try { return JSON.parse(localStorage.getItem('ia_pz_seen_' + E.camp) || '[]'); } catch (e) { return []; } }
@@ -546,6 +590,7 @@ var Puzzle = (function () {
         if (nx && k.id === 'light' && nx.how === 'aim') c.classList.add('pz-glowkey');   // 光：可以拖出去照
         if (nx && k.id === 'water' && nx.how === 'drip') { c.classList.add('pz-drip'); c.appendChild(el('i', 'pz-drip-dot')); }   // 地吟唱完，水鑰匙開始滴水
         if (M.done) toolDrag(c, k);
+        if (nx && toolOf(k.id) && !(med.demoed || {})[k.id]) autoDemo(k);
       }
       t.appendChild(c);
     }
@@ -554,6 +599,18 @@ var Puzzle = (function () {
       if (Date.now() < (med.noTap || 0)) return;   // 剛拖完或剛打開（同一下的 click）：不要再開一次
       gallery();
     };
+  }
+  /** 光／水第一次能拖的時候：等畫面安靜下來自己示範一次 */
+  function autoDemo(k) {
+    var cur = med; cur.demoed = cur.demoed || {}; cur.demoed[k.id] = true;
+    (function wait(n) {
+      setTimeout(function () {
+        if (med !== cur) return;
+        if ((cur.busy || cur.gal || cur.scroll || cur.wheel) && n < 40) { wait(n + 1); return; }
+        var p = cur.tray.querySelector('[data-k="' + k.id + '"]');   // 袋子可能重畫過：找現在那一格
+        if (p && toolOf(k.id)) dragDemo(p, k);
+      }, 1500);
+    })(0);
   }
   /** 所有拿到的鑰匙（前四把＋後四把） */
   function allKeys(M) {
@@ -575,7 +632,11 @@ var Puzzle = (function () {
   function wordEl(w) {
     var d = el('div', 'pz-word'), im = el('img'); im.src = w.src; im.alt = ''; im.draggable = false; d.appendChild(im);
     if (w.w && w.h) d.style.aspectRatio = w.w + ' / ' + w.h;
-    if (w.glow) { var g = el('i', 'pz-glow'); g.style.left = pct(w.glow[0]); g.style.width = pct(w.glow[1] - w.glow[0]); d.appendChild(g); }
+    if (w.glow) {   // 同一張圖疊一層、只留那個字母，再用 drop-shadow 發光：光跟著字形走，不是一顆橢圓（Daniel 11/30）
+      var g = el('i', 'pz-glow'), gi = el('img'); gi.src = w.src; gi.alt = ''; gi.draggable = false;
+      gi.style.webkitClipPath = gi.style.clipPath = 'inset(0 ' + pct(1 - w.glow[1]) + ' 0 ' + pct(w.glow[0]) + ')';
+      g.appendChild(gi); d.appendChild(g);
+    }
     return d;
   }
 
@@ -592,6 +653,17 @@ var Puzzle = (function () {
     var b = el('button', 'pz-shadow'); b.type = 'button'; b.setAttribute('aria-label', '一個影子');
     b.style.left = pct(c.at[0]); b.style.top = pct(c.at[1]); b.style.width = pct(c.at[2]);
     var im = el('img'); im.src = c.src; im.alt = ''; im.draggable = false; b.appendChild(im);
+    // 影子到處飄（Daniel 11/30）：在地面一帶慢慢遊走，換方向時轉身
+    var x0 = c.at[0];
+    function roam() {
+      if (!b.isConnected || b.classList.contains('pz-shadow-go')) return;
+      var nx = 0.14 + Math.random() * 0.72, ny = 0.62 + Math.random() * 0.3;
+      if (Math.abs(nx - x0) < 0.12) nx = nx < 0.5 ? nx + 0.25 : nx - 0.25;   // 每次都走遠一點，看得出在動
+      b.classList.toggle('pz-shadow-l', nx < x0); x0 = nx;
+      b.style.left = pct(nx); b.style.top = pct(ny);
+      setTimeout(roam, 5200 + Math.random() * 2600);
+    }
+    if (!reduced()) setTimeout(roam, 2600);
     b.onclick = function (e) {
       e.stopPropagation();
       if (!med || med.busy || med.gal || b.classList.contains('pz-shadow-go')) return;
@@ -672,14 +744,28 @@ var Puzzle = (function () {
     }
     c.onpointerup = c.onpointercancel = function () {
       if (!g) return;
-      if (!moved) { stop(false); med.noTap = Date.now() + 500; gallery(); return; }
+      if (!moved) { stop(false); med.noTap = Date.now() + 500; dragDemo(c, k, true); return; }   // 點一下光／水：示範要拖出來（不是打開鑰匙庫，Daniel 11/30）
       stop(true);
     };
   }
+  /** 示範「按住拖出來」：鑰匙的影子從袋子滑出來、手指跟著往下，加一句話（點一下光／水，或第一次能用的時候自己播） */
+  function dragDemo(c, k, tapped) {
+    if (!med || med.demo || !c.isConnected) return;
+    var cur = med, r = c.getBoundingClientRect();
+    var d = el('div', 'pz-demo'); d.style.left = (r.left + r.width / 2) + 'px'; d.style.top = (r.top + r.height / 2) + 'px';
+    var gh = el('img', 'pz-demo-key'); gh.src = k.src; gh.alt = ''; gh.draggable = false; d.appendChild(gh);
+    d.appendChild(el('i', 'pz-demo-path'));
+    d.appendChild(el('i', 'pz-demo-hand', '☝'));
+    d.appendChild(el('p', 'pz-demo-cap', k.id === 'light' ? '按住光不放，把它拖出袋子' : '按住水不放，把它拖出袋子'));
+    cur.root.appendChild(d); cur.demo = d;
+    if (tapped) { buzz(8); tone(523, 500, 'triangle', 0.02); }
+    setTimeout(function () { d.remove(); if (cur.demo === d) cur.demo = null; }, 3400);
+  }
   /** 鑰匙展示：黑底，收集到的鑰匙漂浮著；點一把飛到中央、亮出藝術字；中央的暗再點一下會翻面（背面是光） */
-  function gallery() {
+  function gallery(mode) {
     if (!med || med.gal || med.busy || med.wheel || med.scroll) return;
     var cur = med, M = cur.M, all = allKeys(M); if (!all.length) return;
+    cur.lastGal = Date.now(); tipOff(cur);
     var g = el('div', 'pz-gal'), word = el('div', 'pz-gal-word'), sel = null;
     var lightC = (M.chain || []).filter(function (c) { return c.id === 'light'; })[0];
     var x = el('button', 'pz-gal-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '收起'); x.onclick = function (e) { e.stopPropagation(); shut(); };
@@ -701,10 +787,11 @@ var Puzzle = (function () {
     var said = null;
     if (M.done && M.next && M.next.length) {
       said = el('div', 'pz-gal-said');
-      M.next.forEach(function (t, i) { var q = el('p', '', t); if ((i === 1 && all.length >= 8) || (i === 2 && stage() >= 6)) q.classList.add('pz-dim'); said.appendChild(q); });
+      M.next.forEach(function (t, i) { var q = el('p', '', t); if (i === 0 || (i === 1 && all.length >= 8) || (i === 2 && stage() >= 6)) q.classList.add('pz-dim'); said.appendChild(q); });   // 第 1 句（門只開了一半）解開時就發生了
       var sb = el('button', 'pz-gal-saybtn', '⚙ 轉輪的話'); sb.type = 'button';
       sb.onclick = function (e) { e.stopPropagation(); if (sel) unpick(); var on2 = !g.classList.contains('pz-gal-saying'); g.classList.toggle('pz-gal-saying', on2); sb.classList.toggle('on', on2); if (on2) tone(392, 900, 'triangle', 0.025); };
       g.appendChild(said); g.appendChild(sb);
+      if (mode === 'said') { g.classList.add('pz-gal-saying'); sb.classList.add('on'); }
     }
     g.onclick = function () { if (g.classList.contains('pz-gal-saying')) { g.classList.remove('pz-gal-saying'); var b2 = g.querySelector('.pz-gal-saybtn'); if (b2) b2.classList.remove('on'); return; } if (sel) unpick(); else shut(); };
     cur.root.appendChild(g); cur.gal = g;
@@ -769,10 +856,16 @@ var Puzzle = (function () {
       b.onclick = function (e) { e.stopPropagation(); show(t.id, true); };   // 每次切過去都重新浮現一次（點一下跳到結尾）
       bar.appendChild(b);
     });
+    if (cur.M.spell) {   // 集齊八把：字母可以收起來看原本的內容，再點「✦」叫回來（Daniel 11/30）
+      var sp = el('button', 'pz-tab pz-spell-btn', '✦'); sp.type = 'button'; sp.setAttribute('aria-label', '字母');
+      sp.onclick = function (e) { e.stopPropagation(); if (sc.spellToggle) sc.spellToggle(); };
+      bar.appendChild(sp);
+    }
     var fold = el('button', 'pz-tab pz-fold-btn', '收起'); fold.type = 'button';
     fold.onclick = function (e) { e.stopPropagation(); scrollClose(); };
     bar.appendChild(fold);
     function show(id, anim, done) {
+      if (sc.spellHide) sc.spellHide();   // 換分頁：字母先收起來
       sc.page = cur.scrollPage = id;
       [].forEach.call(bar.querySelectorAll('.pz-tab[data-p]'), function (b) { b.classList.toggle('on', b.dataset.p === id); });
       inner.textContent = ''; parch.classList.toggle('pz-parch-sigils', id === 'sigils');
@@ -842,11 +935,16 @@ var Puzzle = (function () {
       later(function () { if (!it.shown) { it.show(); tone(523 + k * 60, 700, 'triangle', 0.025); buzz(6); } }, 150 + k * 300);
       later(function () { it.place(); }, 150 + n * 300 + 900 + i * 140);
     });
-    // 點一下：還在飄就直接排好；排好了再點一下，字母散去、羊皮紙亮回來
-    var endT = 150 + n * 300 + 900 + n * 140 + 1300;
-    function off() { sc.skip = null; row.classList.add('off'); sc.lay.classList.remove('pz-spelling'); setTimeout(function () { row.remove(); }, 900); }
+    // 點一下：還在飄就直接排好；排好了再點一下，字母收起來、羊皮紙亮回來（看得到原本的內容）；按「✦」再叫回來
+    var endT = 150 + n * 300 + 900 + n * 140 + 1300, btn = sc.bar.querySelector('.pz-spell-btn');
+    function mark(v) { if (btn) btn.classList.toggle('on', v); }
+    function off() { sc.skip = null; row.classList.add('off'); sc.lay.classList.remove('pz-spelling'); mark(false); }
+    function back() { items.forEach(function (it) { it.place(); }); row.classList.remove('off'); sc.lay.classList.add('pz-spelling'); sc.skip = off; mark(true); tone(523, 700, 'triangle', 0.025); }
+    sc.spellHide = function () { if (!row.classList.contains('off')) off(); };
+    sc.spellToggle = function () { if (row.classList.contains('off')) back(); else off(); };
+    mark(true);
     sc.skip = function () { items.forEach(function (it) { it.place(); }); sc.skip = off; };
-    later(function () { if (sc.skip && sc.skip !== off) sc.skip = off; tone(392, 1600, 'triangle', 0.03); setTimeout(function () { tone(587, 1800, 'triangle', 0.025); }, 220); }, endT);
+    later(function () { if (row.classList.contains('off')) return; if (sc.skip && sc.skip !== off) sc.skip = off; tone(392, 1600, 'triangle', 0.03); setTimeout(function () { tone(587, 1800, 'triangle', 0.025); }, 220); }, endT);
   }
   /** 文字由上而下慢慢浮現 */
   function inkIn(sc, im, ms, done) {

@@ -1477,19 +1477,41 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-focus.pz-pop { animation: pz-in .6s ease-out; }
 .pz-word { position: relative; width: min(76vw, 340px); margin: 6px auto 0; }
 .pz-word img { display: block; width: 100%; height: auto; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .55)); }
-.pz-glow { position: absolute; top: -6%; bottom: -6%; margin: 0 -4%; border-radius: 45%; background: radial-gradient(ellipse at center, rgba(255, 252, 230, .8), rgba(255, 236, 170, .38) 45%, rgba(255, 220, 130, .1) 65%, transparent 74%); mix-blend-mode: screen; pointer-events: none; animation: pz-glow 2.4s ease-in-out infinite; }
-@keyframes pz-glow { 50% { opacity: .55; transform: scale(.94); } }
+/* 字母的光：同一張圖只留那個字母，drop-shadow 沿著字形發光（Daniel 11/30：不要橢圓） */
+.pz-glow { position: absolute; inset: 0; pointer-events: none; filter: drop-shadow(0 0 2px rgba(255, 252, 228, 1)) drop-shadow(0 0 7px rgba(255, 226, 140, .95)) drop-shadow(0 0 16px rgba(255, 196, 80, .7)); animation: pz-glow 2.4s ease-in-out infinite; }
+.pz-word .pz-glow img { display: block; width: 100%; height: auto; filter: brightness(1.3) saturate(1.1); }
+@keyframes pz-glow { 50% { opacity: .5; } }
 .pz-word-in { animation: pz-word-in 1.2s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes pz-word-in { from { opacity: 0; transform: translateY(14px) scale(.92); filter: brightness(1.8); } }
 .pz-tray { cursor: pointer; }
 .pz-tray-8 { gap: 4px; padding: 5px 8px; }
 .pz-tray-8 .pz-pouch { width: 30px; height: 30px; border-radius: 9px; }
 .pz-pouch { position: relative; }
-.pz-pouch.pz-glowkey { box-shadow: 0 0 10px rgba(255, 226, 140, .9); animation: pz-halo 2.4s ease-in-out infinite; cursor: grab; }
+.pz-pouch.pz-glowkey { box-shadow: 0 0 10px rgba(255, 226, 140, .9); cursor: grab; }
+/* 光／水可以拖的時候：不閃爍（會讓人以為要點），改成鑰匙一直想從袋子裡鑽出來（Daniel 11/30） */
+.pz-pouch.pz-glowkey img, .pz-pouch.pz-drip img { animation: pz-tug 2.6s ease-in-out infinite; }
+@keyframes pz-tug { 0%, 55%, 100% { transform: translateY(0); } 65% { transform: translateY(7px) scale(1.06); } 74% { transform: translateY(1px); } 82% { transform: translateY(5px) scale(1.04); } 90% { transform: translateY(0); } }
+.pz-demo { position: fixed; z-index: 12; width: 0; height: 0; pointer-events: none; }
+.pz-demo-key { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; filter: drop-shadow(0 0 10px rgba(255, 240, 180, .95)); opacity: 0; animation: pz-demo-move 2.8s cubic-bezier(.45, 0, .3, 1) .1s 1 both; }
+.pz-demo-hand { position: absolute; left: -4px; top: 10px; font-size: 30px; font-style: normal; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); opacity: 0; animation: pz-demo-move 2.8s cubic-bezier(.45, 0, .3, 1) .1s 1 both; }
+.pz-demo-path { position: absolute; left: -1px; top: 26px; width: 2px; height: 140px; background: repeating-linear-gradient(to bottom, rgba(255, 240, 190, .9) 0 6px, transparent 6px 12px); opacity: 0; animation: pz-demo-path 2.8s ease-out .1s 1 both; }
+.pz-demo-cap { position: absolute; left: 0; top: 196px; margin: 0; transform: translateX(-50%); white-space: nowrap; padding: 8px 14px; border-radius: 999px; background: rgba(30, 24, 12, .86); color: #fbf3dc; font-size: 15px; letter-spacing: .05em; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); opacity: 0; animation: pz-demo-cap 3.3s ease-out 1 both; }
+@keyframes pz-demo-move { 0% { opacity: 0; transform: translateY(0); } 12% { opacity: 1; transform: translateY(0) scale(1.1); } 70% { opacity: 1; transform: translateY(150px) scale(1); } 100% { opacity: 0; transform: translateY(150px); } }
+@keyframes pz-demo-path { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 15% { opacity: .9; } 70% { clip-path: inset(0 0 0 0); opacity: .9; } 100% { opacity: 0; } }
+@keyframes pz-demo-cap { 0% { opacity: 0; transform: translate(-50%, 8px); } 15%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+/* 卡關提示：袋子下方冒一句話，袋子輕輕晃 */
+.pz-tip { position: absolute; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 62px); z-index: 10; width: max-content; max-width: min(86vw, 360px); transform: translate(-50%, -8px); padding: 10px 16px; border-radius: 14px; background: rgba(30, 24, 12, .9); border: 1px solid rgba(243, 230, 198, .3); color: #fbf3dc; text-align: center; font-size: 15px; line-height: 1.6; letter-spacing: .04em; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); opacity: 0; transition: opacity .5s, transform .5s; cursor: pointer; }
+.pz-tip::before { content: ''; position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: inherit; border-left: inherit; border-top: inherit; }
+.pz-tip.on { opacity: 1; transform: translate(-50%, 0); }
+.pz-tip p { margin: 0; }
+.pz-tip-btn { margin-top: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255, 226, 150, .6); background: rgba(255, 226, 150, .14); color: #ffe7a8; font: inherit; font-size: 14px; cursor: pointer; }
+.pz-tray-call { animation: pz-call 1.4s ease-in-out 3; }
+@keyframes pz-call { 0%, 100% { transform: translateX(-50%) rotate(0); } 20% { transform: translateX(-50%) rotate(-3deg); } 40% { transform: translateX(-50%) rotate(3deg); } 60% { transform: translateX(-50%) rotate(-2deg); } 80% { transform: translateX(-50%) rotate(1deg); } }
 .pz-pouch.pz-drip { cursor: grab; }
 .pz-drip-dot { position: absolute; left: 50%; top: 78%; width: 4px; height: 6px; margin-left: -2px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #8fd0ff; box-shadow: 0 0 4px #bfe6ff; animation: pz-drop 1.1s ease-in infinite; pointer-events: none; }
 @keyframes pz-drop { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(18px); opacity: 0; } }
-.pz-shadow { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; z-index: 2; -webkit-tap-highlight-color: transparent; }
+.pz-shadow { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: pointer; z-index: 2; -webkit-tap-highlight-color: transparent; transition: left 6.5s ease-in-out, top 6.5s ease-in-out, transform 1.2s; }
+.pz-shadow-l { transform: translate(-50%, -50%) scaleX(-1); }
 .pz-shadow img { display: block; width: 100%; height: auto; filter: brightness(0) blur(2.5px); opacity: .42; transform: scaleY(.42) skewX(-28deg); animation: pz-sway 5s ease-in-out infinite; pointer-events: none; }
 @keyframes pz-sway { 50% { transform: scaleY(.46) skewX(-18deg) translateX(6px); opacity: .5; } }
 .pz-shadow-in img { animation: pz-in 2.4s ease-out, pz-sway 5s ease-in-out 2.4s infinite; }
@@ -1560,10 +1582,23 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-ind { background: #2b2a2a; }
 .pz-ind-bg { position: absolute; inset: 0; background: center bottom / cover no-repeat; animation: pz-in 1.6s ease-out; }
 .pz-ind-text { bottom: auto; top: 28%; background: rgba(20, 18, 16, .6); }
-.fake-out { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .05); font-size: 13px; color: var(--muted, #666); }
-.fake-out b { font-variant-numeric: tabular-nums; }
+/* 假登出倒數（Daniel 11/30 重做）：圓環倒數＋說明＋回去；倒數完才能重新登入 */
+.fake-out { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: linear-gradient(135deg, var(--brand-soft), #f6f1e7); border: 1px solid rgba(47, 93, 98, .14); }
+.fake-ring { position: relative; flex: none; width: 52px; height: 52px; }
+.fake-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.fake-ring circle { fill: none; stroke-width: 4; }
+.fake-ring .bg { stroke: rgba(47, 93, 98, .14); }
+.fake-ring .fg { stroke: var(--brand); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.fake-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
+.fake-txt { flex: 1; min-width: 0; line-height: 1.45; }
+.fake-txt strong { display: block; font-size: 15px; color: #1f3a3d; }
+.fake-txt span { display: block; font-size: 12.5px; color: #5d6d6e; }
+.fake-out .btn { flex: none; height: 38px; padding: 0 16px; background: #fff; border-color: rgba(47, 93, 98, .25); color: var(--brand); font-weight: 600; }
+.fake-out.shake { animation: fake-shake .45s; }
+@keyframes fake-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.login-card.fake-lock input { opacity: .55; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pz-cracking .pz-ring-o, .pz-cracking .pz-ring-i, .pz-shard, .brand-mark.pz-lure, .brand-mark.pz-crack, .pz-dust, .pz-envelope, .pz-faint, .pz-fish-body, .pz-bubble-up, .pz-castle-art, .pz-sigil, .pz-stone, .pz-stone::before, .pz-focus.pz-awake img, .pz-awake .pz-mote, .pz-quake, .pz-reveal, .pz-reveal::before, .pz-scroll-ic, .pz-ask, .pz-glow, .pz-shadow img, .pz-gal-key, .pz-drip-dot, .pz-keyfly.pz-hover, .pz-pouch.pz-glowkey { animation: none; }
+  .pz-cracking .pz-ring-o, .pz-cracking .pz-ring-i, .pz-shard, .brand-mark.pz-lure, .brand-mark.pz-crack, .pz-dust, .pz-envelope, .pz-faint, .pz-fish-body, .pz-bubble-up, .pz-castle-art, .pz-sigil, .pz-stone, .pz-stone::before, .pz-focus.pz-awake img, .pz-awake .pz-mote, .pz-quake, .pz-reveal, .pz-reveal::before, .pz-scroll-ic, .pz-ask, .pz-glow, .pz-shadow img, .pz-gal-key, .pz-drip-dot, .pz-keyfly.pz-hover, .pz-pouch.pz-glowkey, .pz-pouch.pz-glowkey img, .pz-pouch.pz-drip img, .pz-tray-call { animation: none; }
   .pz-lobby, .pz-paper { animation-duration: .01s; }
 }
