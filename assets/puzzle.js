@@ -16,7 +16,7 @@
 var Puzzle = (function () {
   var E = null;            // { camp, side, preview, state: {stage, page}, changed() }
   var knock = { n: 0, t: null, el: null }, busy = false, box = null;
-  var GAP = 1000, NEED = 7, LOCK = 5,   // LOCK：解開中世紀（第 5 關）之前都能敲「營」回田園看線索
+  var GAP = 1000, NEED = 7, LOCK = 5,   // LOCK：解開中世紀（第 5 關）以後才有假登出。敲「營」回田園一直都可以（Daniel 11/30：入口都要保留）
      IMG = 'assets/puzzle/';
 
   function init(o) { E = o; }
@@ -38,7 +38,7 @@ var Puzzle = (function () {
   }
   /** 每點一下「營」都呼叫（第一位報名的金光提示照舊，次數照算）；home = 現在在首頁 */
   function tap(mark, home) {
-    if (!on() || stage() >= LOCK || busy) return;
+    if (!on() || busy) return;
     if (stage() === 4) brandKey(mark);   // 哪一頁的「營」都可以（Daniel 11/26：去過田園的人都知道從這裡進）
     clearTimeout(knock.t);
     knock.n++; knock.el = mark;
@@ -397,7 +397,7 @@ var Puzzle = (function () {
   function medieval(v) {
     var M = v.med;
     if (!M) { box.appendChild(el('div', 'pz-castle', '🏰')); return; }
-    if (v.stage < LOCK) box.appendChild(hop('🌙', '回田園看線索', function () { draw(v, false, 'rural'); }));
+    box.appendChild(hop('🌙', '回田園看線索', function () { draw(v, false, 'rural'); }));   // 解開中世紀後也留著（Daniel 11/30：入口都要保留）
     var root = el('div', 'pz-med' + (M.done ? ' pz-med-done' : '')), stg = el('div', 'pz-med-stage');
     var mono = el('i', 'pz-med-bg'); mono.style.backgroundImage = 'url("' + M.mono + '")'; stg.appendChild(mono);
     var full = el('i', 'pz-med-bg pz-med-full'); full.style.backgroundImage = 'url("' + M.color + '")'; stg.appendChild(full);   // 解開後整張變彩色
@@ -600,18 +600,25 @@ var Puzzle = (function () {
       gallery();
     };
   }
-  /** 光／水第一次能拖的時候：等畫面安靜下來自己示範一次 */
+  /** 光／水能拖了，玩家卻一直沒動作：畫面安靜累積 DEMO_IDLE 才自己示範一次（Daniel 11/30：太早出現）。
+   *  點過光／水（已經看過示範）或自己試著拖過，就不再自動示範 */
+  var DEMO_IDLE = 40000;
   function autoDemo(k) {
     var cur = med; cur.demoed = cur.demoed || {}; cur.demoed[k.id] = true;
-    (function wait(n) {
+    var quiet = 0, last = Date.now();
+    (function wait() {
       setTimeout(function () {
-        if (med !== cur) return;
-        if ((cur.busy || cur.gal || cur.scroll || cur.wheel) && n < 40) { wait(n + 1); return; }
+        if (med !== cur || (cur.tried || {})[k.id] || !toolOf(k.id)) return;
+        var now = Date.now();
+        if (cur.busy || cur.gal || cur.scroll || cur.wheel || cur.tip || cur.demo || document.hidden) last = now;   // 吟唱、看鑰匙庫、捲軸的時間不算
+        else { quiet += now - last; last = now; }
+        if (quiet < DEMO_IDLE) { wait(); return; }
         var p = cur.tray.querySelector('[data-k="' + k.id + '"]');   // 袋子可能重畫過：找現在那一格
-        if (p && toolOf(k.id)) dragDemo(p, k);
-      }, 1500);
-    })(0);
+        if (p) dragDemo(p, k);
+      }, 1000);
+    })();
   }
+  function tried(id) { if (med) { med.tried = med.tried || {}; med.tried[id] = true; } }
   /** 所有拿到的鑰匙（前四把＋後四把） */
   function allKeys(M) {
     var out = (M.keys || []).slice();
@@ -722,7 +729,7 @@ var Puzzle = (function () {
     function pos(e) { g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px'; aim = { x: e.clientX, y: e.clientY + (k.id === 'light' ? -beamLen() : 56) }; }
     c.onpointermove = function (e) {
       if (!g) return;
-      if (!moved && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) { moved = true; g.style.display = ''; c.classList.add('pz-lift'); med.noTap = Date.now() + 1e9; buzz(10); loop(); }
+      if (!moved && Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 8) { moved = true; tried(k.id); g.style.display = ''; c.classList.add('pz-lift'); med.noTap = Date.now() + 1e9; buzz(10); loop(); }
       pos(e);
     };
     function loop() {
@@ -758,7 +765,7 @@ var Puzzle = (function () {
     d.appendChild(el('i', 'pz-demo-hand', '☝'));
     d.appendChild(el('p', 'pz-demo-cap', k.id === 'light' ? '按住光不放，把它拖出袋子' : '按住水不放，把它拖出袋子'));
     cur.root.appendChild(d); cur.demo = d;
-    if (tapped) { buzz(8); tone(523, 500, 'triangle', 0.02); }
+    if (tapped) { tried(k.id); buzz(8); tone(523, 500, 'triangle', 0.02); }
     setTimeout(function () { d.remove(); if (cur.demo === d) cur.demo = null; }, 3400);
   }
   /** 鑰匙展示：黑底，收集到的鑰匙漂浮著；點一把飛到中央、亮出藝術字；中央的暗再點一下會翻面（背面是光） */
