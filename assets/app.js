@@ -112,7 +112,7 @@
     }, function () {});
     var go = function () {
       err.textContent = '';
-      if (viaCode(name, btn)) return;   // 假登出中：姓名欄是不是暗號（不是就照一般登入，看起來一模一樣）
+      if (viaCode(name, btn)) return;   // 假登出中：姓名欄是不是暗號（不是就鎖住，等倒數完才能登入）
       if (!name.value.trim() || !idk.value.trim()) { err.textContent = '請填姓名與身分證字號'; return; }
       idk.value = idNorm(idk.value);
       if (idk.value.indexOf('@') < 0 && !/^[A-Z][A-Z0-9][0-9]{8}$/.test(idk.value)) { err.textContent = '身分證字號是 10 碼：英文字母開頭，例如 A123456789'; return; }
@@ -131,32 +131,58 @@
       field('姓名', name), field('身分證字號', idk), err, btn, note, installTip())));
   }
 
-  /** 假登出中按登入：先問一次姓名欄是不是解謎的暗號（Puzzle.code，後端判斷）。是就打開工業；不是就再按一次原本的登入
+  /** 假登出中按登入：先問一次姓名欄是不是解謎的暗號（Puzzle.code，後端判斷）。是就打開工業；不是就鎖住登入（還沒真的登出，Daniel 11/30）
    *  回 true＝這一次先不登入（等暗號的結果） */
   function viaCode(name, btn) {
-    if (!S.fake || S.fake.asked || !name.value.trim() || !window.Puzzle) return false;
-    var f = S.fake; f.asked = true; btn.disabled = true;
+    if (!S.fake) return false;
+    var f = S.fake;
+    if (f.asked) return true;   // 還在問：不要再送
+    if (!name.value.trim() || !window.Puzzle) { fakeLock(btn); return true; }   // 沒真的登出前，登入一律鎖住
+    f.asked = true; btn.disabled = true;
     Puzzle.code(name.value, function () { boot(); }).then(function (hit) {
       btn.disabled = false;
       if (hit) { fakeStop(); return; }   // 進工業了：關掉工業就回到 App（還是登入的）
-      btn.click();   // 不是暗號：照一般登入走（錯誤訊息和平常一樣）
       f.asked = false;
+      fakeLock(btn);   // 不是暗號：還沒真的登出，登入先鎖住（不送一般登入，Daniel 11/30）
     });
     return true;
+  }
+  /** 假登出中按登入（不是暗號）：提示要等倒數結束，按鈕鎖 3 秒，倒數那塊晃一下 */
+  function fakeLock(btn) {
+    var f = S.fake; if (!f) return;
+    var err = root.querySelector('.login-card .err'); if (err) err.textContent = '還沒完全登出，倒數結束後才能重新登入';
+    if (f.bar) { f.bar.classList.remove('shake'); void f.bar.offsetWidth; f.bar.classList.add('shake'); }
+    if (!f.lk) f.btxt = btn.textContent;
+    btn.disabled = true; btn.textContent = '請稍候…';
+    clearTimeout(f.lk); f.lk = setTimeout(function () { btn.disabled = false; btn.textContent = f.btxt; f.lk = 0; }, 3000);
   }
   /** 過關（解開中世紀）以後按登出：先「假登出」——顯示登入畫面，但 30 秒內可以回去（Daniel 11/27），時間到才真的登出 */
   function fakeOut() {
     stopAll();
     side === 'worker' ? workerLogin() : studentLogin();
-    var n = 30, num = h('b', null, String(n));
-    var bar = h('div', { class: 'fake-out' }, h('span', null, num, ' 秒後完全登出'), h('button', { class: 'btn ghost sm', type: 'button', onclick: function () { fakeStop(); boot(); } }, '↩ 回去'));
-    var card = root.querySelector('.login-card'); if (card) card.appendChild(bar);
-    S.fake = { bar: bar, t: setInterval(function () {
-      n--; num.textContent = String(Math.max(0, n));
+    var N = 30, n = N, num = h('b', null, String(n)), C = 2 * Math.PI * 22;
+    // 圓環倒數（Daniel 11/30 重做）：SVG 用 innerHTML 建（h() 建的是 HTML 元素，畫不出 SVG）
+    var ring = h('div', { class: 'fake-ring' }); ring.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle class="bg" cx="26" cy="26" r="22"/><circle class="fg" cx="26" cy="26" r="22"/></svg>';
+    ring.appendChild(num);
+    var fg = ring.querySelector('.fg'); fg.style.strokeDasharray = C.toFixed(2); fg.style.strokeDashoffset = '0';
+    var bar = h('div', { class: 'fake-out', role: 'status' }, ring,
+      h('div', { class: 'fake-txt' }, h('strong', null, '正在登出…'), h('span', null, '倒數結束才會完全登出，之後才能重新登入')),
+      h('button', { class: 'btn', type: 'button', onclick: function () { fakeStop(); boot(); } }, '↩ 回去'));
+    var card = root.querySelector('.login-card');
+    if (card) { card.classList.add('fake-lock'); var at = card.querySelector('.brand'); card.insertBefore(bar, at ? at.nextSibling : card.firstChild); }
+    S.fake = { bar: bar, card: card, t: setInterval(function () {
+      n--; num.textContent = String(Math.max(0, n)); fg.style.strokeDashoffset = (C * (1 - Math.max(0, n) / N)).toFixed(2);
       if (n <= 0) { fakeStop(); realOut(false); }
     }, 1000) };
   }
-  function fakeStop() { if (!S.fake) return; clearInterval(S.fake.t); if (S.fake.bar) S.fake.bar.remove(); S.fake = null; }
+  function fakeStop() {
+    var f = S.fake; if (!f) return; clearInterval(f.t); clearTimeout(f.lk); if (f.bar) f.bar.remove(); S.fake = null;
+    if (f.card) {   // 倒數完：解鎖，錯誤訊息清掉
+      f.card.classList.remove('fake-lock');
+      var b = f.card.querySelector('.btn.primary'); if (b && f.lk) { b.disabled = false; b.textContent = f.btxt; }
+      var e = f.card.querySelector('.err'); if (e) e.textContent = '';
+    }
+  }
   /** 真的登出；again：回到登入畫面（假登出倒數完就留在現在的登入畫面） */
   function realOut(again) {
     api('logout').catch(function () {}); stopAll(); store(TK, null); jset(BK, null); try { sessionStorage.removeItem(VK); } catch (e) {}
