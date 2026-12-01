@@ -4,7 +4,7 @@
  *   答案大多在後端；例外（Daniel 同意）：錯字位置、中世紀鑰匙藏的位置、機關輪槽位在手機上直接判斷（點了馬上有反應），進度在背景送後端記。
  *   圖：assets/puzzle/（day／night 背景、envelope 信封、letter 手寫信、pisces 雙魚魔法陣、fish 魚），Daniel 生成的。
  *
- *   入口：左上角「營」剛好敲 7 下（兩下間隔超過 2 秒就重算）。不到 7 下跳「要不要再多敲幾下」，超過 7 下沒反應；
+ *   入口：左上角「營」剛好敲 7 下（兩下間隔超過 2 秒就重算）。不到 7 下跳「要不要再多敲幾下」，超過 7 下跳「也沒要你敲那麼多下」（Daniel 12/01：有人會瘋狂點）；
  *         剛好 7 下時標誌逐漸裂開，1 秒內沒有第 8 下就進田園。田園過關後這個入口鎖起來。
  *   田園：一封信遞進來 → 點開 → 圈出 4 個錯字（夜中兩魚）→ 進入夜晚 → 在夜空點雙魚座 → 兩隻魚浮上來給提示。
  *   中世紀入口：學員「個人資訊」／工作人員「小隊資料」那一頁滑到底，繼續往下沉，海底有一扇石門。
@@ -30,7 +30,7 @@ var Puzzle = (function () {
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
 
   /* ---------------- 入口：「營」敲 7 下 ---------------- */
-  /** 「營」標誌：還沒過田園的人，標誌偶爾晃一下吸引點擊 */
+  /** 「營」標誌：還沒過田園的人，一進來就跳、之後每幾秒蹦一下吸引點擊（Daniel 12/01） */
   function decorate(mark) {
     if (!on() || stage() >= 3) return mark;   // 田園過了就不晃（但還能敲 7 下回田園看線索）
     mark.classList.add('pz-lure');
@@ -51,7 +51,7 @@ var Puzzle = (function () {
     knock.n = 0;
     var quiet = knock.quiet; knock.quiet = false;
     if (n < NEED) { if (!quiet) toast('要不要再多敲幾下？'); return; }
-    if (n > NEED) return;
+    if (n > NEED) { if (!quiet) toast('也沒要你敲那麼多下……剛剛好就好。'); return; }   // 瘋狂點的人：提醒不是越多越好（Daniel 12/01）
     busy = true;
     if (mark) mark.classList.add('pz-break');
     call('knock').then(function (v) {
@@ -784,6 +784,13 @@ var Puzzle = (function () {
       var inn = el('span', 'pz-gal-in'), fr = el('img', 'pz-face'); fr.src = k.src; fr.alt = ''; fr.draggable = false; inn.appendChild(fr);
       if (k.id === 'shadow' && lightC) { var bk = el('img', 'pz-face pz-back'); bk.src = lightC.src; bk.alt = ''; bk.draggable = false; inn.appendChild(bk); }
       b.appendChild(inn);
+      var nx0 = laterNext(M);
+      if (k.id === 'shadow' && lightC && nx0 && nx0.id === 'light') {   // 還沒翻過：暗會偷偷翻一下、露出背面的光，旁邊轉著 ↻（Daniel 12/01：有人不知道要翻）
+        b.classList.add('pz-flipme');
+        for (var si = 0; si < 6; si++) { var sp = el('i', 'pz-spark'); sp.style.setProperty('--a', (si * 60) + 'deg'); sp.style.animationDelay = (si * 0.25).toFixed(2) + 's'; b.appendChild(sp); }
+        b.appendChild(el('i', 'pz-flip-ic', '↻'));
+        b.appendChild(el('i', 'pz-flip-tip', '再點一下，把它翻過來'));
+      }
       var it = { k: k, b: b, home: home, flip: false };
       b.onclick = function (e) { e.stopPropagation(); pick(it); };
       g.appendChild(b);
@@ -820,7 +827,7 @@ var Puzzle = (function () {
     function unpick() { var it = sel; sel = null; it.b.classList.remove('on'); it.b.style.left = it.home.l.toFixed(2) + '%'; it.b.style.top = it.home.t.toFixed(2) + '%'; word.textContent = ''; }
     function flip(it) {
       if (it.k.id !== 'shadow' || !lightC) { it.b.classList.remove('pz-nudge'); void it.b.offsetWidth; it.b.classList.add('pz-nudge'); return; }
-      it.flip = !it.flip; it.b.classList.toggle('pz-flipped', it.flip); buzz(15); tone(it.flip ? 784 : 392, 900, 'triangle', 0.03);
+      it.flip = !it.flip; it.b.classList.toggle('pz-flipped', it.flip); it.b.classList.remove('pz-flipme'); buzz(15); tone(it.flip ? 784 : 392, 900, 'triangle', 0.03);
       var nx = laterNext(cur.M);
       if (it.flip && nx && nx.id === 'light') {   // 第一次翻過來：拿到光
         word.textContent = '';
