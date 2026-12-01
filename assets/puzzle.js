@@ -84,7 +84,7 @@ var Puzzle = (function () {
   function heard(lit) { if (!lit) return true; var src = lit.replace(/stonec-/, 'stone-'); return heardList().indexOf(src) >= 0 || (med && med.heard && med.heard.indexOf(src) >= 0); }
   function markHeard(src) { if (med) med.heard = (med.heard || []).concat([src]); var l = heardList(); if (l.indexOf(src) < 0) l.push(src); try { localStorage.setItem('ia_pz_heard_' + E.camp, JSON.stringify(l)); } catch (e) {} }
   /** 從石門第一次進中世紀：捲軸開場要播、浮石要重新聽 */
-  function freshMed() { try { localStorage.removeItem('ia_pz_scroll_' + E.camp); localStorage.removeItem('ia_pz_heard_' + E.camp); } catch (e) {} }
+  function freshMed() { try { localStorage.removeItem('ia_pz_scroll_' + E.camp); localStorage.removeItem('ia_pz_heard_' + E.camp); localStorage.removeItem('ia_pz_dark_' + E.camp); localStorage.removeItem('ia_pz_all8_' + E.camp); } catch (e) {} }
   /** 把找到的鑰匙記進畫面資料（藏的清單拿掉、鑰匙清單加上、對應的浮石變彩色） */
   function takeKey(v, k) {
     var M = v.med; gotKey(k.id);
@@ -591,6 +591,7 @@ var Puzzle = (function () {
         if (nx && k.id === 'water' && nx.how === 'drip') { c.classList.add('pz-drip'); c.appendChild(el('i', 'pz-drip-dot')); }   // 地吟唱完，水鑰匙開始滴水
         if (M.done) toolDrag(c, k);
         if (nx && toolOf(k.id) && !(med.demoed || {})[k.id]) autoDemo(k);
+        if (k.id === 'shadow') tryFlip(c, med);
       }
       t.appendChild(c);
     }
@@ -619,6 +620,17 @@ var Puzzle = (function () {
     })();
   }
   function tried(id) { if (med) { med.tried = med.tried || {}; med.tried[id] = true; } }
+  /** 拿到暗、還沒翻出光：從第一次看到這個狀態起算 TRY_AFTER 毫秒沒進展，暗偶爾想翻過去卻翻不過去（不加文字、不加特效） */
+  var TRY_AFTER = 300000;
+  function tryFlip(node, cur) {
+    var nx = laterNext(cur.M); if (!nx || nx.id !== 'light') return;
+    var k = 'ia_pz_dark_' + E.camp, t = 0, now = Date.now();
+    try { t = +localStorage.getItem(k) || 0; if (!t) localStorage.setItem(k, String(now)); } catch (e) {}
+    if (!t) t = cur.darkAt || (cur.darkAt = now);
+    var wait = t + TRY_AFTER - now;
+    if (wait <= 0) { node.classList.add('pz-trying'); return; }
+    setTimeout(function () { var n2 = laterNext(cur.M); if (med === cur && node.isConnected && n2 && n2.id === 'light') node.classList.add('pz-trying'); }, wait);
+  }
   /** 所有拿到的鑰匙（前四把＋後四把） */
   function allKeys(M) {
     var out = (M.keys || []).slice();
@@ -784,13 +796,7 @@ var Puzzle = (function () {
       var inn = el('span', 'pz-gal-in'), fr = el('img', 'pz-face'); fr.src = k.src; fr.alt = ''; fr.draggable = false; inn.appendChild(fr);
       if (k.id === 'shadow' && lightC) { var bk = el('img', 'pz-face pz-back'); bk.src = lightC.src; bk.alt = ''; bk.draggable = false; inn.appendChild(bk); }
       b.appendChild(inn);
-      var nx0 = laterNext(M);
-      if (k.id === 'shadow' && lightC && nx0 && nx0.id === 'light') {   // 還沒翻過：暗會偷偷翻一下、露出背面的光，旁邊轉著 ↻（Daniel 12/01：有人不知道要翻）
-        b.classList.add('pz-flipme');
-        for (var si = 0; si < 6; si++) { var sp = el('i', 'pz-spark'); sp.style.setProperty('--a', (si * 60) + 'deg'); sp.style.animationDelay = (si * 0.25).toFixed(2) + 's'; b.appendChild(sp); }
-        b.appendChild(el('i', 'pz-flip-ic', '↻'));
-        b.appendChild(el('i', 'pz-flip-tip', '再點一下，把它翻過來'));
-      }
+      if (k.id === 'shadow' && lightC) tryFlip(b, cur);   // 拿到暗 5 分鐘還沒翻：暗好像想翻、翻不過去（Daniel 12/01：不要太明顯）
       var it = { k: k, b: b, home: home, flip: false };
       b.onclick = function (e) { e.stopPropagation(); pick(it); };
       g.appendChild(b);
@@ -827,7 +833,7 @@ var Puzzle = (function () {
     function unpick() { var it = sel; sel = null; it.b.classList.remove('on'); it.b.style.left = it.home.l.toFixed(2) + '%'; it.b.style.top = it.home.t.toFixed(2) + '%'; word.textContent = ''; }
     function flip(it) {
       if (it.k.id !== 'shadow' || !lightC) { it.b.classList.remove('pz-nudge'); void it.b.offsetWidth; it.b.classList.add('pz-nudge'); return; }
-      it.flip = !it.flip; it.b.classList.toggle('pz-flipped', it.flip); it.b.classList.remove('pz-flipme'); buzz(15); tone(it.flip ? 784 : 392, 900, 'triangle', 0.03);
+      it.flip = !it.flip; it.b.classList.toggle('pz-flipped', it.flip); it.b.classList.remove('pz-trying'); buzz(15); tone(it.flip ? 784 : 392, 900, 'triangle', 0.03);
       var nx = laterNext(cur.M);
       if (it.flip && nx && nx.id === 'light') {   // 第一次翻過來：拿到光
         word.textContent = '';
