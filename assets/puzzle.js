@@ -11,7 +11,8 @@
  *   中世紀：浮石提示 → 找鑰匙（場景局部恢復彩色）→ 召喚機關輪 → 拖鑰匙入槽 → 內外環反向轉 → 下一關提示（見下面「中世紀」那段）。
  *   中世紀後半（Daniel 11/27）：轉盤分裂吐提示、浮石飛走、出現影子 → 暗 → 翻面＝光 → 光束照山 3 秒＝地 → 水鑰匙滴在巨木 3 秒＝木；
  *         每把鑰匙都有英文藝術字（要取的字母淡淡發光），集齊八把打開捲軸，字母飄出來排成暗號。
- *   工業入口：過關後按登出是假登出（app.js 倒數 30 秒），姓名欄輸入暗號按登入 → Puzzle.code（後端判斷）。工業還是佔位。
+ *   工業入口：過關後按登出是假登出（app.js 倒數 30 秒），姓名欄輸入暗號按登入 → Puzzle.code（後端判斷）。
+ *   工業（12/02）：小鎮一天 10 分鐘、打字機歡迎紙 → 三枚環（田園雙魚印記、中世紀河面金光、工業午夜的齒輪招牌）→ 照拿到的順序組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶（見下面「工業」那段）。
  */
 var Puzzle = (function () {
   var E = null;            // { camp, side, preview, state: {stage, page}, changed() }
@@ -148,6 +149,7 @@ var Puzzle = (function () {
   var onShut = null;   // 大廳關掉時要做的事（從假登出進工業：關掉就回到 App）
   function close() {
     if (med && med.cleanup) med.cleanup(); med = null;
+    if (ind && ind.cleanup) ind.cleanup(); ind = null;
     if (box) { box.remove(); box = null; document.documentElement.classList.remove('pz-open'); }
     var f = onShut; onShut = null; if (f) f();
   }
@@ -163,19 +165,21 @@ var Puzzle = (function () {
     document.documentElement.classList.add('pz-open');
     draw(v, true, mode);
   }
-  /** mode 'rural'：已經到中世紀的人回田園看線索 */
+  /** mode 'rural'：已經到中世紀的人回田園看線索；'castle'：到了工業的人回城堡；'ind'：工業 */
   function draw(v, first, mode) {
     if (!box) return;
     if (med && med.cleanup) med.cleanup(); med = null;
+    if (ind && ind.cleanup) ind.cleanup(); ind = null;
     [].slice.call(box.children).forEach(function (c) { if (!c.classList.contains('pz-close')) c.remove(); });
-    if (mode === 'ind') { box.className = 'pz-lobby pz-ind'; industrial(v); return; }
+    if (mode === 'ind' || (!mode && v.stage >= 6)) { box.className = 'pz-lobby pz-ind'; industrial(v); return; }   // 到了工業：預設打開工業（城堡、田園從左上角過去）
     var castle = v.stage >= 4 && mode !== 'rural';
     box.className = 'pz-lobby ' + (castle ? 'pz-medieval' : v.stage >= 2 ? 'pz-rural pz-night' : 'pz-rural');
     if (castle) { medieval(v); return; }
     box.appendChild(scene());
     if (v.stage === 1) envelope(v, first);
-    else { box.appendChild(sky(v)); letterIcon(v); }
-    if (v.stage >= 4) box.appendChild(hop('🏰', '回到城堡', function () { draw(v, false); }));   // 畫面資料在手機上就有（找到的鑰匙也記進去了），不用等後端
+    else { var sk = sky(v); box.appendChild(sk); letterIcon(v); if (v.stage >= 6) starRing(v, sk.querySelector('svg')); }
+    if (v.stage >= 6) box.appendChild(hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }));
+    else if (v.stage >= 4) box.appendChild(hop('🏰', '回到城堡', function () { draw(v, false); }));   // 畫面資料在手機上就有（找到的鑰匙也記進去了），不用等後端
     if (v.stage === 4) moonSeek(v);
   }
   /** 田園和城堡之間的小按鈕 */
@@ -398,6 +402,7 @@ var Puzzle = (function () {
     var M = v.med;
     if (!M) { box.appendChild(el('div', 'pz-castle', '🏰')); return; }
     box.appendChild(hop('🌙', '回田園看線索', function () { draw(v, false, 'rural'); }));   // 解開中世紀後也留著（Daniel 11/30：入口都要保留）
+    if (v.stage >= 6) { var hi = hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }); hi.classList.add('pz-hop2'); box.appendChild(hi); }
     var root = el('div', 'pz-med' + (M.done ? ' pz-med-done' : '')), stg = el('div', 'pz-med-stage');
     var mono = el('i', 'pz-med-bg'); mono.style.backgroundImage = 'url("' + M.mono + '")'; stg.appendChild(mono);
     var full = el('i', 'pz-med-bg pz-med-full'); full.style.backgroundImage = 'url("' + M.color + '")'; stg.appendChild(full);   // 解開後整張變彩色
@@ -410,6 +415,7 @@ var Puzzle = (function () {
     (M.hide || []).forEach(function (k) { if (k.find.in === 'brand' && on() && (!E.state.brand || !E.state.brand.lit)) E.state.brand = { id: k.id, src: k.src, lit: k.lit }; });   // 剛從石門進來的人：首頁的「營」也要知道
     if (!M.done) M.stones.forEach(function (s, i) { stg.appendChild(stone(s, i)); });   // 解開中世紀後浮石已經飛走了
     stg.onclick = seek;
+    if (v.stage >= 6) runeGlint(v, stg);   // 工業：河面的金光（元素之環的碎片）
     root.appendChild(med.tray = el('div', 'pz-tray'));
     box.appendChild(root);
     var onR = function () { fitStage(); };
@@ -1234,13 +1240,579 @@ var Puzzle = (function () {
     (parent || med.root).appendChild(n);
     return n;
   }
-  /* ---------------- 工業（還沒設計：背景＋佔位文字） ---------------- */
+  /* ---------------- 工業（12/02） ----------------
+   *   小鎮：六個時段的底圖疊著、照每個人自己的鐘（一天 10 分鐘，存在手機）淡入淡出；鐘樓的指針跟著走，點鐘樓會報時；火車每 24 秒過橋（午夜沒有）
+   *   打字機歡迎紙：第一次進來打字（一個字一個字、微微頓點，一行滿了回到前面、紙往上），打到「只是……」停下；
+   *         剩下的要自己往下拉，每經過一個環的提示阻力變大，拉到底再拉會彈回；收起來是角落的小打字機，之後點開直接看整張
+   *   三枚環：上方三格依拿到的順序放；集齊後飛出來四散漂浮，要照拿到的順序拖回轉盤（錯了就漂回原位，不說對錯）
+   *   組好：轉盤變暗、浮出背景故事 → 銅雕地圖浮在轉盤中央（地圖開著不能轉）→ 點地標看傳說（浮雕穿插）
+   *   轉盤：點一層飛到中間放大，沿圓周拖曳轉動（每 45 度一格、喀一聲）→ 中間「確認」送後端判斷（密碼只在後端）
+   *   → 解開一則：地標變彩色、轉盤升起一片水晶；按住水晶播摩斯（震動＋閃光＋嗶聲） */
+  var ind = null;   // 目前工業畫面：{ v, I, root, stg, timers, cleanup, ... }
+  function lsGet(k) { try { return localStorage.getItem('ia_pz_' + k + '_' + E.camp); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem('ia_pz_' + k + '_' + E.camp, v); } catch (e) {} }
+  /** 這支手機的小鎮從什麼時候開始算（第一次進工業） */
+  function townT0() { var t = parseInt(lsGet('t0'), 10); if (!(t > 0)) { t = Date.now(); lsSet('t0', String(t)); } return t; }
+  function townNow(I) {
+    var P = I.periods, seg = I.cycle / P.length, e = ((Date.now() - townT0()) % I.cycle + I.cycle) % I.cycle, i = Math.floor(e / seg), f = (e - i * seg) / seg;
+    var h0 = P[i].h, h1 = i + 1 < P.length ? P[i + 1].h : P[0].h + 24;
+    return { i: i, f: f, hour: h0 + (h1 - h0) * f, left: seg - (e - i * seg) };
+  }
+
   function industrial(v) {
-    var I = v.ind || {}, bg = el('i', 'pz-ind-bg');
-    if (I.bg) bg.style.backgroundImage = 'url("' + I.bg + '")';
-    box.appendChild(bg);
-    nextHint(I.text || [], reduced(), box).classList.add('pz-ind-text');
-    if (!reduced()) { tone(98, 2400, 'sawtooth', 0.02, 70); buzz([20, 60, 20]); }
+    var I = v.ind;
+    if (!I || !I.periods) { box.appendChild(el('div', 'pz-castle', '⚙')); return; }
+    box.appendChild(hop('🏰', '城堡', function () { draw(v, false, 'castle'); }));
+    var h2 = hop('🌙', '田園', function () { draw(v, false, 'rural'); }); h2.classList.add('pz-hop2'); box.appendChild(h2);
+    var root = el('div', 'pz-indw'), stg = el('div', 'pz-ind-stage');
+    root.appendChild(stg); box.appendChild(root);
+    var cur = ind = { v: v, I: I, root: root, stg: stg, timers: [], raf: 0, bgs: [], trs: [] };
+    I.periods.forEach(function (p, k) {
+      var b = el('img', 'pz-ibg'); b.src = I.dir + 'bg-' + p.id + '.webp'; b.alt = ''; b.draggable = false; stg.appendChild(b); cur.bgs.push(b);
+      if (p.id !== 'midnight') { var t = el('img', 'pz-itrain'); t.src = I.dir + 'train-' + p.id + '.webp'; t.alt = ''; t.draggable = false; stg.appendChild(t); cur.trs[k] = t; }
+    });
+    // 招牌上的齒輪：同一張底圖切一個圓下來轉（一格一格，像時鐘）；午夜偶爾停下、露出鐵鏽之環
+    var S = I.sign, gear = el('button', 'pz-gear'); gear.type = 'button'; gear.setAttribute('aria-label', '齒輪招牌');
+    gear.appendChild(cur.gearIn = el('i', 'pz-gear-in')); gear.appendChild(cur.gearRing = el('i', 'pz-gear-ring'));
+    gear.onclick = function (e) { e.stopPropagation(); gearTap(cur, e); };
+    stg.appendChild(cur.gear = gear);
+    // 鐘樓：鐘面（SVG）＋點了會報時
+    var ck = el('div', 'pz-iclock'); ck.innerHTML = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle class="pz-face" r="19" stroke="#463c3c" stroke-width="2"/><line class="pz-hh" x1="0" y1="0" x2="0" y2="-9" stroke="#3c3232" stroke-width="2.6" stroke-linecap="round"/><line class="pz-mh" x1="0" y1="0" x2="0" y2="-14" stroke="#3c3232" stroke-width="1.7" stroke-linecap="round"/><circle r="2" fill="#3c3232"/></svg>';
+    stg.appendChild(cur.clock = ck);
+    var tw = el('button', 'pz-itower'); tw.type = 'button'; tw.setAttribute('aria-label', '鐘樓');
+    tw.onclick = function (e) { e.stopPropagation(); chime(cur); };
+    stg.appendChild(tw);
+    place(stg, I);
+    root.appendChild(cur.slots = el('div', 'pz-islots'));
+    drawSlots(cur);
+    var mini = el('button', 'pz-twmini'); mini.type = 'button'; mini.setAttribute('aria-label', '打字機');
+    var mi = el('img'); mi.src = I.dir + 'tw-mini.webp'; mi.alt = ''; mi.draggable = false; mini.appendChild(mi);
+    mini.onclick = function (e) { e.stopPropagation(); typewriter(cur, false); };
+    root.appendChild(cur.mini = mini);
+    var onR = function () { fitInd(cur); };
+    window.addEventListener('resize', onR);
+    cur.cleanup = function () { window.removeEventListener('resize', onR); cancelAnimationFrame(cur.raf); cur.timers.forEach(clearTimeout); clearInterval(cur.gearIv); morseStop(); cur.dead = true; };
+    fitInd(cur);
+    townLoop(cur, true);
+    gearRun(cur);
+    if (!reduced()) { tone(98, 2400, 'sawtooth', 0.015, 70); buzz([20, 60, 20]); }
+    var allIn = (I.rings || []).length >= I.need;
+    if (I.done) dialScene(cur, !lsGet('story'));
+    else if (allIn && I.dial) later(cur, function () { assemble(cur); }, 700);
+    if (!lsGet('tw')) later(cur, function () { typewriter(cur, true); }, allIn ? 0 : 900);
+  }
+  function later(cur, fn, ms) { cur.timers.push(setTimeout(function () { if (ind === cur) fn(); }, ms)); }
+  /** 舞台：底圖比例，cover 鋪滿（靠下對齊），最多裁 25% */
+  function fitInd(cur) {
+    var I = cur.I, W = cur.root.clientWidth, H = cur.root.clientHeight, sx = W / I.w, sy = H / I.h;
+    var s = Math.min(Math.max(sx, sy), Math.min(sx, sy) * 1.25), w = I.w * s, h = I.h * s, st = cur.stg.style;
+    st.width = w + 'px'; st.height = h + 'px'; st.left = ((W - w) * 0.72) + 'px'; st.top = (H - h) + 'px';   // 左右裁的時候右邊少裁一點（鐘樓在右邊）
+    cur.sw = w; cur.sh = h;
+    var S = I.sign, g = cur.gear.style, gi = cur.gearIn.style, r = S[2] * w;
+    g.width = g.height = (r * 2) + 'px'; g.left = (S[0] * w - r) + 'px'; g.top = (S[1] * h - r) + 'px';
+    gi.backgroundSize = w + 'px ' + h + 'px'; gi.backgroundPosition = (-(S[0] * w - r)) + 'px ' + (-(S[1] * h - r)) + 'px';
+  }
+  /** 把東西放在舞台比例的位置 */
+  function place(stg, I) {
+    var c = stg.querySelector('.pz-iclock'), t = stg.querySelector('.pz-itower');
+    c.style.left = pct(I.clock[0]); c.style.top = pct(I.clock[1]); c.style.width = pct(I.clock[2]);
+    t.style.left = pct(I.tower[0]); t.style.top = pct(I.tower[1]); t.style.width = pct(I.tower[2]); t.style.height = pct(I.tower[3]);
+  }
+  /** 每一格畫面：時段、指針、火車 */
+  function townLoop(cur, first) {
+    var I = cur.I, face = cur.clock.querySelector('.pz-face'), hh = cur.clock.querySelector('.pz-hh'), mh = cur.clock.querySelector('.pz-mh');
+    var still = reduced(), t0 = performance.now();
+    function frame(now) {
+      if (ind !== cur) return;
+      var T = townNow(I);
+      if (T.i !== cur.period) {
+        var fast = first || cur.period === undefined; cur.period = T.i;
+        cur.root.style.setProperty('--fade', (fast || still ? 0 : 4000) + 'ms');
+        cur.bgs.forEach(function (b, k) { b.classList.toggle('on', k === T.i); });
+        cur.trs.forEach(function (t, k) { if (t) t.classList.toggle('on', k === T.i); });
+        face.setAttribute('fill', I.periods[T.i].face);
+        cur.gearIn.style.backgroundImage = 'url("' + I.dir + 'bg-' + I.periods[T.i].id + '.webp")';
+        cur.root.classList.toggle('pz-midnight', I.periods[T.i].id === 'midnight');
+        first = false;
+      }
+      hh.setAttribute('transform', 'rotate(' + ((T.hour % 12) * 30).toFixed(1) + ')');
+      mh.setAttribute('transform', 'rotate(' + ((T.hour % 1) * 360).toFixed(1) + ')');
+      // 火車：從左到右過橋
+      var W = cur.sw || 1, H = cur.sh || 1, tr = I.train, tw = W * tr.w, th = tw * tr.ar;
+      var p = ((Date.now() - townT0()) % tr.ms) / tr.ms, x = -tw * 1.05 + p * (W + tw * 1.1), y = tr.y * H - 0.9 * th;
+      cur.trs.forEach(function (t) { if (t) { t.style.width = tw + 'px'; t.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; } });
+      cur.raf = requestAnimationFrame(frame);
+    }
+    cur.raf = requestAnimationFrame(frame);
+  }
+  /** 鐘樓報時：現在幾點就敲幾下 */
+  function chime(cur) {
+    if (cur.chiming) return; cur.chiming = true;
+    var T = townNow(cur.I), n = Math.round(T.hour) % 12 || 12;
+    var ring = el('i', 'pz-ipulse'); ring.style.left = pct(cur.I.clock[0]); ring.style.top = pct(cur.I.clock[1]); cur.stg.appendChild(ring); setTimeout(function () { ring.remove(); }, 1300);
+    for (var i = 0; i < n; i++) (function (k) { later(cur, function () { tone(392, 1400, 'triangle', 0.04); tone(196, 1600, 'sine', 0.03); if (k === n - 1) cur.chiming = false; }, k * 620); })(i);
+    if (!n) cur.chiming = false;
+  }
+  /** 招牌齒輪：一格一格轉（每 0.9 秒轉 45 度）；午夜每轉 8 格停下 1.6 秒，這時露出鐵鏽之環 */
+  var GEAR_STEP = 900, GEAR_SHOW = 1600;
+  function gearRun(cur) {
+    var n = 0, ang = 0;
+    cur.gearIv = setInterval(function () {
+      if (ind !== cur) return;
+      if (cur.gearOpen) return;
+      n++;
+      var mid = cur.root.classList.contains('pz-midnight');
+      if (mid && n % 8 === 0 && hasHide(cur, 'rust')) {   // 停下來、露出秘密
+        cur.gearOpen = true; cur.gear.classList.add('pz-gear-show');
+        setTimeout(function () { if (ind !== cur) return; cur.gearOpen = false; cur.gear.classList.remove('pz-gear-show'); }, GEAR_SHOW);
+        return;
+      }
+      ang += 45; cur.gearIn.style.transform = 'rotate(' + ang + 'deg)';
+      if (mid) tone(1800, 40, 'square', 0.006);
+    }, GEAR_STEP);
+  }
+  function hasHide(cur, id) { return ((cur.I && cur.I.hide) || []).some(function (h) { return h.id === id; }); }
+  function gearTap(cur, e) {
+    var h = (cur.I.hide || []).filter(function (q) { return q.id === 'rust'; })[0];
+    if (h && cur.gearOpen) { cur.gear.classList.remove('pz-gear-show'); cur.gearOpen = false; gotRing(cur.v, h, e.clientX, e.clientY, box); return; }
+    cur.gear.classList.remove('pz-rattle'); void cur.gear.offsetWidth; cur.gear.classList.add('pz-rattle');
+    tone(1200, 60, 'square', 0.015); buzz(8);
+  }
+
+  /* 三枚環：在別的地方撿到（田園、中世紀）也走這裡 */
+  /** 撿到一枚環：手機上先記，背景送 puzzle.ring；點一下收下（工業裡飛進上面的格子） */
+  function gotRing(v, h, x, y, parent) {
+    var I = v.ind; if (!I) return;
+    I.hide = (I.hide || []).filter(function (q) { return q.id !== h.id; });
+    if (!(I.rings || []).some(function (q) { return q.id === h.id; })) I.rings = (I.rings || []).concat([{ id: h.id, name: h.name, img: h.img, piece: h.piece, at: new Date().toISOString() }]);
+    var wait = after(function () { return call('ring', { r: h.id }); }).then(function (res) {
+      if (res && res.view && res.view.ind) { var keep = I; v.ind = res.view.ind; if (ind && ind.I === keep) ind.I = v.ind; }
+    }, function (e) { if (!/沒有反應/.test(e.message)) toast(e.message, true); });
+    var cur = ind && ind.v === v ? ind : null;
+    var b = reveal(h.piece || h.img, x, y, parent, function () {
+      var s = cur && cur.slots && cur.slots.querySelector('[data-n="' + (I.rings.length - 1) + '"]');
+      return s ? s.getBoundingClientRect() : null;
+    }, function () {
+      if (cur && ind === cur) { drawSlots(cur); if (I.rings.length >= I.need) wait.then(function () { if (ind === cur && cur.I.dial) assemble(cur); }); }
+      else ringNote(h, I.rings.length, I.need);
+    });
+    b.classList.add('pz-reveal-ring');
+    var cap = el('div', 'pz-ringcap', h.name); b.appendChild(cap);
+  }
+  /** 在田園、中世紀撿到：說一聲（回工業才看得到格子） */
+  function ringNote(h, n, need) {
+    if (!box) return;
+    var t = el('div', 'pz-ringnote', n >= need ? h.name + '……三枚環都找到了。回工業看看。' : h.name + '（' + n + '／' + need + '）');
+    box.appendChild(t); setTimeout(function () { t.classList.add('off'); setTimeout(function () { t.remove(); }, 800); }, 3600);
+  }
+  function drawSlots(cur) {
+    var I = cur.I, s = cur.slots; s.textContent = '';
+    if (I.done) { s.classList.add('pz-gone'); return; }
+    for (var i = 0; i < I.need; i++) {
+      var r = (I.rings || [])[i], c = el('div', 'pz-islot' + (r ? ' on' : '')); c.dataset.n = i;
+      if (r) { var im = el('img'); im.src = r.piece || r.img; im.alt = r.name; im.draggable = false; c.appendChild(im); c.dataset.id = r.id; }
+      s.appendChild(c);
+    }
+  }
+  /** 田園夜晚：雙魚印記（魔法陣）可以點，浮出繁星之環 */
+  function starRing(v, svg) {
+    var h = v.ind && (v.ind.hide || []).filter(function (q) { return q.id === 'star'; })[0];
+    var im = svg && svg.querySelector('.pz-sigil'); if (!h || !im) return;
+    svg.style.pointerEvents = 'auto'; im.style.pointerEvents = 'auto'; im.classList.add('pz-sigil-hot');
+    im.addEventListener('click', function (e) {
+      e.stopPropagation(); if (!im.classList.contains('pz-sigil-hot')) return;
+      im.classList.remove('pz-sigil-hot'); gotRing(v, h, e.clientX, e.clientY, box);
+    });
+  }
+  /** 中世紀：河面一點金光（點了浮出元素之環的碎片） */
+  function runeGlint(v, stg) {
+    var h = v.ind && (v.ind.hide || []).filter(function (q) { return q.id === 'rune'; })[0];
+    if (!h || !h.find || !h.find.at) return;
+    var a = h.find.at, g = el('button', 'pz-glint'); g.type = 'button'; g.setAttribute('aria-label', '水面的光');
+    g.style.left = pct(a[0]); g.style.top = pct(a[1]); g.style.width = pct(a[2] * 2);
+    g.onclick = function (e) { e.stopPropagation(); g.remove(); gotRing(v, h, e.clientX, e.clientY, box); };
+    stg.appendChild(g);
+  }
+
+  /* 打字機歡迎紙 */
+  function typewriter(cur, first) {
+    if (cur.tw) return;
+    var I = cur.I, anim = first && !reduced();
+    var lay = el('div', 'pz-tw'), veil = el('i', 'pz-tw-veil'), view = el('div', 'pz-tw-view'), paper = el('div', 'pz-twp');
+    lay.appendChild(veil); lay.appendChild(view); view.appendChild(paper);
+    var lines = [], marks = [];
+    I.welcome.forEach(function (t, i) { var p = el('p', 'pz-pl'); p.dataset.t = t; if (!anim || i >= I.typed) p.textContent = t; paper.appendChild(p); lines.push(p); });
+    (I.hints || []).forEach(function (hn) {
+      paper.appendChild(el('p', 'pz-pl pz-pgap'));
+      var hd = el('p', 'pz-pl pz-ph', '— ' + hn.title + ' —'); paper.appendChild(hd); marks.push(hd);
+      hn.lines.forEach(function (t) { paper.appendChild(el('p', 'pz-pl', t)); });
+    });
+    paper.appendChild(el('p', 'pz-pl pz-pgap'));
+    var x = el('button', 'pz-tw-x', '收起'); x.type = 'button'; lay.appendChild(x);
+    var pull = el('div', 'pz-tw-pull', '往下拉'); lay.appendChild(pull);
+    var machine = el('div', 'pz-tw-machine'), mim = el('img'); mim.src = I.dir + 'tw.webp'; mim.alt = ''; mim.draggable = false; machine.appendChild(mim);
+    lay.appendChild(machine);
+    box.appendChild(lay);
+    cur.tw = { lay: lay, timers: [] };
+    requestAnimationFrame(function () { lay.classList.add('on'); });
+    x.onclick = function (e) { e.stopPropagation(); shut(); };
+    veil.onclick = function () { if (!typing) shut(); };
+    var typing = anim, off = 0, lh = 0, maxOff = 0;
+    function metrics() { lh = lines[0].offsetHeight || 30; maxOff = Math.max(0, paper.offsetHeight + TOP + 40 - view.clientHeight); }
+    var TOP = 64;   // 紙的上緣離畫面頂端
+    function setOff(o) { off = o; paper.style.transform = 'translateY(' + (TOP - o).toFixed(1) + 'px)'; }
+    if (anim) {
+      lay.classList.add('pz-typing');
+      // 打字：紙從打字機往上送，一行打完回到前面、紙往上一行
+      var li = 0, ci = 0, T = I.typed;
+      metrics();
+      var feed = function () {   // 紙的位置：剛打的那一行就在打字機滾筒上方
+        var top = lines[li] ? lines[li].offsetTop : 0, roll = view.clientHeight - machine.offsetHeight * 0.8;
+        paper.style.transform = 'translateY(' + (roll - top - lh).toFixed(1) + 'px)';
+      };
+      var carriage = function (p) { lay.style.setProperty('--cx', ((0.5 - p) * paper.offsetWidth * 0.16).toFixed(1) + 'px'); };
+      paper.style.transition = 'none'; feed();
+      requestAnimationFrame(function () { paper.style.transition = ''; });
+      var step = function () {
+        if (cur.tw === null || ind !== cur) return;
+        if (li >= T) { done(); return; }
+        var t = lines[li].dataset.t;
+        if (ci < t.length) {
+          ci++; lines[li].textContent = t.slice(0, ci);
+          carriage(ci / Math.max(12, t.length));   // 托架跟著字往左滑（微微頓點）
+          tone(1900 + Math.random() * 300, 30, 'square', 0.012); if (ci % 3 === 0) buzz(4);
+          cur.tw.timers.push(setTimeout(step, 45 + Math.random() * 45 + (/[，。、！？…：]/.test(t.charAt(ci - 1)) ? 180 : 0)));
+        } else {   // 一行打完：叮、托架回到前面、紙往上
+          li++; ci = 0;
+          tone(2600, 300, 'triangle', 0.02);
+          carriage(0);
+          lay.classList.add('pz-ret'); setTimeout(function () { lay.classList.remove('pz-ret'); }, 260);
+          feed();
+          cur.tw.timers.push(setTimeout(step, 420));
+        }
+      };
+      carriage(0);
+      cur.tw.timers.push(setTimeout(step, 900));
+      lay.onclick = function () { if (typing) { cur.tw.timers.forEach(clearTimeout); for (var k = 0; k < T; k++) lines[k].textContent = lines[k].dataset.t; done(); } };   // 點一下：直接打完
+    } else {
+      lay.classList.add('pz-free');
+      requestAnimationFrame(function () { metrics(); setOff(0); });
+    }
+    function done() {
+      typing = false; lay.onclick = null; lsSet('tw', '1');
+      lay.style.setProperty('--cx', '0px');
+      lay.classList.remove('pz-typing'); lay.classList.add('pz-out');   // 打字機退下去，紙留著（下半截卡在下面）
+      tone(523, 600, 'triangle', 0.03);
+      setTimeout(function () { if (cur.tw) { lay.classList.add('pz-free'); metrics(); setOff(0); } }, 450);
+    }
+    // 拖曳：越過一個環的提示，阻力變大；拉到底再拉會彈回
+    var drag = null;
+    paper.onpointerdown = function (e) {
+      if (typing) return;
+      metrics(); paper.setPointerCapture(e.pointerId); drag = { y: e.clientY, o: off }; paper.style.transition = 'none'; pull.classList.add('off');
+    };
+    paper.onpointermove = function (e) {
+      if (!drag) return;
+      var dy = drag.y - e.clientY; drag.y = e.clientY;
+      var passed = marks.filter(function (m) { return m.offsetTop < off + view.clientHeight * 0.5; }).length;   // 提示拉到畫面中間算經過
+      var k = 1 / (1 + passed * 0.9);   // 每個提示阻力變大
+      var o = off + dy * k;
+      if (o > maxOff) o = maxOff + (o - maxOff) * 0.35;   // 到底：橡皮筋
+      if (o < 0) o = o * 0.35;
+      if (passed > (drag.p || 0)) { drag.p = passed; tone(330 + passed * 60, 400, 'triangle', 0.02); buzz(10); }
+      setOff(o);
+    };
+    paper.onpointerup = paper.onpointercancel = function () {
+      if (!drag) return; drag = null; paper.style.transition = '';
+      if (off > maxOff) { setOff(maxOff); buzz(6); } else if (off < 0) setOff(0);
+    };
+    function shut() {
+      if (!cur.tw) return;
+      var t = cur.tw; cur.tw = null; t.timers.forEach(clearTimeout); lsSet('tw', '1');
+      var r = cur.mini.getBoundingClientRect(), pr = view.getBoundingClientRect();
+      view.style.transformOrigin = '0 0';
+      view.style.transform = 'translate(' + (r.left - pr.left).toFixed(0) + 'px,' + (r.top - pr.top).toFixed(0) + 'px) scale(' + (r.width / pr.width).toFixed(3) + ')';
+      lay.classList.remove('on'); lay.classList.add('pz-shut');
+      cur.mini.classList.add('pz-twmini-in');
+      setTimeout(function () { lay.remove(); cur.mini.classList.remove('pz-twmini-in'); }, reduced() ? 0 : 650);
+    }
+  }
+
+  /* 組環：三枚環飛出來四散漂浮，照拿到的順序拖回轉盤 */
+  var LAYER = { star: 0.98, rune: 0.571, rust: 0.333 };
+  function dialSize() { return Math.min(window.innerWidth * 0.9, window.innerHeight * 0.6, 560); }
+  function assemble(cur) {
+    if (cur.asm || cur.I.done) return;
+    var I = cur.I, order = (I.rings || []).map(function (r) { return r.id; });
+    var lay = el('div', 'pz-asm'), base = el('div', 'pz-asm-base');
+    ['star', 'rune', 'rust'].forEach(function (id) { var g = el('i', 'pz-asm-guide'); g.style.width = g.style.height = (LAYER[id] * 100) + '%'; base.appendChild(g); });
+    lay.appendChild(base); cur.root.appendChild(lay);
+    var D = dialSize(); base.style.width = base.style.height = D + 'px';
+    cur.asm = { lay: lay, base: base, placed: [] };
+    requestAnimationFrame(function () { lay.classList.add('on'); });
+    if (!reduced()) { tone(196, 1800, 'sine', 0.03, 392); buzz([20, 40, 20]); }
+    var W = window.innerWidth, H = window.innerHeight;
+    var homes = [[0.2, 0.2], [0.78, 0.26], [0.24, 0.8], [0.8, 0.78], [0.5, 0.14]].sort(function () { return Math.random() - 0.5; });
+    (I.rings || []).forEach(function (r, i) {
+      var sz = Math.max(64, Math.min(130, D * LAYER[r.id] * 0.42)), f = el('div', 'pz-float');
+      var im = el('img'); im.src = r.piece || r.img; im.alt = r.name; im.draggable = false; f.appendChild(im);
+      f.style.width = f.style.height = sz + 'px';
+      var slot = cur.slots.querySelector('[data-n="' + i + '"]'), sr = slot ? slot.getBoundingClientRect() : { left: W / 2, top: 40, width: 0, height: 0 };
+      var hm = { x: homes[i][0] * W, y: homes[i][1] * H };
+      f.style.left = (sr.left + sr.width / 2) + 'px'; f.style.top = (sr.top + sr.height / 2) + 'px';
+      f.style.animationDelay = (-Math.random() * 4).toFixed(1) + 's';
+      lay.appendChild(f);
+      if (slot) slot.classList.add('pz-empty');
+      setTimeout(function () { f.classList.add('go'); f.style.left = hm.x + 'px'; f.style.top = hm.y + 'px'; tone(523 + i * 120, 500, 'triangle', 0.025); }, 250 + i * 260);
+      ringDrag(cur, f, r, hm, order);
+    });
+    later(cur, function () { cur.slots.classList.add('pz-gone'); }, 1400);
+  }
+  function ringDrag(cur, f, r, hm, order) {
+    var d = null;
+    f.onpointerdown = function (e) {
+      if (f.classList.contains('pz-in')) return;
+      f.setPointerCapture(e.pointerId); d = { dx: e.clientX - parseFloat(f.style.left), dy: e.clientY - parseFloat(f.style.top) };
+      f.classList.add('drag'); f.classList.remove('go'); tone(660, 200, 'triangle', 0.02);
+    };
+    f.onpointermove = function (e) { if (!d) return; f.style.left = (e.clientX - d.dx) + 'px'; f.style.top = (e.clientY - d.dy) + 'px'; };
+    f.onpointerup = f.onpointercancel = function (e) {
+      if (!d) return; d = null; f.classList.remove('drag');
+      var A = cur.asm, br = A.base.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height / 2;
+      var near = Math.hypot(parseFloat(f.style.left) - cx, parseFloat(f.style.top) - cy) < br.width * 0.5;
+      if (near && order[A.placed.length] === r.id) { snapIn(cur, f, r, cx, cy, br.width); return; }
+      f.classList.add('go'); f.style.left = hm.x + 'px'; f.style.top = hm.y + 'px';   // 錯了（或沒放到）：漂回原位，不說對錯
+      if (near) { tone(140, 300, 'sawtooth', 0.015); buzz([15, 30, 15]); }
+    };
+  }
+  function snapIn(cur, f, r, cx, cy, D) {
+    var A = cur.asm; A.placed.push(r.id);
+    f.classList.add('go', 'pz-in'); f.style.left = cx + 'px'; f.style.top = cy + 'px';
+    var sz = D * LAYER[r.id]; f.style.width = f.style.height = sz + 'px'; f.style.zIndex = 3 + A.placed.length;
+    tone(880, 500, 'triangle', 0.04); tone(1320, 300, 'square', 0.01); buzz(25);
+    if (r.piece) setTimeout(function () {   // 碎片拼回來：變成新的元素之環
+      var im = f.querySelector('img'); f.classList.add('pz-reform'); setTimeout(function () { im.src = r.img; }, 350);
+      tone(523, 900, 'triangle', 0.04); setTimeout(function () { tone(784, 1200, 'triangle', 0.035); }, 200);
+    }, 600);
+    if (A.placed.length < cur.I.need) return;
+    var order = A.placed.slice();
+    after(function () { return call('assemble', { order: order }); }).then(function (res) {
+      if (!res || !res.ok || !res.view || !res.view.ind) { toast('連線不穩，再試一次', true); reopen(); return; }
+      cur.v.ind = cur.I = res.view.ind;
+      later(cur, function () { A.lay.classList.add('pz-asm-done'); dialScene(cur, true); later(cur, function () { A.lay.remove(); cur.asm = null; }, 1200); }, r.piece ? 1500 : 900);
+    }, function (e) { toast(e.message, true); });
+  }
+
+  /* 轉盤、地圖、傳說、水晶 */
+  function dialScene(cur, first) {
+    var I = cur.I, lay = el('div', 'pz-dialw'), wrap = el('div', 'pz-dial');
+    drawSlots(cur);
+    var D = dialSize(); wrap.style.width = wrap.style.height = D + 'px';
+    var ang = (lsGet('dial') || '').split(',').map(Number); if (ang.length !== 3 || ang.some(isNaN)) ang = [-135, -225, -90];
+    var layers = I.dial.map(function (x, i) {
+      var L = el('div', 'pz-layer'); L.dataset.i = i;
+      var s = el('img', 'pz-sym'); s.src = x.sym; s.alt = ''; s.draggable = false; s.style.transform = 'rotate(' + ang[i] + 'deg)';
+      var c = el('img', 'pz-cov'); c.src = x.cov; c.alt = ''; c.draggable = false;
+      L.appendChild(s); L.appendChild(c); wrap.appendChild(L); return L;
+    });
+    var core = el('button', 'pz-core', '確認'); core.type = 'button'; wrap.appendChild(core);
+    lay.appendChild(wrap);
+    var read = el('div', 'pz-dial-read'); lay.appendChild(read);
+    var plates = el('div', 'pz-plates'); lay.appendChild(plates);
+    var mapBtn = el('button', 'pz-mapbtn'); mapBtn.type = 'button'; mapBtn.setAttribute('aria-label', '銅雕地圖');
+    var mbi = el('img'); mbi.src = I.map.src; mbi.alt = ''; mbi.draggable = false; mapBtn.appendChild(mbi); lay.appendChild(mapBtn);
+    cur.root.appendChild(lay);
+    var dl = cur.dial = { lay: lay, wrap: wrap, layers: layers, ang: ang, core: core, read: read, plates: plates, mapBtn: mapBtn, sel: -1 };
+    function idx(i) { return (((-Math.round(dl.ang[i] / 45)) % 8) + 8) % 8; }
+    dl.idx = idx;
+    dl.paint = function () { read.textContent = I.dial.map(function (x, i) { return x.names[idx(i)]; }).join('・'); lsSet('dial', dl.ang.join(',')); };
+    dl.paint();
+    drawPlates(cur);
+    mapBtn.onclick = function (e) { e.stopPropagation(); mapOpen(cur, false); };
+    wrap.onclick = function (e) {
+      if (dl.mapOn || dl.busy || e.target === core) return;
+      var b = wrap.getBoundingClientRect(), r = Math.hypot(e.clientX - (b.left + b.width / 2), e.clientY - (b.top + b.height / 2)) / (b.width / 2);
+      var i = r > 0.585 ? 0 : r > 0.345 ? 1 : r > 0.18 ? 2 : -1;
+      if (i >= 0 && r < 1) ringZoom(cur, i);
+    };
+    core.onclick = function (e) { e.stopPropagation(); if (!dl.mapOn) confirmDial(cur); };
+    requestAnimationFrame(function () { lay.classList.add('on'); });
+    if (first) {   // 剛組好：轉盤變暗 → 背景故事 → 地圖浮上來
+      lay.classList.add('pz-dark');
+      later(cur, function () { storyOpen(cur, true, function () { lay.classList.remove('pz-dark'); mapOpen(cur, true); }); }, reduced() ? 0 : 1400);
+    } else if (I.after) afterText(cur, true);
+  }
+  function ringZoom(cur, i) {
+    var dl = cur.dial, I = cur.I, src = dl.layers[i], rect = src.getBoundingClientRect();
+    dl.busy = true; dl.sel = i;
+    var veil = el('div', 'pz-zveil'), fz = el('div', 'pz-fz'), lab = el('div', 'pz-flabel'), ptr = el('i', 'pz-ptr'), done = el('button', 'pz-fdone', '完成');
+    done.type = 'button';
+    var s = el('img', 'pz-sym'), c = el('img', 'pz-cov'); s.src = I.dial[i].sym; c.src = I.dial[i].cov; s.alt = c.alt = ''; s.draggable = c.draggable = false;
+    s.style.transform = 'rotate(' + dl.ang[i] + 'deg)'; fz.appendChild(s); fz.appendChild(c);
+    veil.appendChild(lab); veil.appendChild(ptr); veil.appendChild(fz); veil.appendChild(done);
+    cur.root.appendChild(veil);
+    var Dz = Math.min(window.innerWidth * 0.9, window.innerHeight * 0.64, 640), top = Math.max(86, (window.innerHeight - Dz) / 2 + 4);
+    fz.style.width = fz.style.height = Dz + 'px'; fz.style.left = ((window.innerWidth - Dz) / 2) + 'px'; fz.style.top = top + 'px';
+    lab.style.top = Math.max(18, top - 62) + 'px'; ptr.style.top = (top - 6) + 'px';
+    function label() { lab.innerHTML = ''; lab.appendChild(document.createTextNode(I.dial[i].name + '：')); lab.appendChild(el('b', '', I.dial[i].names[dl.idx(i)])); lab.appendChild(el('small', '', '沿圓周拖曳旋轉，點暗處或按「完成」')); }
+    label();
+    var t = fz.getBoundingClientRect(), k = rect.width / t.width;
+    fz.style.transform = 'translate(' + (rect.left + rect.width / 2 - (t.left + t.width / 2)) + 'px,' + (rect.top + rect.height / 2 - (t.top + t.height / 2)) + 'px) scale(' + k + ')';
+    src.style.visibility = 'hidden'; dl.wrap.classList.add('pz-dim');
+    void fz.offsetWidth;
+    requestAnimationFrame(function () { veil.classList.add('on'); fz.classList.add('snapback'); fz.style.transform = 'none'; setTimeout(function () { veil.classList.add('ready'); dl.busy = false; }, reduced() ? 0 : 420); });
+    var drag = null;
+    function a(e) { var b = fz.getBoundingClientRect(); return Math.atan2(e.clientY - (b.top + b.height / 2), e.clientX - (b.left + b.width / 2)) * 180 / Math.PI; }
+    fz.onpointerdown = function (e) { if (dl.busy) return; fz.setPointerCapture(e.pointerId); s.classList.remove('snap'); drag = { a: a(e), st: dl.ang[i], d: 0, last: dl.idx(i) }; e.preventDefault(); };
+    fz.onpointermove = function (e) {
+      if (!drag) return;
+      var q = a(e), dd = q - drag.a; if (dd > 180) dd -= 360; if (dd < -180) dd += 360;
+      drag.a = q; drag.d += dd; dl.ang[i] = drag.st + drag.d; s.style.transform = 'rotate(' + dl.ang[i] + 'deg)';
+      var n = dl.idx(i); if (n !== drag.last) { drag.last = n; tick(); label(); }
+    };
+    fz.onpointerup = fz.onpointercancel = function () {
+      if (!drag) return; drag = null;
+      dl.ang[i] = Math.round(dl.ang[i] / 45) * 45; s.classList.add('snap'); s.style.transform = 'rotate(' + dl.ang[i] + 'deg)'; label();
+    };
+    function shut() {
+      if (dl.busy) return; dl.busy = true;
+      var sy = src.querySelector('.pz-sym'); sy.style.transition = 'none'; sy.style.transform = 'rotate(' + dl.ang[i] + 'deg)';
+      veil.classList.remove('on', 'ready'); dl.wrap.classList.remove('pz-dim');
+      var r2 = src.getBoundingClientRect(), t2 = fz.getBoundingClientRect();
+      fz.style.transform = 'translate(' + (r2.left + r2.width / 2 - (t2.left + t2.width / 2)) + 'px,' + (r2.top + r2.height / 2 - (t2.top + t2.height / 2)) + 'px) scale(' + (r2.width / t2.width) + ')';
+      setTimeout(function () { veil.remove(); src.style.visibility = ''; sy.style.transition = ''; dl.sel = -1; dl.busy = false; dl.paint(); }, reduced() ? 0 : 450);
+    }
+    veil.onclick = function (e) { if (e.target === veil) shut(); };
+    done.onclick = function (e) { e.stopPropagation(); shut(); };
+  }
+  function tick() { buzz(12); tone(1500, 50, 'square', 0.04); }
+  function confirmDial(cur) {
+    var dl = cur.dial; if (dl.busy) return;
+    dl.busy = true; dl.core.classList.add('pz-wait');
+    var pos = [0, 1, 2].map(dl.idx);
+    after(function () { return call('dial', { pos: pos }); }).then(function (res) {
+      dl.busy = false; dl.core.classList.remove('pz-wait');
+      dl.wrap.classList.remove('pz-flash', 'pz-shake'); void dl.wrap.offsetWidth;
+      if (!res || !res.ok) { dl.wrap.classList.add('pz-shake'); buzz([30, 40, 30]); tone(110, 300, 'sawtooth', 0.02); return; }
+      dl.wrap.classList.add('pz-flash'); tick(); setTimeout(tick, 160);
+      var L = (res.view.ind.legends || []).filter(function (l) { return l.id === res.legend; })[0];
+      if (res.again) { capShow(cur, '「' + (L ? L.title : '') + '」的星印已經亮過了。'); return; }
+      cur.v.ind = cur.I = res.view.ind;
+      tone(523, 900, 'triangle', 0.04); setTimeout(function () { tone(659, 900, 'triangle', 0.035); }, 180); setTimeout(function () { tone(784, 1400, 'triangle', 0.035); }, 360);
+      if (L) { capShow(cur, '「' + L.title + '」的星印亮了。'); plateRise(cur, L); }
+    }, function (e) { dl.busy = false; dl.core.classList.remove('pz-wait'); toast(e.message, true); });
+  }
+  function capShow(cur, text) {
+    var c = el('div', 'pz-dialcap', text); cur.dial.lay.appendChild(c);
+    setTimeout(function () { c.classList.add('off'); setTimeout(function () { c.remove(); }, 700); }, 3200);
+  }
+  /** 水晶從轉盤中央升起，飛到下面的水晶架 */
+  function plateRise(cur, L) {
+    var dl = cur.dial, r = dl.wrap.getBoundingClientRect();
+    var f = el('img', 'pz-platefly'); f.src = L.plate.src; f.alt = ''; f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = (r.top + r.height / 2) + 'px';
+    cur.root.appendChild(f);
+    later(cur, function () {
+      drawPlates(cur, L.id);
+      var p = dl.plates.querySelector('[data-id="' + L.id + '"]'), pr = p && p.getBoundingClientRect();
+      if (pr) { f.classList.add('go'); f.style.left = (pr.left + pr.width / 2) + 'px'; f.style.top = (pr.top + pr.height / 2) + 'px'; }
+      later(cur, function () { f.remove(); if (p) p.classList.remove('pz-pending'); buzz(15); if (cur.I.after) afterText(cur, false); }, 1000);
+    }, reduced() ? 0 : 1800);
+  }
+  function drawPlates(cur, pending) {
+    var dl = cur.dial, I = cur.I; dl.plates.textContent = '';
+    (I.legends || []).forEach(function (L) {
+      var b = el('button', 'pz-plate' + (L.plate ? '' : ' pz-plate-off') + (pending === L.id ? ' pz-pending' : '')); b.type = 'button'; b.dataset.id = L.id;
+      if (L.plate) { var im = el('img'); im.src = L.plate.src; im.alt = ''; im.draggable = false; b.appendChild(im); b.setAttribute('aria-label', '水晶'); plateHold(b, L.plate.morse); }
+      else b.setAttribute('aria-label', '還沒有水晶');
+      dl.plates.appendChild(b);
+    });
+  }
+  /** 按住水晶：播摩斯（點 0.15 秒、劃 0.45 秒、間隔 0.15 秒，一輪後停 1.5 秒，按著就一直重複） */
+  var MORSE = { dot: 150, dash: 450, gap: 150, rest: 1500 }, morseT = [];
+  function morseStop() { morseT.forEach(clearTimeout); morseT = []; try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {} [].forEach.call(document.querySelectorAll('.pz-plate.pz-lit'), function (b) { b.classList.remove('pz-lit'); }); }
+  function plateHold(b, code) {
+    var held = false;
+    function play() {
+      if (!held) return;
+      var t = 0, pat = [];
+      [].forEach.call(code, function (ch, i) {
+        var d = ch === '-' ? MORSE.dash : MORSE.dot;
+        (function (t0, dd) {
+          morseT.push(setTimeout(function () { if (!held) return; b.classList.add('pz-lit'); tone(660, dd, 'sine', 0.05); }, t0));
+          morseT.push(setTimeout(function () { b.classList.remove('pz-lit'); }, t0 + dd));
+        })(t, d);
+        pat.push(d); if (i < code.length - 1) pat.push(MORSE.gap);
+        t += d + MORSE.gap;
+      });
+      buzz(pat);
+      morseT.push(setTimeout(play, t - MORSE.gap + MORSE.rest));
+    }
+    b.onpointerdown = function (e) { e.preventDefault(); morseStop(); held = true; b.classList.add('pz-hold'); play(); };
+    b.onpointerup = b.onpointercancel = b.onpointerleave = function () { held = false; b.classList.remove('pz-hold'); morseStop(); };
+    b.oncontextmenu = function (e) { e.preventDefault(); };
+  }
+  function afterText(cur, still) {
+    if (cur.afterEl || !cur.I.after) return;
+    cur.afterEl = nextHint(cur.I.after, still || reduced(), cur.dial.lay);
+    cur.afterEl.classList.add('pz-ind-after');
+  }
+  /** 背景故事（組好時自動出現；之後從地圖上的按鈕再看） */
+  function storyOpen(cur, first, onEnd) {
+    var I = cur.I, lay = el('div', 'pz-story'), inner = el('div', 'pz-story-in');
+    (I.story || []).forEach(function (s) { inner.appendChild(el('h3', '', s.h)); s.p.forEach(function (t) { inner.appendChild(el('p', '', t)); }); });
+    var go = el('button', 'pz-story-go', first ? '繼續' : '收起'); go.type = 'button'; inner.appendChild(go);
+    lay.appendChild(inner); cur.root.appendChild(lay);
+    requestAnimationFrame(function () { lay.classList.add('on'); });
+    if (first && !reduced()) { tone(262, 2400, 'sine', 0.025, 196); }
+    go.onclick = function (e) { e.stopPropagation(); lay.classList.remove('on'); setTimeout(function () { lay.remove(); }, 600); lsSet('story', '1'); if (onEnd) onEnd(); };
+  }
+  /** 銅雕地圖：浮在轉盤中央（開著不能轉）；點地標看傳說 */
+  function mapOpen(cur, first) {
+    var dl = cur.dial, I = cur.I; if (dl.mapOn) return;
+    dl.mapOn = true; dl.lay.classList.add('pz-mapping');
+    var m = el('div', 'pz-map' + (first && !reduced() ? ' pz-map-rise' : '')), pic = el('div', 'pz-map-pic');
+    var mi = el('img', 'pz-map-img'); mi.src = I.map.src; mi.alt = '銅雕地圖'; mi.draggable = false; pic.appendChild(mi);
+    pic.style.aspectRatio = I.map.w + ' / ' + I.map.h;
+    (I.legends || []).forEach(function (L) {
+      var b = el('button', 'pz-lm' + (L.solved ? ' pz-lm-on' : '')); b.type = 'button'; b.setAttribute('aria-label', L.title);
+      b.style.left = pct(L.at[0]); b.style.top = pct(L.at[1]); b.style.width = pct(L.at[2]);
+      var b0 = el('img', 'pz-lm-b'), b1 = el('img', 'pz-lm-c'); b0.src = L.lm[0]; b1.src = L.lm[1]; b0.alt = b1.alt = ''; b0.draggable = b1.draggable = false;
+      b.appendChild(b0); b.appendChild(b1);
+      b.onclick = function (e) { e.stopPropagation(); legendOpen(cur, L); };
+      pic.appendChild(b);
+    });
+    m.appendChild(pic);
+    var bar = el('div', 'pz-map-bar'), bs = el('button', 'pz-map-b', '背景故事'), bx = el('button', 'pz-map-b', '收起地圖');
+    bs.type = bx.type = 'button'; bar.appendChild(bs); bar.appendChild(bx); m.appendChild(bar);
+    dl.lay.appendChild(m);
+    requestAnimationFrame(function () { m.classList.add('on'); });
+    if (first && !reduced()) { tone(98, 1800, 'sawtooth', 0.02, 130); buzz([20, 50, 20]); }
+    bs.onclick = function (e) { e.stopPropagation(); storyOpen(cur, false); };
+    bx.onclick = function (e) {
+      e.stopPropagation();
+      var r = dl.mapBtn.getBoundingClientRect(), pr = m.getBoundingClientRect();
+      m.style.transform = 'translate(' + (r.left + r.width / 2 - (pr.left + pr.width / 2)).toFixed(0) + 'px,' + (r.top + r.height / 2 - (pr.top + pr.height / 2)).toFixed(0) + 'px) scale(.12)';
+      m.classList.remove('on'); m.classList.add('pz-map-shut');
+      dl.lay.classList.remove('pz-mapping'); dl.mapOn = false;
+      setTimeout(function () { m.remove(); }, reduced() ? 0 : 600);
+    };
+  }
+  /** 一則傳說：標題、故事（浮雕穿插在 #n 的位置） */
+  function legendOpen(cur, L) {
+    var lay = el('div', 'pz-tale'), inner = el('div', 'pz-tale-in');
+    inner.appendChild(el('h3', '', L.title));
+    (L.p || []).forEach(function (t) {
+      var m = /^#(\d+)$/.exec(t);
+      if (m) { var src = L.reliefs[+m[1] - 1]; if (src) { var im = el('img', 'pz-relief'); im.src = src; im.alt = ''; im.loading = 'lazy'; im.draggable = false; inner.appendChild(im); } return; }
+      inner.appendChild(el('p', '', t));
+    });
+    var x = el('button', 'pz-story-go', '收起'); x.type = 'button'; inner.appendChild(x);
+    lay.appendChild(inner); cur.root.appendChild(lay);
+    requestAnimationFrame(function () { lay.classList.add('on'); });
+    tone(392, 900, 'triangle', 0.025);
+    var shut = function (e) { if (e) e.stopPropagation(); lay.classList.remove('on'); setTimeout(function () { lay.remove(); }, 500); };
+    x.onclick = shut;
+    lay.onclick = function (e) { if (e.target === lay) shut(); };
   }
   /** 假登出（app.js）：過關（第 5 關）以後才有 */
   function canFake() { return on() && !E.preview && stage() >= LOCK; }
