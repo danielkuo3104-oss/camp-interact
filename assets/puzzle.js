@@ -153,13 +153,26 @@ var Puzzle = (function () {
     if (box) { box.remove(); box = null; document.documentElement.classList.remove('pz-open'); }
     var f = onShut; onShut = null; if (f) f();
   }
+  /** 右上 ✕：先問一下（誤點就得重新進來，Daniel 12/03） */
+  function askLeave() {
+    if (!box || box.querySelector('.pz-leave')) return;
+    var w = el('div', 'pz-leave'), card = el('div', 'pz-leave-card'), row = el('div', 'pz-leave-row');
+    var no = el('button', 'pz-leave-no', '留下來'), yes = el('button', 'pz-leave-ok', '離開');
+    no.type = yes.type = 'button';
+    card.appendChild(el('p', '', '要離開這個世界嗎？')); row.appendChild(no); row.appendChild(yes); card.appendChild(row); w.appendChild(card);
+    function shut() { w.classList.remove('on'); setTimeout(function () { w.remove(); }, 250); }
+    no.onclick = function (e) { e.stopPropagation(); shut(); };
+    w.onclick = function (e) { if (e.target === w) shut(); };
+    yes.onclick = function (e) { e.stopPropagation(); close(); };
+    box.appendChild(w); requestAnimationFrame(function () { w.classList.add('on'); });
+  }
   function open(v, mode, back) {
     close();
     onShut = back || null;
     preload();
     box = el('div', 'pz-lobby');
     box.setAttribute('role', 'dialog');
-    var x = el('button', 'pz-close', '✕'); x.type = 'button'; x.setAttribute('aria-label', '離開'); x.onclick = close;
+    var x = el('button', 'pz-close', '✕'); x.type = 'button'; x.setAttribute('aria-label', '離開'); x.onclick = askLeave;
     box.appendChild(x);
     document.body.appendChild(box);
     document.documentElement.classList.add('pz-open');
@@ -401,7 +414,7 @@ var Puzzle = (function () {
   function medieval(v) {
     var M = v.med;
     if (!M) { box.appendChild(el('div', 'pz-castle', '🏰')); return; }
-    box.appendChild(hop('🌙', '回田園看線索', function () { draw(v, false, 'rural'); }));   // 解開中世紀後也留著（Daniel 11/30：入口都要保留）
+    box.appendChild(hop('🌙', '回星辰看線索', function () { draw(v, false, 'rural'); }));   // 解開中世紀後也留著（Daniel 11/30：入口都要保留）
     if (v.stage >= 6) { var hi = hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }); hi.classList.add('pz-hop2'); box.appendChild(hi); }
     var root = el('div', 'pz-med' + (M.done ? ' pz-med-done' : '')), stg = el('div', 'pz-med-stage');
     var mono = el('i', 'pz-med-bg'); mono.style.backgroundImage = 'url("' + M.mono + '")'; stg.appendChild(mono);
@@ -627,7 +640,7 @@ var Puzzle = (function () {
   }
   function tried(id) { if (med) { med.tried = med.tried || {}; med.tried[id] = true; } }
   /** 拿到暗、還沒翻出光：從第一次看到這個狀態起算 TRY_AFTER 毫秒沒進展，暗偶爾想翻過去卻翻不過去（不加文字、不加特效） */
-  var TRY_AFTER = 300000;
+  var TRY_AFTER = 180000;   // Daniel 12/03：3 分鐘
   function tryFlip(node, cur) {
     var nx = laterNext(cur.M); if (!nx || nx.id !== 'light') return;
     var k = 'ia_pz_dark_' + E.camp, t = 0, now = Date.now();
@@ -728,15 +741,15 @@ var Puzzle = (function () {
   function onTarget(c, pt) {
     var r = med.stg.getBoundingClientRect(), x = (pt.x - r.left) / r.width, y = (pt.y - r.top) / r.height;
     var dx = x - c.at[0], dy = (y - c.at[1]) * (med.M.h / med.M.w);
-    return Math.sqrt(dx * dx + dy * dy) <= c.at[2];
+    return Math.sqrt(dx * dx + dy * dy) <= c.at[2] * (c.how === 'drip' ? 1.6 : 1);   // 水滴的目標區大一點（Daniel 12/03）
   }
   /** 從袋子拖出光或水：光往上射出一束光，水往下滴；對準目標持續 hold 毫秒就拿到下一把。沒拖動＝點一下（打開鑰匙展示） */
   function toolDrag(c, k) {
-    var g = null, sx = 0, sy = 0, moved = false, tool = null, raf = 0, t0 = 0, aim = null;
+    var g = null, sx = 0, sy = 0, moved = false, tool = null, raf = 0, t0 = 0, acc = 0, aim = null;
     c.onpointerdown = function (e) {
       tool = toolOf(k.id); if (!tool || !med || med.busy || med.gal || med.scroll) return;
       e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) {}
-      sx = e.clientX; sy = e.clientY; moved = false; t0 = 0; aim = null;
+      sx = e.clientX; sy = e.clientY; moved = false; t0 = 0; acc = 0; aim = null;
       var light = k.id === 'light';
       g = el('div', 'pz-tool ' + (light ? 'pz-tool-light' : 'pz-tool-water'));
       if (light) { var bm = el('i', 'pz-beam'); bm.style.height = beamLen() + 'px'; g.appendChild(bm); }
@@ -754,7 +767,9 @@ var Puzzle = (function () {
       raf = requestAnimationFrame(function (t) {
         if (!g || !med) return;
         var p = 0;
-        if (aim && onTarget(tool, aim)) { if (!t0) t0 = t; p = Math.min(1, (t - t0) / (med.M.hold || 3000)); } else t0 = 0;   // 離開就歸零
+        var dt = t0 ? Math.min(100, t - t0) : 0; t0 = t;   // 在目標區裡累積時間（手可以動，Daniel 12/03）
+        acc = aim && onTarget(tool, aim) ? acc + dt : tool.how === 'drip' ? Math.max(0, acc - dt * 0.5) : 0;   // 光：離開就歸零；水：慢慢退
+        p = Math.min(1, acc / (med.M.hold || 3000));
         g.style.setProperty('--p', p.toFixed(3)); g.classList.toggle('pz-hit', p > 0);
         [].forEach.call(g.querySelectorAll('.pz-drops b'), function (d, i) { d.style.opacity = i < 2 + p * 6 ? 1 : 0; });
         if (p >= 1) { var a = aim; stop(false); buzz([30, 40, 30]); gain(tool, a.x, a.y); return; }
@@ -1252,7 +1267,9 @@ var Puzzle = (function () {
   function lsGet(k) { try { return localStorage.getItem('ia_pz_' + k + '_' + E.camp); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem('ia_pz_' + k + '_' + E.camp, v); } catch (e) {} }
   /** 這支手機的小鎮從什麼時候開始算（第一次進工業） */
-  function townT0() { var t = parseInt(lsGet('t0'), 10); if (!(t > 0)) { t = Date.now(); lsSet('t0', String(t)); } return t; }
+  var TT0 = 0;
+  function townT0() { if (TT0) return TT0; var t = parseInt(lsGet('t0'), 10); if (!(t > 0)) { t = Date.now(); lsSet('t0', String(t)); } return (TT0 = t); }
+  function setT0(t) { TT0 = t; lsSet('t0', String(t)); }
   function townNow(I) {
     var P = I.periods, seg = I.cycle / P.length, e = ((Date.now() - townT0()) % I.cycle + I.cycle) % I.cycle, i = Math.floor(e / seg), f = (e - i * seg) / seg;
     var h0 = P[i].h, h1 = i + 1 < P.length ? P[i + 1].h : P[0].h + 24;
@@ -1262,8 +1279,11 @@ var Puzzle = (function () {
   function industrial(v) {
     var I = v.ind;
     if (!I || !I.periods) { box.appendChild(el('div', 'pz-castle', '⚙')); return; }
-    box.appendChild(hop('🏰', '城堡', function () { draw(v, false, 'castle'); }));
-    var h2 = hop('🌙', '田園', function () { draw(v, false, 'rural'); }); h2.classList.add('pz-hop2'); box.appendChild(h2);
+    TT0 = 0;   // 每次打開重讀（別的分頁可能改過）
+    var hops = el('div', 'pz-ihops');   // 左上角：回城堡、回田園（一組）
+    hops.appendChild(hop('🏰', '城堡', function () { draw(v, false, 'castle'); }));
+    var h2 = hop('🌙', '星辰', function () { draw(v, false, 'rural'); }); h2.classList.add('pz-hop2'); hops.appendChild(h2);
+    box.appendChild(hops);
     var root = el('div', 'pz-indw'), stg = el('div', 'pz-ind-stage');
     root.appendChild(stg); box.appendChild(root);
     var cur = ind = { v: v, I: I, root: root, stg: stg, timers: [], raf: 0, bgs: [], trs: [] };
@@ -1271,6 +1291,8 @@ var Puzzle = (function () {
       var b = el('img', 'pz-ibg'); b.src = I.dir + 'bg-' + p.id + '.webp'; b.alt = ''; b.draggable = false; stg.appendChild(b); cur.bgs.push(b);
       if (p.id !== 'midnight') { var t = el('img', 'pz-itrain'); t.src = I.dir + 'train-' + p.id + '.webp'; t.alt = ''; t.draggable = false; stg.appendChild(t); cur.trs[k] = t; }
     });
+    // 左邊前景的房子蓋在火車前面：同一張底圖只留房子那一塊，疊在火車上面（火車從房子後面開出來）
+    cur.fgs = I.periods.map(function (p) { var f = el('img', 'pz-ifg'); f.src = I.dir + 'bg-' + p.id + '.webp'; f.alt = ''; f.draggable = false; stg.appendChild(f); return f; });
     // 招牌上的齒輪：同一張底圖切一個圓下來轉（一格一格，像時鐘）；午夜偶爾停下、露出鐵鏽之環
     var S = I.sign, gear = el('button', 'pz-gear'); gear.type = 'button'; gear.setAttribute('aria-label', '齒輪招牌');
     gear.appendChild(cur.gearIn = el('i', 'pz-gear-in')); gear.appendChild(cur.gearRing = el('i', 'pz-gear-ring'));
@@ -1298,8 +1320,8 @@ var Puzzle = (function () {
     if (!reduced()) { tone(98, 2400, 'sawtooth', 0.015, 70); buzz([20, 60, 20]); }
     var allIn = (I.rings || []).length >= I.need;
     if (I.done) dialScene(cur, !lsGet('story'));
-    else if (allIn && I.dial) later(cur, function () { assemble(cur); }, 700);
-    if (!lsGet('tw')) later(cur, function () { typewriter(cur, true); }, allIn ? 0 : 900);
+    else if (allIn && I.dial) later(cur, function () { assemble(cur); }, 700);   // 三枚環都到了：直接組（打字機在左下角，想看再點）
+    if (!lsGet('tw') && !(allIn && I.dial) && !I.done) later(cur, function () { typewriter(cur, true); }, 900);
   }
   function later(cur, fn, ms) { cur.timers.push(setTimeout(function () { if (ind === cur) fn(); }, ms)); }
   /** 舞台：底圖比例，cover 鋪滿（靠下對齊），最多裁 25% */
@@ -1327,8 +1349,9 @@ var Puzzle = (function () {
       var T = townNow(I);
       if (T.i !== cur.period) {
         var fast = first || cur.period === undefined; cur.period = T.i;
-        cur.root.style.setProperty('--fade', (fast || still ? 0 : 4000) + 'ms');
+        cur.root.style.setProperty('--fade', (fast || still ? 0 : cur.quick ? 1000 : 4000) + 'ms');
         cur.bgs.forEach(function (b, k) { b.classList.toggle('on', k === T.i); });
+        cur.fgs.forEach(function (b, k) { b.classList.toggle('on', k === T.i); });
         cur.trs.forEach(function (t, k) { if (t) t.classList.toggle('on', k === T.i); });
         face.setAttribute('fill', I.periods[T.i].face);
         cur.gearIn.style.backgroundImage = 'url("' + I.dir + 'bg-' + I.periods[T.i].id + '.webp")';
@@ -1345,13 +1368,21 @@ var Puzzle = (function () {
     }
     cur.raf = requestAnimationFrame(frame);
   }
-  /** 鐘樓報時：現在幾點就敲幾下 */
+  /** 點鐘樓：時間加速，跑到下一個時段（指針快轉、火車跟著跑、底圖換過去），到了敲一下鐘（Daniel 12/03） */
   function chime(cur) {
-    if (cur.chiming) return; cur.chiming = true;
-    var T = townNow(cur.I), n = Math.round(T.hour) % 12 || 12;
-    var ring = el('i', 'pz-ipulse'); ring.style.left = pct(cur.I.clock[0]); ring.style.top = pct(cur.I.clock[1]); cur.stg.appendChild(ring); setTimeout(function () { ring.remove(); }, 1300);
-    for (var i = 0; i < n; i++) (function (k) { later(cur, function () { tone(392, 1400, 'triangle', 0.04); tone(196, 1600, 'sine', 0.03); if (k === n - 1) cur.chiming = false; }, k * 620); })(i);
-    if (!n) cur.chiming = false;
+    if (cur.warping) return; cur.warping = true;
+    var I = cur.I, T = townNow(I), from = townT0(), to = from - T.left - 400, dur = reduced() ? 0 : 1600, st = performance.now();
+    var ring = el('i', 'pz-ipulse'); ring.style.left = pct(I.clock[0]); ring.style.top = pct(I.clock[1]); cur.stg.appendChild(ring); setTimeout(function () { ring.remove(); }, 1300);
+    cur.quick = true; tone(392, 900, 'triangle', 0.03); buzz(12);
+    (function warp() {
+      if (ind !== cur) return;
+      var k = dur ? Math.min(1, (performance.now() - st) / dur) : 1, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      setT0(Math.round(from + (to - from) * e));
+      if (k < 1) { requestAnimationFrame(warp); return; }
+      cur.warping = false;
+      tone(392, 1400, 'triangle', 0.04); tone(196, 1600, 'sine', 0.03);
+      later(cur, function () { cur.quick = false; }, 1500);
+    })();
   }
   /** 招牌齒輪：一格一格轉（每 0.9 秒轉 45 度）；午夜每轉 8 格停下 1.6 秒，這時露出鐵鏽之環 */
   var GEAR_STEP = 900, GEAR_SHOW = 1600;
@@ -1434,172 +1465,256 @@ var Puzzle = (function () {
     stg.appendChild(g);
   }
 
-  /* 打字機歡迎紙 */
+  /* 打字機歡迎紙：用給的紙（paper.webp）和文字圖（tw-text.webp，一行一格橫線）；打字機固定不動，只有紙在動，紙收在滾筒裡不露出來 */
+  var TWR = [[0.0382,0.0469,[0.134,0.171,0.209,0.248,0.287,0.313]],[0.0573,0.0664,[0.132,0.17,0.209,0.246,0.285,0.317]],[0.0763,0.0856,[0.119,0.131,0.169,0.206,0.244,0.281,0.318,0.354,0.391,0.429,0.454,0.503,0.54,0.578,0.615,0.654,0.69,0.727,0.763,0.801,0.825]],[0.0964,0.105,[0.131,0.169,0.205,0.242,0.279,0.316,0.354,0.39,0.427,0.465,0.492]],[0.1156,0.1242,[0.131,0.169,0.205,0.242,0.278,0.316,0.353,0.39,0.429,0.454]],[0.1351,0.1436,[0.131,0.169,0.205,0.242,0.279,0.316,0.353,0.391,0.429,0.455]],[0.154,0.1628,[0.132,0.169,0.207,0.233,0.28,0.317,0.354,0.39,0.426,0.463,0.5,0.536,0.573,0.611,0.644,0.685,0.723,0.75]],[0.1735,0.182,[0.132,0.169,0.194,0.241,0.279,0.316,0.352,0.389,0.425,0.462,0.499,0.525]],[0.1929,0.2014,[0.13,0.155,0.168,0.186,0.203,0.241,0.278,0.315,0.351,0.389,0.425,0.463,0.5,0.534,0.561]],[0.2123,0.2208,[0.131,0.169,0.206,0.242,0.28,0.306,0.317,0.343]],[0.2315,0.2401,[0.132,0.157,0.169,0.204,0.244,0.281,0.318,0.354,0.392,0.419]],[0.2512,0.2597,[0.131,0.168,0.205,0.232,0.279,0.315,0.353,0.39,0.416]],[0.2704,0.2789,[0.131,0.169,0.206,0.242,0.279,0.317,0.354,0.38,0.39,0.428,0.454]],[0.2896,0.2981,[0.131,0.167,0.203,0.217,0.24,0.278,0.315,0.352,0.391,0.425,0.465,0.504,0.529]],[0.3092,0.3175,[0.128,0.167,0.183,0.192,0.203,0.218,0.227,0.238]],[0.3282,0.3367,[0.132,0.169,0.206,0.244,0.281,0.318,0.355,0.392,0.419]],[0.3476,0.3562,[0.131,0.169,0.206,0.244,0.28,0.317,0.354,0.392,0.418]],[0.3668,0.3754,[0.131,0.169,0.206,0.244,0.281,0.318,0.355,0.393,0.408,0.418,0.428,0.444,0.453,0.463]],[0.3863,0.3948,[0.132,0.169,0.206,0.243,0.259,0.268,0.278,0.294,0.304,0.313]],[0.405,0.414,[0.132,0.169,0.206,0.244,0.282,0.317,0.344]],[0.4431,0.4526,[0.114,0.155,0.194,0.232,0.272,0.304]],[0.4637,0.472,[0.128,0.167,0.203,0.242,0.28,0.319,0.357,0.361,0.385]],[0.4832,0.4912,[0.127,0.166,0.203,0.241,0.278,0.305,0.353,0.39,0.427,0.464,0.5,0.54,0.576,0.614,0.653,0.681]],[0.5031,0.5109,[0.127,0.166,0.203,0.229,0.241,0.279,0.317,0.354,0.39,0.427,0.466,0.494]],[0.522,0.5301,[0.128,0.165,0.203,0.24,0.277,0.314,0.352,0.389,0.427,0.466,0.495]],[0.5412,0.5493,[0.128,0.155,0.165,0.203,0.24,0.277,0.314,0.351,0.377,0.389,0.427,0.456]],[0.5604,0.5687,[0.126,0.164,0.2,0.239,0.275,0.314,0.35,0.389,0.425,0.463,0.502,0.54,0.566]],[0.5983,0.6073,[0.115,0.156,0.194,0.232,0.274,0.305]],[0.6187,0.6265,[0.124,0.164,0.201,0.238,0.274,0.313,0.341,0.387,0.424,0.462,0.499,0.536,0.575,0.611,0.648,0.685,0.715]],[0.6379,0.646,[0.127,0.165,0.201,0.238,0.266,0.312,0.349,0.387,0.424,0.461,0.498,0.537,0.574,0.61,0.647,0.685,0.722,0.76,0.796,0.824]],[0.6573,0.6652,[0.117,0.127,0.164,0.201,0.238,0.275,0.312,0.348,0.386,0.424,0.451]],[0.6765,0.6844,[0.128,0.165,0.202,0.239,0.276,0.313,0.349,0.388,0.424,0.453]],[0.696,0.7038,[0.127,0.164,0.201,0.238,0.275,0.312,0.348,0.387,0.424,0.46,0.488]],[0.7152,0.7232,[0.127,0.165,0.202,0.238,0.275,0.311,0.349,0.387,0.424,0.461,0.5,0.528]],[0.7526,0.7621,[0.114,0.158,0.198,0.237,0.277,0.307]],[0.7732,0.7813,[0.127,0.156,0.165,0.203,0.239,0.277,0.314,0.351,0.389,0.425,0.465,0.492]],[0.7919,0.8005,[0.129,0.165,0.201,0.239,0.275,0.314,0.349,0.387,0.424,0.452,0.499,0.536,0.573,0.61,0.646,0.684,0.722,0.758,0.794,0.832,0.869,0.897]],[0.8118,0.8199,[0.127,0.164,0.202,0.239,0.277,0.303,0.349,0.386,0.423,0.46,0.496,0.534,0.571,0.61,0.647,0.676]],[0.8313,0.8391,[0.126,0.164,0.202,0.239,0.276,0.312,0.349,0.387,0.424,0.461,0.49]],[0.8505,0.8585,[0.124,0.162,0.2,0.237,0.275,0.313,0.341,0.387,0.424,0.46,0.496,0.533,0.573,0.601]],[0.8697,0.8777,[0.127,0.164,0.201,0.236,0.274,0.311,0.344,0.386,0.422,0.459,0.495,0.532,0.562]],[0.8891,0.8972,[0.128,0.163,0.2,0.238,0.274,0.312,0.35,0.386,0.423,0.46,0.488]],[0.9081,0.9163,[0.127,0.164,0.201,0.237,0.266,0.311,0.348,0.384,0.422,0.457,0.494,0.531,0.565,0.603,0.64,0.677,0.714,0.742]]];
+  var TW_TYPED = 15, TW_HEADS = [20, 27, 34], TW_AR = 2798 / 720, TWM_AR = 377 / 900, TW_ROLL = 0.42, TW_PW = 0.72;
   function typewriter(cur, first) {
     if (cur.tw) return;
     var I = cur.I, anim = first && !reduced();
-    var lay = el('div', 'pz-tw'), veil = el('i', 'pz-tw-veil'), view = el('div', 'pz-tw-view'), paper = el('div', 'pz-twp');
-    lay.appendChild(veil); lay.appendChild(view); view.appendChild(paper);
-    var lines = [], marks = [];
-    I.welcome.forEach(function (t, i) { var p = el('p', 'pz-pl'); p.dataset.t = t; if (!anim || i >= I.typed) p.textContent = t; paper.appendChild(p); lines.push(p); });
-    (I.hints || []).forEach(function (hn) {
-      paper.appendChild(el('p', 'pz-pl pz-pgap'));
-      var hd = el('p', 'pz-pl pz-ph', '— ' + hn.title + ' —'); paper.appendChild(hd); marks.push(hd);
-      hn.lines.forEach(function (t) { paper.appendChild(el('p', 'pz-pl', t)); });
-    });
-    paper.appendChild(el('p', 'pz-pl pz-pgap'));
+    var lay = el('div', 'pz-tw'), veil = el('i', 'pz-tw-veil'), body = el('div', 'pz-tw-body'), view = el('div', 'pz-tw-view'), paper = el('div', 'pz-twp');
+    var pim = el('img', 'pz-twp-bg'), tim = el('img', 'pz-twp-tx');
+    pim.src = I.dir + 'paper.webp'; tim.src = I.dir + 'tw-text.webp'; pim.alt = ''; tim.alt = I.welcome ? I.welcome.join('') : ''; pim.draggable = tim.draggable = false;
+    paper.appendChild(pim); paper.appendChild(tim);
+    lay.appendChild(veil); lay.appendChild(body); body.appendChild(view); view.appendChild(paper);
     var x = el('button', 'pz-tw-x', '收起'); x.type = 'button'; lay.appendChild(x);
-    var pull = el('div', 'pz-tw-pull', '往下拉'); lay.appendChild(pull);
+    var pull = el('div', 'pz-tw-pull', '把紙往上拉'); lay.appendChild(pull);
     var machine = el('div', 'pz-tw-machine'), mim = el('img'); mim.src = I.dir + 'tw.webp'; mim.alt = ''; mim.draggable = false; machine.appendChild(mim);
-    lay.appendChild(machine);
+    body.appendChild(machine);
     box.appendChild(lay);
     cur.tw = { lay: lay, timers: [] };
     requestAnimationFrame(function () { lay.classList.add('on'); });
     x.onclick = function (e) { e.stopPropagation(); shut(); };
     veil.onclick = function () { if (!typing) shut(); };
-    var typing = anim, off = 0, lh = 0, maxOff = 0;
-    function metrics() { lh = lines[0].offsetHeight || 30; maxOff = Math.max(0, paper.offsetHeight + TOP + 40 - view.clientHeight); }
-    var TOP = 64;   // 紙的上緣離畫面頂端
-    function setOff(o) { off = o; paper.style.transform = 'translateY(' + (TOP - o).toFixed(1) + 'px)'; }
+    var typing = anim, e0 = TWR[TW_TYPED - 1][1] + 0.03, ex = e0, dx = 0, G = {};
+    /** 尺寸：打字機寬（可以比螢幕寬一點、兩邊稍微裁掉），紙是滾筒寬的七成多，滾筒線以下藏起來 */
+    function geo() {
+      var W = lay.clientWidth || window.innerWidth, H = lay.clientHeight || window.innerHeight;
+      var mw = Math.min(W * 1.06, 540), mh = mw * TWM_AR, pw = mw * TW_PW;
+      G = { W: W, H: H, mw: mw, mh: mh, pw: pw, ph: pw * TW_AR, roll: H - mh + mh * TW_ROLL };
+      machine.style.width = mw + 'px';
+      view.style.height = G.roll + 'px';
+      paper.style.width = pw + 'px'; paper.style.height = G.ph + 'px'; paper.style.marginLeft = (-pw / 2) + 'px';
+    }
+    /** 紙的位置：e＝已經送出滾筒的長度（紙高的比例） */
+    function setE(e) { ex = e; paper.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + (G.roll - e * G.ph).toFixed(1) + 'px)'; }
+    function showTyped(li, ci) {   // 文字圖只露出打過的字
+      if (li >= TW_TYPED) { tim.style.clipPath = 'none'; return; }
+      var r = TWR[li], a = ((r[0] - 0.004) * 100).toFixed(2) + '%', b = ((r[1] + 0.004) * 100).toFixed(2) + '%', xr = ci ? ((r[2][ci - 1] + 0.004) * 100).toFixed(2) + '%' : '0%';
+      tim.style.clipPath = 'polygon(0 0,100% 0,100% ' + a + ',' + xr + ' ' + a + ',' + xr + ' ' + b + ',0 ' + b + ')';
+    }
+    geo();
+    var onR = function () { if (!cur.tw) return; geo(); setE(ex); };
+    window.addEventListener('resize', onR);
     if (anim) {
       lay.classList.add('pz-typing');
-      // 打字：紙從打字機往上送，一行打完回到前面、紙往上一行
-      var li = 0, ci = 0, T = I.typed;
-      metrics();
-      var feed = function () {   // 紙的位置：剛打的那一行就在打字機滾筒上方
-        var top = lines[li] ? lines[li].offsetTop : 0, roll = view.clientHeight - machine.offsetHeight * 0.8;
-        paper.style.transform = 'translateY(' + (roll - top - lh).toFixed(1) + 'px)';
-      };
-      var carriage = function (p) { lay.style.setProperty('--cx', ((0.5 - p) * paper.offsetWidth * 0.16).toFixed(1) + 'px'); };
-      paper.style.transition = 'none'; feed();
+      // 打字：紙往左滑一格一格打；一行打完叮一聲、紙回到右邊、往上送一行
+      var li = 0, ci = 0;
+      var carriage = function (xr) { dx = (0.5 - xr) * G.pw * 0.25; };
+      var feed = function () { setE(TWR[li][1] + 0.006); };
+      showTyped(0, 0); carriage(TWR[0][2][0]); paper.style.transition = 'none'; feed();
       requestAnimationFrame(function () { paper.style.transition = ''; });
       var step = function () {
         if (cur.tw === null || ind !== cur) return;
-        if (li >= T) { done(); return; }
-        var t = lines[li].dataset.t;
-        if (ci < t.length) {
-          ci++; lines[li].textContent = t.slice(0, ci);
-          carriage(ci / Math.max(12, t.length));   // 托架跟著字往左滑（微微頓點）
+        if (li >= TW_TYPED) { done(); return; }
+        var xs = TWR[li][2];
+        if (ci < xs.length) {
+          ci++; showTyped(li, ci); carriage(xs[ci - 1]); setE(ex);
           tone(1900 + Math.random() * 300, 30, 'square', 0.012); if (ci % 3 === 0) buzz(4);
-          cur.tw.timers.push(setTimeout(step, 45 + Math.random() * 45 + (/[，。、！？…：]/.test(t.charAt(ci - 1)) ? 180 : 0)));
-        } else {   // 一行打完：叮、托架回到前面、紙往上
+          var gap = ci > 1 ? xs[ci - 1] - xs[ci - 2] : 0.04;   // 標點（字比較窄）後面停一下
+          cur.tw.timers.push(setTimeout(step, 45 + Math.random() * 45 + (gap < 0.03 ? 180 : 0)));
+        } else {   // 一行打完：叮、紙回到右邊、往上一行
           li++; ci = 0;
           tone(2600, 300, 'triangle', 0.02);
-          carriage(0);
-          lay.classList.add('pz-ret'); setTimeout(function () { lay.classList.remove('pz-ret'); }, 260);
-          feed();
-          cur.tw.timers.push(setTimeout(step, 420));
+          lay.classList.add('pz-ret'); setTimeout(function () { lay.classList.remove('pz-ret'); }, 520);
+          if (li < TW_TYPED) { carriage(TWR[li][2][0]); feed(); }
+          cur.tw.timers.push(setTimeout(step, 520));
         }
       };
-      carriage(0);
       cur.tw.timers.push(setTimeout(step, 900));
-      lay.onclick = function () { if (typing) { cur.tw.timers.forEach(clearTimeout); for (var k = 0; k < T; k++) lines[k].textContent = lines[k].dataset.t; done(); } };   // 點一下：直接打完
+      lay.onclick = function () { if (typing) { cur.tw.timers.forEach(clearTimeout); done(); } };   // 點一下：直接打完
     } else {
-      lay.classList.add('pz-free');
-      requestAnimationFrame(function () { metrics(); setOff(0); });
+      lay.classList.add('pz-free'); showTyped(TW_TYPED, 0); setE(e0);
     }
     function done() {
       typing = false; lay.onclick = null; lsSet('tw', '1');
-      lay.style.setProperty('--cx', '0px');
-      lay.classList.remove('pz-typing'); lay.classList.add('pz-out');   // 打字機退下去，紙留著（下半截卡在下面）
+      showTyped(TW_TYPED, 0); dx = 0;
+      lay.classList.add('pz-ret'); setTimeout(function () { lay.classList.remove('pz-ret'); }, 520);
+      setE(e0);
+      lay.classList.remove('pz-typing');
       tone(523, 600, 'triangle', 0.03);
-      setTimeout(function () { if (cur.tw) { lay.classList.add('pz-free'); metrics(); setOff(0); } }, 450);
+      setTimeout(function () { if (cur.tw) lay.classList.add('pz-free'); }, 450);
     }
-    // 拖曳：越過一個環的提示，阻力變大；拉到底再拉會彈回
+    // 拖曳：紙往上拉，下面的字從滾筒裡出來；每過一個環的提示，阻力變大；拉到底再拉會彈回
     var drag = null;
+    function passedN(e) { return TW_HEADS.filter(function (h) { return G.roll - (e - TWR[h][0]) * G.ph < G.H * 0.5; }).length; }
     paper.onpointerdown = function (e) {
       if (typing) return;
-      metrics(); paper.setPointerCapture(e.pointerId); drag = { y: e.clientY, o: off }; paper.style.transition = 'none'; pull.classList.add('off');
+      paper.setPointerCapture(e.pointerId); drag = { y: e.clientY, p: passedN(ex) }; paper.style.transition = 'none'; pull.classList.add('off');
     };
     paper.onpointermove = function (e) {
       if (!drag) return;
       var dy = drag.y - e.clientY; drag.y = e.clientY;
-      var passed = marks.filter(function (m) { return m.offsetTop < off + view.clientHeight * 0.5; }).length;   // 提示拉到畫面中間算經過
-      var k = 1 / (1 + passed * 0.9);   // 每個提示阻力變大
-      var o = off + dy * k;
-      if (o > maxOff) o = maxOff + (o - maxOff) * 0.35;   // 到底：橡皮筋
-      if (o < 0) o = o * 0.35;
-      if (passed > (drag.p || 0)) { drag.p = passed; tone(330 + passed * 60, 400, 'triangle', 0.02); buzz(10); }
-      setOff(o);
+      var passed = passedN(ex), k = 1 / (1 + passed * 0.9);
+      var o = ex + dy * k / G.ph;
+      if (o > 1) o = 1 + (o - 1) * 0.35;   // 到底：橡皮筋
+      if (o < e0) o = e0 + (o - e0) * 0.35;
+      if (passed > drag.p) { drag.p = passed; tone(330 + passed * 60, 400, 'triangle', 0.02); buzz(10); }
+      setE(o);
     };
     paper.onpointerup = paper.onpointercancel = function () {
       if (!drag) return; drag = null; paper.style.transition = '';
-      if (off > maxOff) { setOff(maxOff); buzz(6); } else if (off < 0) setOff(0);
+      if (ex > 1) { setE(1); buzz(6); } else if (ex < e0) setE(e0);
     };
     function shut() {
       if (!cur.tw) return;
-      var t = cur.tw; cur.tw = null; t.timers.forEach(clearTimeout); lsSet('tw', '1');
-      var r = cur.mini.getBoundingClientRect(), pr = view.getBoundingClientRect();
-      view.style.transformOrigin = '0 0';
-      view.style.transform = 'translate(' + (r.left - pr.left).toFixed(0) + 'px,' + (r.top - pr.top).toFixed(0) + 'px) scale(' + (r.width / pr.width).toFixed(3) + ')';
+      var t = cur.tw; cur.tw = null; t.timers.forEach(clearTimeout); lsSet('tw', '1'); window.removeEventListener('resize', onR);
+      var r = cur.mini.getBoundingClientRect(), mr = machine.getBoundingClientRect(), s = r.width / mr.width;
+      body.style.transformOrigin = mr.left + 'px ' + mr.top + 'px';
+      body.style.transform = 'translate(' + (r.left - mr.left).toFixed(0) + 'px,' + (r.top - mr.top).toFixed(0) + 'px) scale(' + s.toFixed(3) + ')';
       lay.classList.remove('on'); lay.classList.add('pz-shut');
       cur.mini.classList.add('pz-twmini-in');
       setTimeout(function () { lay.remove(); cur.mini.classList.remove('pz-twmini-in'); }, reduced() ? 0 : 650);
     }
   }
 
-  /* 組環：三枚環飛出來四散漂浮，照拿到的順序拖回轉盤 */
-  var LAYER = { star: 0.98, rune: 0.571, rust: 0.333 };
+  /* 組環（Daniel 12/03 重做）：先把兩半元素輪合起來，再照拿到的順序把三枚環放回轉盤。
+     轉盤的位置和大小跟之後的轉盤一樣，底下先浮出暗暗的轉盤輪廓；三枚環排在下方的托盤上 */
+  var LAYER = { star: 0.98, rune: 0.571, rust: 0.333 }, LIDX = { star: 0, rune: 1, rust: 2 };
   function dialSize() { return Math.min(window.innerWidth * 0.9, window.innerHeight * 0.6, 560); }
+  function dialCenter() { return { x: window.innerWidth / 2, y: window.innerHeight * 0.47 }; }
   function assemble(cur) {
     if (cur.asm || cur.I.done) return;
+    if (cur.tw) { cur.tw.timers.forEach(clearTimeout); cur.tw.lay.remove(); cur.tw = null; lsSet('tw', '1'); }
     var I = cur.I, order = (I.rings || []).map(function (r) { return r.id; });
-    var lay = el('div', 'pz-asm'), base = el('div', 'pz-asm-base');
-    ['star', 'rune', 'rust'].forEach(function (id) { var g = el('i', 'pz-asm-guide'); g.style.width = g.style.height = (LAYER[id] * 100) + '%'; base.appendChild(g); });
-    lay.appendChild(base); cur.root.appendChild(lay);
-    var D = dialSize(); base.style.width = base.style.height = D + 'px';
-    cur.asm = { lay: lay, base: base, placed: [] };
+    var W = window.innerWidth, H = window.innerHeight, D = dialSize(), C = dialCenter();
+    var lay = el('div', 'pz-asm'), base = el('div', 'pz-asm-base'), cap = el('div', 'pz-asm-cap');
+    base.style.width = base.style.height = D + 'px'; base.style.left = C.x + 'px'; base.style.top = C.y + 'px';
+    var ghosts = (I.dial || []).map(function (x) { var g = el('img', 'pz-asm-ghost'); g.src = x.cov; g.alt = ''; g.draggable = false; base.appendChild(g); return g; });
+    cap.style.top = Math.max(60, C.y - D / 2 - 56) + 'px';
+    lay.appendChild(base); lay.appendChild(cap); box.appendChild(lay); box.classList.add('pz-asming');
+    // 托盤：轉盤下方一排；太矮（橫的螢幕）就排在左右兩邊
+    var below = H - (C.y + D / 2), sz = Math.max(56, Math.min(92, W * 0.24, below * 0.62)), homes;
+    if (below >= 84) { var ty = C.y + D / 2 + below * 0.48; homes = [[W * 0.2, ty], [W * 0.5, ty], [W * 0.8, ty]]; }
+    else { var sx = Math.max(sz * 0.6, (W - D) / 4); homes = [[sx, H * 0.3], [W - sx, H * 0.5], [sx, H * 0.7]]; }
+    homes.sort(function () { return Math.random() - 0.5; });
+    var A = cur.asm = { lay: lay, base: base, cap: cap, ghosts: ghosts, placed: [], order: order, homes: {}, sz: sz };
     requestAnimationFrame(function () { lay.classList.add('on'); });
     if (!reduced()) { tone(196, 1800, 'sine', 0.03, 392); buzz([20, 40, 20]); }
-    var W = window.innerWidth, H = window.innerHeight;
-    var homes = [[0.2, 0.2], [0.78, 0.26], [0.24, 0.8], [0.8, 0.78], [0.5, 0.14]].sort(function () { return Math.random() - 0.5; });
+    var half = (I.rings || []).filter(function (r) { return r.piece; })[0];
+    var needMerge = half && lsGet('rmerge') !== '1';
     (I.rings || []).forEach(function (r, i) {
-      var sz = Math.max(64, Math.min(130, D * LAYER[r.id] * 0.42)), f = el('div', 'pz-float');
-      var im = el('img'); im.src = r.piece || r.img; im.alt = r.name; im.draggable = false; f.appendChild(im);
-      f.style.width = f.style.height = sz + 'px';
-      var slot = cur.slots.querySelector('[data-n="' + i + '"]'), sr = slot ? slot.getBoundingClientRect() : { left: W / 2, top: 40, width: 0, height: 0 };
-      var hm = { x: homes[i][0] * W, y: homes[i][1] * H };
-      f.style.left = (sr.left + sr.width / 2) + 'px'; f.style.top = (sr.top + sr.height / 2) + 'px';
-      f.style.animationDelay = (-Math.random() * 4).toFixed(1) + 's';
-      lay.appendChild(f);
+      A.homes[r.id] = { x: homes[i][0], y: homes[i][1] };
+      var slot = cur.slots.querySelector('[data-n="' + i + '"]'), sr = slot ? slot.getBoundingClientRect() : { left: W / 2, top: H - 40, width: 0, height: 0 };
       if (slot) slot.classList.add('pz-empty');
-      setTimeout(function () { f.classList.add('go'); f.style.left = hm.x + 'px'; f.style.top = hm.y + 'px'; tone(523 + i * 120, 500, 'triangle', 0.025); }, 250 + i * 260);
-      ringDrag(cur, f, r, hm, order);
+      if (needMerge && r === half) { later(cur, function () { mergeHalves(cur, r, sr); }, 500); return; }
+      var f = ringFloat(cur, r, r.img, sr.left + sr.width / 2, sr.top + sr.height / 2);
+      later(cur, function () { goHome(f, A.homes[r.id], sz); tone(523 + i * 120, 500, 'triangle', 0.025); }, 250 + i * 260);
     });
     later(cur, function () { cur.slots.classList.add('pz-gone'); }, 1400);
+    if (needMerge) { cap.textContent = '元素之環斷成了兩半'; base.classList.add('pz-asm-wait'); }
+    else asmReady(cur);
   }
-  function ringDrag(cur, f, r, hm, order) {
+  function asmReady(cur) {
+    var A = cur.asm; if (!A) return;
+    A.base.classList.remove('pz-asm-wait'); A.cap.textContent = '把三枚環放回轉盤';
+    [].forEach.call(A.lay.querySelectorAll('.pz-float'), function (f) { f.classList.remove('pz-hold'); });
+  }
+  function ringFloat(cur, r, src, x, y) {
+    var A = cur.asm, f = el('div', 'pz-float pz-hold'), im = el('img');
+    im.src = src; im.alt = r.name; im.draggable = false; f.appendChild(im); f.dataset.id = r.id;
+    f.style.width = f.style.height = A.sz + 'px'; f.style.left = x + 'px'; f.style.top = y + 'px';
+    f.style.animationDelay = (-Math.random() * 4).toFixed(1) + 's';
+    A.lay.appendChild(f); ringDrag(cur, f, r);
+    return f;
+  }
+  function goHome(f, h, sz) { f.classList.add('go'); f.style.left = h.x + 'px'; f.style.top = h.y + 'px'; f.style.width = f.style.height = sz + 'px'; }
+  /** 兩半元素輪：從格子裡飛出來、分在兩邊；拖其中一半去碰另一半，靠得夠近就合起來，變成元素之環 */
+  function mergeHalves(cur, r, sr) {
+    var A = cur.asm; if (!A) return;
+    var W = window.innerWidth, C = dialCenter(), M = Math.min(W * 0.62, dialSize() * 0.8, 300);
+    var pos = [{ x: C.x - M * 0.17, y: C.y + M * 0.04, a: -12 }, { x: C.x + M * 0.17, y: C.y - M * 0.04, a: 12 }];
+    var hs = ['rune-l', 'rune-r'].map(function (n, k) {
+      var h = el('div', 'pz-rhalf'), im = el('img'); im.src = cur.I.dir + n + '.webp'; im.alt = ''; im.draggable = false; h.appendChild(im);
+      h.style.width = h.style.height = M + 'px'; h.style.left = (sr.left + sr.width / 2) + 'px'; h.style.top = (sr.top + sr.height / 2) + 'px';
+      h.style.setProperty('--a', '0deg'); h.style.scale = '.2';
+      A.lay.appendChild(h);
+      later(cur, function () { h.classList.add('go'); h.style.left = pos[k].x + 'px'; h.style.top = pos[k].y + 'px'; h.style.setProperty('--a', pos[k].a + 'deg'); h.style.scale = '1'; }, 60 + k * 160);
+      later(cur, function () { h.classList.remove('go'); h.classList.add('pz-half-idle'); }, 1300 + k * 160);
+      return h;
+    });
+    tone(330, 900, 'triangle', 0.03);
+    var merged = false;
+    hs.forEach(function (h, k) {
+      var d = null, other = hs[1 - k];
+      h.onpointerdown = function (e) {
+        if (merged) return; e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) {}
+        d = { dx: e.clientX - parseFloat(h.style.left), dy: e.clientY - parseFloat(h.style.top) };
+        h.classList.remove('go', 'pz-half-idle'); h.classList.add('drag'); tone(660, 160, 'triangle', 0.02);
+      };
+      h.onpointermove = function (e) {
+        if (!d) return;
+        h.style.left = (e.clientX - d.dx) + 'px'; h.style.top = (e.clientY - d.dy) + 'px';
+        var gap = Math.hypot(parseFloat(h.style.left) - parseFloat(other.style.left), parseFloat(h.style.top) - parseFloat(other.style.top));
+        h.style.setProperty('--a', (pos[k].a * Math.min(1, gap / (M * 0.35))).toFixed(1) + 'deg');   // 越靠近越對齊
+        other.classList.toggle('pz-near', gap < M * 0.2);
+        if (gap < M * 0.09) join();
+      };
+      h.onpointerup = h.onpointercancel = function () {
+        if (!d || merged) return; d = null; h.classList.remove('drag');
+        h.classList.add('go'); h.style.left = pos[k].x + 'px'; h.style.top = pos[k].y + 'px'; h.style.setProperty('--a', pos[k].a + 'deg');   // 沒碰到：漂回去
+        other.classList.remove('pz-near');
+        later(cur, function () { if (!merged) { h.classList.remove('go'); h.classList.add('pz-half-idle'); } }, 1000);
+      };
+    });
+    function join() {
+      if (merged) return; merged = true; lsSet('rmerge', '1');
+      var mx = (parseFloat(hs[0].style.left) + parseFloat(hs[1].style.left)) / 2, my = (parseFloat(hs[0].style.top) + parseFloat(hs[1].style.top)) / 2;
+      hs.forEach(function (h) { h.classList.remove('drag', 'pz-near', 'pz-half-idle'); h.classList.add('go', 'pz-joined'); h.style.left = mx + 'px'; h.style.top = my + 'px'; h.style.setProperty('--a', '0deg'); });
+      tone(523, 900, 'triangle', 0.04); setTimeout(function () { tone(784, 1200, 'triangle', 0.035); }, 220); buzz([20, 30, 40]);
+      later(cur, function () {   // 合起來：一道光，變成元素之環，回到托盤
+        var f = ringFloat(cur, r, r.img, mx, my); f.style.width = f.style.height = (M * 0.92) + 'px'; f.classList.add('pz-reform');
+        hs.forEach(function (h) { h.classList.add('off'); setTimeout(function () { h.remove(); }, 500); });
+        A.cap.textContent = r.name;
+        later(cur, function () { goHome(f, A.homes[r.id], A.sz); asmReady(cur); }, 1300);
+      }, 650);
+    }
+  }
+  function ringDrag(cur, f, r) {
     var d = null;
+    function near() {
+      var A = cur.asm, br = A.base.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height / 2;
+      return { on: Math.hypot(parseFloat(f.style.left) - cx, parseFloat(f.style.top) - cy) < br.width * 0.5, cx: cx, cy: cy, D: br.width };
+    }
+    function hot(on) { var g = cur.asm.ghosts[LIDX[r.id]]; if (g) g.classList.toggle('hot', on); }
     f.onpointerdown = function (e) {
-      if (f.classList.contains('pz-in')) return;
-      f.setPointerCapture(e.pointerId); d = { dx: e.clientX - parseFloat(f.style.left), dy: e.clientY - parseFloat(f.style.top) };
+      if (f.classList.contains('pz-in') || f.classList.contains('pz-hold')) return;
+      e.preventDefault(); try { f.setPointerCapture(e.pointerId); } catch (x) {}
+      d = { dx: e.clientX - parseFloat(f.style.left), dy: e.clientY - parseFloat(f.style.top) };
       f.classList.add('drag'); f.classList.remove('go'); tone(660, 200, 'triangle', 0.02);
     };
-    f.onpointermove = function (e) { if (!d) return; f.style.left = (e.clientX - d.dx) + 'px'; f.style.top = (e.clientY - d.dy) + 'px'; };
-    f.onpointerup = f.onpointercancel = function (e) {
-      if (!d) return; d = null; f.classList.remove('drag');
-      var A = cur.asm, br = A.base.getBoundingClientRect(), cx = br.left + br.width / 2, cy = br.top + br.height / 2;
-      var near = Math.hypot(parseFloat(f.style.left) - cx, parseFloat(f.style.top) - cy) < br.width * 0.5;
-      if (near && order[A.placed.length] === r.id) { snapIn(cur, f, r, cx, cy, br.width); return; }
-      f.classList.add('go'); f.style.left = hm.x + 'px'; f.style.top = hm.y + 'px';   // 錯了（或沒放到）：漂回原位，不說對錯
-      if (near) { tone(140, 300, 'sawtooth', 0.015); buzz([15, 30, 15]); }
+    f.onpointermove = function (e) { if (!d) return; f.style.left = (e.clientX - d.dx) + 'px'; f.style.top = (e.clientY - d.dy) + 'px'; hot(near().on); };
+    f.onpointerup = f.onpointercancel = function () {
+      if (!d) return; d = null; f.classList.remove('drag'); hot(false);
+      var A = cur.asm, n = near();
+      if (n.on && A.order[A.placed.length] === r.id) { snapIn(cur, f, r, n.cx, n.cy, n.D); return; }
+      goHome(f, A.homes[r.id], A.sz);   // 錯了（或沒放到）：漂回托盤，不說對錯
+      if (n.on) { tone(140, 300, 'sawtooth', 0.015); buzz([15, 30, 15]); A.base.classList.remove('pz-shake'); void A.base.offsetWidth; A.base.classList.add('pz-shake'); }
     };
   }
   function snapIn(cur, f, r, cx, cy, D) {
     var A = cur.asm; A.placed.push(r.id);
     f.classList.add('go', 'pz-in'); f.style.left = cx + 'px'; f.style.top = cy + 'px';
     var sz = D * LAYER[r.id]; f.style.width = f.style.height = sz + 'px'; f.style.zIndex = 3 + A.placed.length;
+    var g = A.ghosts[LIDX[r.id]]; if (g) g.classList.add('lit');
     tone(880, 500, 'triangle', 0.04); tone(1320, 300, 'square', 0.01); buzz(25);
-    if (r.piece) setTimeout(function () {   // 碎片拼回來：變成新的元素之環
-      var im = f.querySelector('img'); f.classList.add('pz-reform'); setTimeout(function () { im.src = r.img; }, 350);
-      tone(523, 900, 'triangle', 0.04); setTimeout(function () { tone(784, 1200, 'triangle', 0.035); }, 200);
-    }, 600);
     if (A.placed.length < cur.I.need) return;
+    A.cap.textContent = '';
     var order = A.placed.slice();
     after(function () { return call('assemble', { order: order }); }).then(function (res) {
       if (!res || !res.ok || !res.view || !res.view.ind) { toast('連線不穩，再試一次', true); reopen(); return; }
       cur.v.ind = cur.I = res.view.ind;
-      later(cur, function () { A.lay.classList.add('pz-asm-done'); dialScene(cur, true); later(cur, function () { A.lay.remove(); cur.asm = null; }, 1200); }, r.piece ? 1500 : 900);
+      A.lay.classList.add('pz-asm-glow'); tone(392, 1600, 'sine', 0.03, 784);
+      later(cur, function () { A.lay.classList.add('pz-asm-done'); box.classList.remove('pz-asming'); dialScene(cur, true); later(cur, function () { A.lay.remove(); cur.asm = null; }, 1200); }, 1100);
     }, function (e) { toast(e.message, true); });
   }
 
@@ -1632,7 +1747,7 @@ var Puzzle = (function () {
     wrap.onclick = function (e) {
       if (dl.mapOn || dl.busy || e.target === core) return;
       var b = wrap.getBoundingClientRect(), r = Math.hypot(e.clientX - (b.left + b.width / 2), e.clientY - (b.top + b.height / 2)) / (b.width / 2);
-      var i = r > 0.585 ? 0 : r > 0.345 ? 1 : r > 0.18 ? 2 : -1;
+      var i = r > 0.585 ? 0 : r > 0.345 ? 1 : r > 0.1 ? 2 : -1;   // 中間的「確認」縮小，鐵鏽之環好點（Daniel 12/03）
       if (i >= 0 && r < 1) ringZoom(cur, i);
     };
     core.onclick = function (e) { e.stopPropagation(); if (!dl.mapOn) confirmDial(cur); };
@@ -1747,6 +1862,19 @@ var Puzzle = (function () {
       buzz(pat);
       morseT.push(setTimeout(play, t - MORSE.gap + MORSE.rest));
     }
+    // 平常：照自己的摩斯碼微微閃（不用按，Daniel 12/03）；按住時換成亮光＋聲音＋震動
+    function idle() {
+      if (!b.isConnected || reduced()) return;
+      if (held) { setTimeout(idle, 2000); return; }
+      var t = 0;
+      [].forEach.call(code, function (ch) {
+        var d = ch === '-' ? MORSE.dash : MORSE.dot;
+        (function (t0, dd) { setTimeout(function () { if (!held) b.classList.add('pz-blink'); }, t0); setTimeout(function () { b.classList.remove('pz-blink'); }, t0 + dd); })(t, d);
+        t += d + MORSE.gap;
+      });
+      setTimeout(idle, t + 2200);
+    }
+    setTimeout(idle, 600 + Math.random() * 1600);
     b.onpointerdown = function (e) { e.preventDefault(); morseStop(); held = true; b.classList.add('pz-hold'); play(); };
     b.onpointerup = b.onpointercancel = b.onpointerleave = function () { held = false; b.classList.remove('pz-hold'); morseStop(); };
     b.oncontextmenu = function (e) { e.preventDefault(); };
@@ -1845,7 +1973,8 @@ var Puzzle = (function () {
       if (busy) return;
       busy = true; door.classList.add('pz-door-open');
       if (stage() === 3) freshMed();   // 第一次進中世紀：捲軸一定自動打開（不管這支手機以前看過沒有）
-      call('gate').then(function (v) { busy = false; setTimeout(function () { open(v); door.classList.remove('pz-door-open'); setStage(v.stage); }, reduced() ? 0 : 1500); },   // 門開完、大廳蓋上去之後才重畫頁面（不然畫面會跳回頂端）
+      call('gate').then(function (v) { busy = false; setTimeout(function () { open(v, v.stage >= 6 ? 'castle' : undefined); door.classList.remove('pz-door-open');   // 石門通往城堡，到了工業也一樣（Daniel 12/03）
+        setStage(v.stage); }, reduced() ? 0 : 1500); },   // 門開完、大廳蓋上去之後才重畫頁面（不然畫面會跳回頂端）
         function (e) { busy = false; door.classList.remove('pz-door-open'); toast(e.message, true); });
     };
     a.appendChild(door);
