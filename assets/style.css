@@ -1708,6 +1708,10 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-rhalf.pz-joined { transition: left .5s cubic-bezier(.3, .7, .2, 1), top .5s cubic-bezier(.3, .7, .2, 1), transform .5s, opacity .5s; filter: brightness(1.6) drop-shadow(0 0 30px #fff3b0); }
 .pz-rhalf.off { opacity: 0; }
 @keyframes pz-halfbob { 50% { translate: 0 -8px; } }
+.pz-rhalf.pz-rh0.pz-hint { animation: pz-hintl 2.4s ease-in-out infinite; }
+.pz-rhalf.pz-rh1.pz-hint { animation: pz-hintr 2.4s ease-in-out infinite; }
+@keyframes pz-hintl { 0%, 60%, 100% { translate: 0 0; } 30% { translate: 14px 0; } }
+@keyframes pz-hintr { 0%, 60%, 100% { translate: 0 0; } 30% { translate: -14px 0; } }
 
 /* 轉盤（Daniel 12/01 試過「手感極佳」的那版） */
 .pz-dialw { position: absolute; inset: 0; z-index: 9; background: radial-gradient(ellipse at 50% 45%, rgba(27, 32, 48, .5), rgba(8, 10, 16, .78) 72%); opacity: 0; transition: opacity .8s; }
@@ -1806,6 +1810,6 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .login-card.fake-lock input { opacity: .55; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pz-cracking .pz-ring-o, .pz-cracking .pz-ring-i, .pz-shard, .brand-mark.pz-lure, .brand-mark.pz-crack, .pz-dust, .pz-envelope, .pz-faint, .pz-fish-body, .pz-bubble-up, .pz-castle-art, .pz-sigil, .pz-stone, .pz-stone::before, .pz-focus.pz-awake img, .pz-awake .pz-mote, .pz-quake, .pz-reveal, .pz-reveal::before, .pz-scroll-ic, .pz-ask, .pz-glow, .pz-shadow img, .pz-gal-key, .pz-drip-dot, .pz-keyfly.pz-hover, .pz-pouch.pz-glowkey, .pz-pouch.pz-glowkey img, .pz-pouch.pz-drip img, .pz-tray-call, .pz-trying .pz-gal-in, .pz-pouch.pz-trying img, .pz-float, .pz-glint, .pz-tw-pull, .pz-lm::after, .pz-sigil.pz-sigil-hot, .pz-platefly, .pz-map.pz-map-rise.on, .pz-rhalf.pz-half-idle { animation: none; }
+  .pz-cracking .pz-ring-o, .pz-cracking .pz-ring-i, .pz-shard, .brand-mark.pz-lure, .brand-mark.pz-crack, .pz-dust, .pz-envelope, .pz-faint, .pz-fish-body, .pz-bubble-up, .pz-castle-art, .pz-sigil, .pz-stone, .pz-stone::before, .pz-focus.pz-awake img, .pz-awake .pz-mote, .pz-quake, .pz-reveal, .pz-reveal::before, .pz-scroll-ic, .pz-ask, .pz-glow, .pz-shadow img, .pz-gal-key, .pz-drip-dot, .pz-keyfly.pz-hover, .pz-pouch.pz-glowkey, .pz-pouch.pz-glowkey img, .pz-pouch.pz-drip img, .pz-tray-call, .pz-trying .pz-gal-in, .pz-pouch.pz-trying img, .pz-float, .pz-glint, .pz-tw-pull, .pz-lm::after, .pz-sigil.pz-sigil-hot, .pz-platefly, .pz-map.pz-map-rise.on, .pz-rhalf.pz-half-idle, .pz-rhalf.pz-hint { animation: none; }
   .pz-lobby, .pz-paper { animation-duration: .01s; }
 }

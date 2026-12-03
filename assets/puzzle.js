@@ -1626,7 +1626,7 @@ var Puzzle = (function () {
     var W = window.innerWidth, C = dialCenter(), M = Math.min(W * 0.62, dialSize() * 0.8, 300);
     var pos = [{ x: C.x - M * 0.17, y: C.y + M * 0.04, a: -12 }, { x: C.x + M * 0.17, y: C.y - M * 0.04, a: 12 }];
     var hs = ['rune-l', 'rune-r'].map(function (n, k) {
-      var h = el('div', 'pz-rhalf'), im = el('img'); im.src = cur.I.dir + n + '.webp'; im.alt = ''; im.draggable = false; h.appendChild(im);
+      var h = el('div', 'pz-rhalf pz-rh' + k), im = el('img'); im.src = cur.I.dir + n + '.webp'; im.alt = ''; im.draggable = false; h.appendChild(im);
       h.style.width = h.style.height = M + 'px'; h.style.left = (sr.left + sr.width / 2) + 'px'; h.style.top = (sr.top + sr.height / 2) + 'px';
       h.style.setProperty('--a', '0deg'); h.style.scale = '.2';
       A.lay.appendChild(h);
@@ -1636,12 +1636,13 @@ var Puzzle = (function () {
     });
     tone(330, 900, 'triangle', 0.03);
     var merged = false;
+    later(cur, function () { if (!merged && cur.asm) { A.cap.textContent = '把兩半拖到一起'; hs.forEach(function (h) { h.classList.add('pz-hint'); }); } }, 3500);   // 一陣子沒動：說要做什麼，兩半互相靠一下
     hs.forEach(function (h, k) {
       var d = null, other = hs[1 - k];
       h.onpointerdown = function (e) {
         if (merged) return; e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) {}
         d = { dx: e.clientX - parseFloat(h.style.left), dy: e.clientY - parseFloat(h.style.top) };
-        h.classList.remove('go', 'pz-half-idle'); h.classList.add('drag'); tone(660, 160, 'triangle', 0.02);
+        h.classList.remove('go', 'pz-half-idle'); hs.forEach(function (q) { q.classList.remove('pz-hint'); }); h.classList.add('drag'); tone(660, 160, 'triangle', 0.02);
       };
       h.onpointermove = function (e) {
         if (!d) return;
