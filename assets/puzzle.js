@@ -181,7 +181,7 @@ var Puzzle = (function () {
   /** mode 'rural'：已經到中世紀的人回田園看線索；'castle'：到了工業的人回城堡；'ind'：工業 */
   function draw(v, first, mode) {
     if (!box) return;
-    if (v.stage < 6) ['tw', 'story', 'dial', 'rmerge'].forEach(function (k) { lsSet(k, ''); });   // 進度在工業之前（例如管理頁恢復進度）：工業的「看過了」都清掉，重新進來再播（Daniel 12/03）
+    if (v.stage < 6) ['tw', 'story', 'dial', 'rmerge', 'tower'].forEach(function (k) { lsSet(k, ''); });   // 進度在工業之前（例如管理頁恢復進度）：工業的「看過了」都清掉，重新進來再播（Daniel 12/03）
     if (med && med.cleanup) med.cleanup(); med = null;
     if (ind && ind.cleanup) ind.cleanup(); ind = null;
     [].slice.call(box.children).forEach(function (c) { if (!c.classList.contains('pz-close')) c.remove(); });
@@ -407,6 +407,18 @@ var Puzzle = (function () {
       o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.05, t + Math.min(0.4, d / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
       o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.05);
+    } catch (e) {}
+  }
+  /** 短促的機械聲（白噪音過帶通）：打字機的字錘、棘輪 */
+  var NOISE = null;
+  function clack(vol, freq, sec) {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (!NOISE) { NOISE = AC.createBuffer(1, AC.sampleRate * 0.2, AC.sampleRate); var d = NOISE.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      var n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime;
+      n.buffer = NOISE; f.type = 'bandpass'; f.frequency.value = freq || 2500; f.Q.value = 1.4;
+      g.gain.setValueAtTime(vol || 0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (sec || 0.03));
+      n.connect(f); f.connect(g); g.connect(AC.destination); n.start(t); n.stop(t + (sec || 0.03) + 0.02);
     } catch (e) {}
   }
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }   // 不支援就算了，畫面回饋照樣有
@@ -1353,6 +1365,7 @@ var Puzzle = (function () {
         var ms = fast || still ? 0 : cur.quick ? 1000 : 4000;
         cur.root.style.setProperty('--fade', ms + 'ms');
         [cur.bgs, cur.trs, cur.fgs].forEach(function (L) { layerSwap(cur, L, prev, T.i, ms); });
+        if (!cur.towerHint && lsGet('tower') !== '1' && Date.now() - townT0() >= I.cycle) towerHint(cur);   // 過了一整天還沒點過鐘樓：提示一下
         face.setAttribute('fill', I.periods[T.i].face);
         cur.root.classList.toggle('pz-midnight', I.periods[T.i].id === 'midnight');
         first = false;
@@ -1377,9 +1390,18 @@ var Puzzle = (function () {
     o.classList.remove('top');
     cur.timers.push(setTimeout(function () { if (cur.period !== b) return; o.style.transition = 'none'; o.classList.remove('on'); n.classList.remove('top'); }, ms + 60));
   }
+  /** 鐘樓提示（Daniel 12/03）：鐘樓微微發光，旁邊浮出一句話，幾秒後淡掉；光一直到點了鐘樓才停 */
+  function towerHint(cur) {
+    var I = cur.I, t = cur.stg.querySelector('.pz-itower'), b = el('div', 'pz-itip', '點一下鐘樓，時間會走快一點');
+    t.classList.add('pz-itower-hint');
+    b.style.left = pct(Math.min(I.clock[0], 0.78)); b.style.top = pct(Math.max(0.04, I.tower[1] - 0.05));
+    cur.stg.appendChild(cur.towerHint = b);
+    later(cur, function () { b.classList.add('off'); }, 6000);
+  }
   /** 點鐘樓：時間加速，跑到下一個時段（指針快轉、火車跟著跑、底圖換過去），到了敲一下鐘（Daniel 12/03） */
   function chime(cur) {
     if (cur.warping) return; cur.warping = true;
+    lsSet('tower', '1'); if (cur.towerHint) { cur.towerHint.remove(); cur.stg.querySelector('.pz-itower').classList.remove('pz-itower-hint'); }
     var I = cur.I, T = townNow(I), from = townT0(), to = from - T.left - 400, dur = reduced() ? 0 : 1600, st = performance.now();
     var ring = el('i', 'pz-ipulse'); ring.style.left = pct(I.clock[0]); ring.style.top = pct(I.clock[1]); cur.stg.appendChild(ring); setTimeout(function () { ring.remove(); }, 1300);
     cur.quick = true; tone(392, 900, 'triangle', 0.03); buzz(12);
@@ -1458,7 +1480,7 @@ var Puzzle = (function () {
   }
 
   /* 打字機歡迎紙：用給的紙（paper.webp）和文字圖（tw-text.webp，一行一格橫線）；打字機固定不動，只有紙在動，紙收在滾筒裡不露出來 */
-  var TWR = [[0.0382,0.0469,[0.134,0.171,0.209,0.248,0.287,0.313]],[0.0573,0.0664,[0.132,0.17,0.209,0.246,0.285,0.317]],[0.0763,0.0856,[0.119,0.131,0.169,0.206,0.244,0.281,0.318,0.354,0.391,0.429,0.454,0.503,0.54,0.578,0.615,0.654,0.69,0.727,0.763,0.801,0.825]],[0.0964,0.105,[0.131,0.169,0.205,0.242,0.279,0.316,0.354,0.39,0.427,0.465,0.492]],[0.1156,0.1242,[0.131,0.169,0.205,0.242,0.278,0.316,0.353,0.39,0.429,0.454]],[0.1351,0.1436,[0.131,0.169,0.205,0.242,0.279,0.316,0.353,0.391,0.429,0.455]],[0.154,0.1628,[0.132,0.169,0.207,0.233,0.28,0.317,0.354,0.39,0.426,0.463,0.5,0.536,0.573,0.611,0.644,0.685,0.723,0.75]],[0.1735,0.182,[0.132,0.169,0.194,0.241,0.279,0.316,0.352,0.389,0.425,0.462,0.499,0.525]],[0.1929,0.2014,[0.13,0.155,0.168,0.186,0.203,0.241,0.278,0.315,0.351,0.389,0.425,0.463,0.5,0.534,0.561]],[0.2123,0.2208,[0.131,0.169,0.206,0.242,0.28,0.306,0.317,0.343]],[0.2315,0.2401,[0.132,0.157,0.169,0.204,0.244,0.281,0.318,0.354,0.392,0.419]],[0.2512,0.2597,[0.131,0.168,0.205,0.232,0.279,0.315,0.353,0.39,0.416]],[0.2704,0.2789,[0.131,0.169,0.206,0.242,0.279,0.317,0.354,0.38,0.39,0.428,0.454]],[0.2896,0.2981,[0.131,0.167,0.203,0.217,0.24,0.278,0.315,0.352,0.391,0.425,0.465,0.504,0.529]],[0.3092,0.3175,[0.128,0.167,0.183,0.192,0.203,0.218,0.227,0.238]],[0.3282,0.3367,[0.132,0.169,0.206,0.244,0.281,0.318,0.355,0.392,0.419]],[0.3476,0.3562,[0.131,0.169,0.206,0.244,0.28,0.317,0.354,0.392,0.418]],[0.3668,0.3754,[0.131,0.169,0.206,0.244,0.281,0.318,0.355,0.393,0.408,0.418,0.428,0.444,0.453,0.463]],[0.3863,0.3948,[0.132,0.169,0.206,0.243,0.259,0.268,0.278,0.294,0.304,0.313]],[0.405,0.414,[0.132,0.169,0.206,0.244,0.282,0.317,0.344]],[0.4431,0.4526,[0.114,0.155,0.194,0.232,0.272,0.304]],[0.4637,0.472,[0.128,0.167,0.203,0.242,0.28,0.319,0.357,0.361,0.385]],[0.4832,0.4912,[0.127,0.166,0.203,0.241,0.278,0.305,0.353,0.39,0.427,0.464,0.5,0.54,0.576,0.614,0.653,0.681]],[0.5031,0.5109,[0.127,0.166,0.203,0.229,0.241,0.279,0.317,0.354,0.39,0.427,0.466,0.494]],[0.522,0.5301,[0.128,0.165,0.203,0.24,0.277,0.314,0.352,0.389,0.427,0.466,0.495]],[0.5412,0.5493,[0.128,0.155,0.165,0.203,0.24,0.277,0.314,0.351,0.377,0.389,0.427,0.456]],[0.5604,0.5687,[0.126,0.164,0.2,0.239,0.275,0.314,0.35,0.389,0.425,0.463,0.502,0.54,0.566]],[0.5983,0.6073,[0.115,0.156,0.194,0.232,0.274,0.305]],[0.6187,0.6265,[0.124,0.164,0.201,0.238,0.274,0.313,0.341,0.387,0.424,0.462,0.499,0.536,0.575,0.611,0.648,0.685,0.715]],[0.6379,0.646,[0.127,0.165,0.201,0.238,0.266,0.312,0.349,0.387,0.424,0.461,0.498,0.537,0.574,0.61,0.647,0.685,0.722,0.76,0.796,0.824]],[0.6573,0.6652,[0.117,0.127,0.164,0.201,0.238,0.275,0.312,0.348,0.386,0.424,0.451]],[0.6765,0.6844,[0.128,0.165,0.202,0.239,0.276,0.313,0.349,0.388,0.424,0.453]],[0.696,0.7038,[0.127,0.164,0.201,0.238,0.275,0.312,0.348,0.387,0.424,0.46,0.488]],[0.7152,0.7232,[0.127,0.165,0.202,0.238,0.275,0.311,0.349,0.387,0.424,0.461,0.5,0.528]],[0.7526,0.7621,[0.114,0.158,0.198,0.237,0.277,0.307]],[0.7732,0.7813,[0.127,0.156,0.165,0.203,0.239,0.277,0.314,0.351,0.389,0.425,0.465,0.492]],[0.7919,0.8005,[0.129,0.165,0.201,0.239,0.275,0.314,0.349,0.387,0.424,0.452,0.499,0.536,0.573,0.61,0.646,0.684,0.722,0.758,0.794,0.832,0.869,0.897]],[0.8118,0.8199,[0.127,0.164,0.202,0.239,0.277,0.303,0.349,0.386,0.423,0.46,0.496,0.534,0.571,0.61,0.647,0.676]],[0.8313,0.8391,[0.126,0.164,0.202,0.239,0.276,0.312,0.349,0.387,0.424,0.461,0.49]],[0.8505,0.8585,[0.124,0.162,0.2,0.237,0.275,0.313,0.341,0.387,0.424,0.46,0.496,0.533,0.573,0.601]],[0.8697,0.8777,[0.127,0.164,0.201,0.236,0.274,0.311,0.344,0.386,0.422,0.459,0.495,0.532,0.562]],[0.8891,0.8972,[0.128,0.163,0.2,0.238,0.274,0.312,0.35,0.386,0.423,0.46,0.488]],[0.9081,0.9163,[0.127,0.164,0.201,0.237,0.266,0.311,0.348,0.384,0.422,0.457,0.494,0.531,0.565,0.603,0.64,0.677,0.714,0.742]]];
+  var TWR = [[0.0382,0.0469,[0.134,0.171,0.209,0.248,0.287,0.313]],[0.0573,0.0664,[0.132,0.17,0.209,0.246,0.285,0.317]],[0.0763,0.0856,[0.119,0.131,0.169,0.206,0.244,0.281,0.318,0.354,0.391,0.429,0.454,0.503,0.54,0.578,0.615,0.654,0.69,0.727,0.763,0.801,0.825]],[0.0964,0.105,[0.131,0.169,0.205,0.242,0.279,0.316,0.354,0.39,0.427,0.465,0.492]],[0.1156,0.1242,[0.131,0.169,0.205,0.242,0.278,0.316,0.353,0.39,0.429,0.454]],[0.1351,0.1436,[0.131,0.169,0.205,0.242,0.279,0.316,0.353,0.391,0.429,0.455]],[0.154,0.1628,[0.132,0.169,0.207,0.233,0.28,0.317,0.354,0.39,0.426,0.463,0.5,0.536,0.573,0.611,0.644,0.685,0.723,0.75]],[0.1735,0.182,[0.132,0.169,0.194,0.241,0.279,0.316,0.352,0.389,0.425,0.462,0.499,0.525]],[0.1929,0.2014,[0.13,0.155,0.168,0.186,0.203,0.241,0.278,0.315,0.351,0.389,0.425,0.463,0.5,0.534,0.561]],[0.2123,0.2208,[0.131,0.169,0.206,0.242,0.28,0.306,0.317,0.343]],[0.2315,0.2401,[0.132,0.157,0.169,0.204,0.244,0.281,0.318,0.354,0.392,0.419]],[0.2512,0.2597,[0.131,0.168,0.205,0.232,0.279,0.315,0.353,0.39,0.416]],[0.2704,0.2789,[0.131,0.169,0.206,0.242,0.279,0.317,0.354,0.38,0.39,0.428,0.454]],[0.2896,0.2981,[0.131,0.167,0.203,0.217,0.24,0.278,0.315,0.352,0.391,0.425,0.465,0.504,0.529]],[0.3092,0.3175,[0.128,0.167,0.183,0.192,0.203,0.218,0.227,0.238]],[0.3282,0.3367,[0.132,0.169,0.206,0.244,0.281,0.318,0.355,0.392,0.419]],[0.3476,0.3562,[0.131,0.169,0.206,0.244,0.28,0.317,0.354,0.392,0.418]],[0.3668,0.3754,[0.131,0.169,0.206,0.244,0.281,0.318,0.355,0.393,0.408,0.418,0.428,0.444,0.453,0.463]],[0.3863,0.3948,[0.132,0.169,0.206,0.243,0.259,0.268,0.278,0.294,0.304,0.313]],[0.405,0.414,[0.132,0.169,0.206,0.244,0.282,0.317,0.344]],[0.4431,0.4526,[0.114,0.155,0.194,0.232,0.272,0.304]],[0.4637,0.472,[0.128,0.167,0.203,0.242,0.28,0.319,0.357,0.361,0.385]],[0.4832,0.4912,[0.127,0.166,0.203,0.241,0.278,0.305,0.353,0.39,0.427,0.464,0.5,0.54,0.576,0.614,0.653,0.681]],[0.5031,0.5109,[0.127,0.166,0.203,0.229,0.241,0.279,0.317,0.354,0.39,0.427,0.466,0.494]],[0.522,0.5301,[0.128,0.165,0.203,0.24,0.277,0.314,0.352,0.389,0.427,0.466,0.495]],[0.5412,0.5493,[0.128,0.155,0.165,0.203,0.24,0.277,0.314,0.351,0.377,0.389,0.427,0.456]],[0.5604,0.5687,[0.126,0.164,0.2,0.239,0.275,0.314,0.35,0.389,0.425,0.463,0.502,0.54,0.566]],[0.5983,0.6073,[0.115,0.156,0.194,0.232,0.274,0.305]],[0.6187,0.6265,[0.124,0.164,0.201,0.238,0.274,0.313,0.341,0.387,0.424,0.462,0.499,0.536,0.575,0.611,0.648,0.685,0.715]],[0.6379,0.646,[0.127,0.165,0.201,0.238,0.266,0.312,0.349,0.387,0.424,0.461,0.498,0.537,0.574,0.61,0.647,0.685,0.722,0.76,0.796,0.824]],[0.6573,0.6652,[0.117,0.127,0.164,0.201,0.238,0.275,0.312,0.348,0.386,0.424,0.451]],[0.6765,0.6844,[0.128,0.165,0.202,0.239,0.276,0.313,0.349,0.388,0.424,0.453]],[0.696,0.7038,[0.127,0.164,0.201,0.238,0.275,0.312,0.348,0.387,0.424,0.46,0.488]],[0.7152,0.7232,[0.127,0.165,0.202,0.238,0.275,0.311,0.349,0.387,0.424,0.461,0.5,0.528]],[0.75,0.7621,[0.118,0.171,0.225,0.272,0.325,0.356]],[0.773,0.7813,[0.126,0.148,0.158,0.191,0.222,0.256,0.286,0.319,0.351,0.383,0.413,0.428]],[0.7922,0.8005,[0.128,0.158,0.186,0.214,0.245,0.275,0.304,0.332,0.36,0.372,0.413,0.441,0.47,0.496,0.525,0.552,0.58,0.608,0.636,0.664,0.692,0.705]],[0.8121,0.8199,[0.127,0.157,0.188,0.219,0.251,0.264,0.308,0.338,0.369,0.401,0.431,0.462,0.494,0.524,0.556,0.573]],[0.831,0.8391,[0.127,0.157,0.188,0.22,0.251,0.264,0.305,0.337,0.368,0.402,0.43,0.463,0.494,0.524,0.555,0.572]],[0.8507,0.8585,[0.125,0.158,0.19,0.222,0.253,0.284,0.301,0.342,0.373,0.403,0.435,0.466,0.497,0.514]],[0.8697,0.8777,[0.126,0.158,0.191,0.223,0.253,0.284,0.316,0.346,0.373,0.409,0.44,0.47,0.504,0.535,0.551]],[0.8891,0.8972,[0.129,0.16,0.192,0.222,0.244,0.255,0.286,0.318,0.349,0.366]],[0.9081,0.9163,[0.117,0.128,0.159,0.191,0.221,0.236,0.28,0.309,0.34,0.37,0.402,0.435,0.467,0.495,0.528,0.556,0.588,0.619,0.633]]];
   var TW_TYPED = 15, TW_HEADS = [20, 27, 34], TW_AR = 2798 / 720, TWM_AR = 377 / 900, TW_ROLL = 0.42, TW_PW = 0.72;
   function typewriter(cur, first) {
     if (cur.tw) return;
@@ -1499,30 +1521,56 @@ var Puzzle = (function () {
     window.addEventListener('resize', onR);
     if (anim) {
       lay.classList.add('pz-typing');
-      // 打字：紙往左滑一格一格打；一行打完叮一聲、紙回到右邊、往上送一行
-      var li = 0, ci = 0;
+      // 打字（Daniel 12/03 要更擬真）：先轉旋鈕把紙捲進來；每個字字錘從字籃彈上去打在滾筒上、紙震一下、留一點墨；
+      // 紙跟著托架往左一格一格走；快到行尾叮一聲；回車時紙刷地滑回右邊、捲一行
+      var li = 0, ci = 0, T = cur.tw;
+      var bar = el('i', 'pz-tw-bar'), ink = el('i', 'pz-tw-ink');
+      machine.appendChild(bar); paper.appendChild(ink);
       var carriage = function (xr) { dx = (0.5 - xr) * G.pw * 0.25; };
-      var feed = function () { setE(TWR[li][1] + 0.006); };
-      showTyped(0, 0); carriage(TWR[0][2][0]); paper.style.transition = 'none'; feed();
+      var feedE = function () { return TWR[li][1] + 0.006; };
+      var jolt = function (px) { try { [pim, tim].forEach(function (im) { im.animate([{ translate: '0 0' }, { translate: '0 ' + px + 'px' }, { translate: '0 0' }], { duration: 70 }); }); } catch (x) {} };
+      var strike = function (xs) {   // 字錘：從字籃中間彈到這個字的位置
+        var c0 = ci > 1 ? xs[ci - 2] : xs[0] - 0.035, gx = (c0 + xs[ci - 1]) / 2;
+        var px = (G.W - G.pw) / 2 + dx + gx * G.pw - (G.W - G.mw) / 2, py = G.mh * TW_ROLL, bx = G.mw * 0.5, by = G.mh * 0.8;
+        var len = Math.hypot(px - bx, by - py), ang = Math.atan2(px - bx, by - py) * 180 / Math.PI;
+        bar.style.left = bx + 'px'; bar.style.top = (by - len) + 'px'; bar.style.height = len + 'px';
+        try { bar.animate([{ transform: 'rotate(' + ang + 'deg) scaleY(.2)', opacity: 0 }, { transform: 'rotate(' + ang + 'deg) scaleY(1)', opacity: 1, offset: 0.4 }, { transform: 'rotate(' + ang + 'deg) scaleY(.2)', opacity: 0 }], { duration: 120, easing: 'ease-out' }); } catch (x) {}
+        var r = TWR[li]; ink.style.left = (gx * 100).toFixed(2) + '%'; ink.style.top = ((r[0] + r[1]) / 2 * 100).toFixed(3) + '%'; ink.style.width = ((xs[ci - 1] - c0) * 100).toFixed(2) + '%';
+        try { ink.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }); } catch (x) {}
+        setTimeout(function () { jolt(1.6); }, 40);
+        clack(0.11, 2400 + Math.random() * 900, 0.03); tone(120 + Math.random() * 30, 60, 'sine', 0.03);
+        buzz(5);
+      };
+      showTyped(0, 0); carriage(TWR[0][2][0]); paper.style.transition = 'none'; setE(0);
       requestAnimationFrame(function () { paper.style.transition = ''; });
+      // 進紙：旋鈕喀喀喀，紙一段一段捲進來
+      var target = feedE();
+      for (var q = 1; q <= 8; q++) (function (q) { T.timers.push(setTimeout(function () { if (cur.tw !== T) return; setE(target * q / 8); clack(0.05, 1300, 0.02); }, 150 + q * 95)); })(q);
+      var bell = false;
       var step = function () {
-        if (cur.tw === null || ind !== cur) return;
+        if (cur.tw !== T || ind !== cur) return;
         if (li >= TW_TYPED) { done(); return; }
         var xs = TWR[li][2];
         if (ci < xs.length) {
-          ci++; showTyped(li, ci); carriage(xs[ci - 1]); setE(ex);
-          tone(1900 + Math.random() * 300, 30, 'square', 0.012); if (ci % 3 === 0) buzz(4);
-          var gap = ci > 1 ? xs[ci - 1] - xs[ci - 2] : 0.04;   // 標點（字比較窄）後面停一下
-          cur.tw.timers.push(setTimeout(step, 45 + Math.random() * 45 + (gap < 0.03 ? 180 : 0)));
-        } else {   // 一行打完：叮、紙回到右邊、往上一行
+          ci++; showTyped(li, ci); carriage(xs[ci - 1]); setE(ex); strike(xs);
+          if (!bell && xs.length >= 10 && ci === xs.length - 3) { bell = true; tone(2637, 900, 'sine', 0.035); tone(5274, 500, 'sine', 0.01); }   // 快到行尾：叮
+          var gap = ci > 1 ? xs[ci - 1] - xs[ci - 2] : 0.04, r = Math.random();
+          var wait = 60 + Math.random() * 70 + (gap < 0.03 ? 230 : 0) + (r < 0.15 ? 120 : 0) + (r > 0.96 ? 420 : 0);   // 標點停一下，偶爾停頓一下（像在想）
+          T.timers.push(setTimeout(step, wait));
+        } else {   // 回車：沒響過鈴的短行在這裡叮；紙刷地滑回右邊（一串細碎的聲音），再捲一行
           li++; ci = 0;
-          tone(2600, 300, 'triangle', 0.02);
-          lay.classList.add('pz-ret'); setTimeout(function () { lay.classList.remove('pz-ret'); }, 520);
-          if (li < TW_TYPED) { carriage(TWR[li][2][0]); feed(); }
-          cur.tw.timers.push(setTimeout(step, 520));
+          if (!bell) { tone(2637, 700, 'sine', 0.03); tone(5274, 400, 'sine', 0.008); }
+          bell = false;
+          for (var z = 0; z < 7; z++) (function (z) { setTimeout(function () { clack(0.06 * (1 - z / 9), 4200 - z * 250, 0.012); }, 140 + z * 32); })(z);
+          lay.classList.add('pz-ret'); setTimeout(function () { lay.classList.remove('pz-ret'); }, 560);
+          if (li < TW_TYPED) {
+            carriage(TWR[li][2][0]); setE(ex);   // 先滑回去
+            T.timers.push(setTimeout(function () { setE(feedE()); clack(0.07, 1100, 0.025); setTimeout(function () { clack(0.05, 1000, 0.02); }, 70); }, 330));   // 再捲一行（兩聲棘輪）
+          }
+          T.timers.push(setTimeout(step, 760));
         }
       };
-      cur.tw.timers.push(setTimeout(step, 900));
+      T.timers.push(setTimeout(step, 1200));
       lay.onclick = function () { if (typing) { cur.tw.timers.forEach(clearTimeout); done(); } };   // 點一下：直接打完
     } else {
       lay.classList.add('pz-free'); showTyped(TW_TYPED, 0); setE(e0);
@@ -1905,9 +1953,9 @@ var Puzzle = (function () {
       pic.appendChild(b);
     });
     m.appendChild(pic);
-    var bar = el('div', 'pz-map-bar'), bs = el('button', 'pz-map-b', '背景故事'), bx = el('button', 'pz-map-b', '收起地圖');
-    bs.type = bx.type = 'button'; bar.appendChild(bs); bar.appendChild(bx); m.appendChild(bar);
-    dl.lay.appendChild(m);
+    var bar = el('div', 'pz-map-bar'), bs = el('button', 'pz-map-b', '背景故事'), bx = el('button', 'pz-ov-x pz-map-x', '收起');
+    bs.type = bx.type = 'button'; bar.appendChild(bs); m.appendChild(bar);
+    dl.lay.appendChild(m); dl.lay.appendChild(bx);   // 收起在右上（Daniel 12/03）
     requestAnimationFrame(function () { m.classList.add('on'); });
     if (first && !reduced()) { tone(98, 1800, 'sawtooth', 0.02, 130); buzz([20, 50, 20]); }
     bs.onclick = function (e) { e.stopPropagation(); storyOpen(cur, false); };
@@ -1916,7 +1964,7 @@ var Puzzle = (function () {
       var r = dl.mapBtn.getBoundingClientRect(), pr = m.getBoundingClientRect();
       m.style.transform = 'translate(' + (r.left + r.width / 2 - (pr.left + pr.width / 2)).toFixed(0) + 'px,' + (r.top + r.height / 2 - (pr.top + pr.height / 2)).toFixed(0) + 'px) scale(.12)';
       m.classList.remove('on'); m.classList.add('pz-map-shut');
-      dl.lay.classList.remove('pz-mapping'); dl.mapOn = false;
+      dl.lay.classList.remove('pz-mapping'); dl.mapOn = false; bx.remove();
       setTimeout(function () { m.remove(); }, reduced() ? 0 : 600);
     };
   }

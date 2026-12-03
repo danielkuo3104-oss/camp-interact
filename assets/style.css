@@ -1266,7 +1266,7 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 @keyframes pz-tap { from { transform: scale(.6) rotate(-10deg); opacity: .9; } to { transform: scale(1.15) rotate(4deg); opacity: 0; } }
 .pz-paper.pz-fold { animation: pz-fold 1s ease-in forwards; }
 @keyframes pz-fold { to { transform: translate(-50%, -50%) scale(.2) rotate(8deg); opacity: 0; } }
-.pz-paper-x { display: block; margin: 10px auto 0; border: 0; background: rgba(0, 0, 0, .35); color: #fff; border-radius: 999px; padding: 6px 18px; font: inherit; font-size: 14px; cursor: pointer; }
+.pz-paper-x { position: fixed; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 30; display: block; margin: 0; border: 0; background: rgba(0, 0, 0, .35); color: #fff; border-radius: 999px; padding: 6px 18px; font: inherit; font-size: 14px; cursor: pointer; }
 .pz-letter-ic { position: absolute; left: 14px; top: max(14px, env(safe-area-inset-top)); z-index: 5; width: 58px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .5)); }
 .pz-letter-ic img { display: block; width: 100%; }
 
@@ -1595,6 +1595,9 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-ihops .pz-hop:active { background: rgba(255, 245, 220, .12); }
 .pz-medieval .pz-hop.pz-hop2 { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 9; }   /* 城堡上方是鑰匙袋、左邊是捲軸：⚙ 放左下角 */
 .pz-ind .pz-hop span:last-child { display: none; }
+/* 有東西展開（捲軸、鑰匙庫、吟唱、浮出的鑰匙／環、信、打字機、組環、轉盤放大、地圖、故事）時，右上離開的 ✕ 先藏起來（Daniel 12/03） */
+.pz-lobby:has(.pz-scroll, .pz-gal, .pz-sigil-big, .pz-chant, .pz-focus, .pz-reveal, .pz-paper, .pz-tw, .pz-asm, .pz-zveil, .pz-map, .pz-story, .pz-tale, .pz-leave) > .pz-close { opacity: 0; pointer-events: none; }
+.pz-close { transition: opacity .3s; }
 .pz-leave { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(6, 8, 12, .55); opacity: 0; transition: opacity .25s; }
 .pz-leave.on { opacity: 1; }
 .pz-leave-card { min-width: 230px; padding: 20px 22px 16px; border-radius: 16px; background: #f4ead2; color: #2b2621; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
@@ -1620,6 +1623,10 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-iclock svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pz-iclock .pz-face { transition: fill var(--fade); }
 .pz-itower { position: absolute; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pz-itower.pz-itower-hint { animation: pz-towerhint 2.6s ease-in-out infinite; }
+@keyframes pz-towerhint { 50% { box-shadow: 0 0 18px 6px rgba(255, 220, 140, .45), inset 0 0 14px rgba(255, 220, 140, .35); } }
+.pz-itip { position: absolute; z-index: 7; transform: translate(-50%, -100%); padding: 6px 12px; border-radius: 10px; background: rgba(20, 16, 8, .72); color: #fbf3dc; font-size: 13px; letter-spacing: .06em; white-space: nowrap; pointer-events: none; animation: pz-in .8s ease-out; transition: opacity 1s; }
+.pz-itip.off { opacity: 0; }
 .pz-ipulse { position: absolute; width: 9%; aspect-ratio: 1; border: 2px solid #e2b25a; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; animation: pz-ipulse 1.2s ease-out forwards; }
 @keyframes pz-ipulse { from { opacity: .9; transform: translate(-50%, -50%) scale(.5); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } }
 .pz-gear { position: absolute; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; overflow: visible; -webkit-tap-highlight-color: transparent; }
@@ -1665,7 +1672,9 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-tw.on .pz-tw-machine { opacity: 1; }
 .pz-tw-machine img { display: block; width: 100%; height: auto; filter: drop-shadow(0 -4px 10px rgba(0, 0, 0, .5)); }
 .pz-tw.pz-typing .pz-twp { cursor: default; }
-.pz-tw-x { position: absolute; left: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 3; padding: 8px 16px; border: 1px solid rgba(255, 245, 220, .4); border-radius: 999px; background: rgba(20, 16, 8, .55); color: #fbf3dc; font: inherit; font-size: 14px; cursor: pointer; }
+.pz-tw-bar { position: absolute; width: 3px; margin-left: -1.5px; border-radius: 2px; background: linear-gradient(90deg, #4a4236, #b9ad96 45%, #3a332a); transform-origin: 50% 100%; opacity: 0; z-index: 1; pointer-events: none; }
+.pz-tw-ink { position: absolute; height: 1.3%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(30, 22, 14, .9), rgba(30, 22, 14, 0)); opacity: 0; pointer-events: none; }
+.pz-tw-x { position: absolute; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 3; padding: 8px 16px; border: 1px solid rgba(255, 245, 220, .4); border-radius: 999px; background: rgba(20, 16, 8, .55); color: #fbf3dc; font: inherit; font-size: 14px; cursor: pointer; }
 .pz-tw.pz-typing .pz-tw-x, .pz-tw.pz-typing .pz-tw-pull { opacity: 0; pointer-events: none; }
 .pz-tw-pull { position: absolute; left: 50%; top: max(16px, env(safe-area-inset-top)); z-index: 3; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(20, 16, 8, .6); color: #fbf3dc; font-size: 13px; letter-spacing: .15em; pointer-events: none; transition: opacity .5s; animation: pz-pull 1.6s ease-in-out infinite; }
 .pz-tw-pull::after { content: ' ︽'; }
@@ -1727,8 +1736,8 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-core { position: absolute; left: 50%; top: calc(47% + min(45vw, 30vh, 280px) + 40px); z-index: 2; transform: translateX(-50%); padding: 8px 30px; border-radius: 999px; border: 1.5px solid #8a5a34; background: radial-gradient(circle at 35% 30%, #4a4038, #1d1916 70%); color: #e2b25a; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .3em; cursor: pointer; box-shadow: inset 0 2px 4px rgba(255, 255, 255, .12), 0 2px 8px rgba(0, 0, 0, .6); }
 .pz-core:active { transform: translateX(-50%) scale(.95); }
 .pz-dialw.pz-dark .pz-core, .pz-dialw.pz-mapping .pz-core { opacity: 0; pointer-events: none; }
-.pz-core.pz-wait { color: transparent; }
-.pz-core.pz-wait::after { content: '⚙'; position: absolute; inset: 0; display: grid; place-items: center; color: #e2b25a; font-size: 1.6em; animation: pz-spin 1.4s linear infinite; }
+.pz-core.pz-wait { animation: pz-corewait 1.1s ease-in-out infinite; pointer-events: none; }
+@keyframes pz-corewait { 50% { opacity: .45; } }
 .pz-dial.pz-flash::after { content: ''; position: absolute; inset: 6%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 60px 16px rgba(226, 178, 90, .65), inset 0 0 40px rgba(226, 178, 90, .5); animation: pz-dflash 1.4s ease-out forwards; }
 @keyframes pz-dflash { 0% { opacity: 0; transform: scale(.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.12); } }
 .pz-dial.pz-shake { animation: pz-dshake .4s; }
@@ -1785,6 +1794,7 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-story, .pz-tale { position: absolute; inset: 0; z-index: 16; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(8, 9, 14, .9); opacity: 0; transition: opacity .6s; }
 .pz-story.on, .pz-tale.on { opacity: 1; }
 .pz-ind .pz-story, .pz-ind .pz-tale { z-index: 31; }   /* 蓋過離開的 ✕；右上角換成「收起」 */
+.pz-map-x { z-index: 6 !important; }
 .pz-ov-x { position: fixed; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 2; padding: 8px 16px; border: 1px solid rgba(255, 245, 220, .4); border-radius: 999px; background: rgba(20, 16, 8, .7); color: #fbf3dc; font: inherit; font-size: 14px; cursor: pointer; }
 .pz-story-in, .pz-tale-in { max-width: 560px; margin: 0 auto; padding: max(64px, calc(env(safe-area-inset-top) + 56px)) 22px max(40px, calc(env(safe-area-inset-bottom) + 30px)); color: #e9e2cf; font-size: 15.5px; line-height: 1.95; letter-spacing: .03em; }
 .pz-story-in h3, .pz-tale-in h3 { margin: 1.2em 0 .8em; color: #e2b25a; font-size: 19px; letter-spacing: .2em; text-align: center; font-weight: 600; }
@@ -1810,6 +1820,6 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .login-card.fake-lock input { opacity: .55; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pz-cracking .pz-ring-o, .pz-cracking .pz-ring-i, .pz-shard, .brand-mark.pz-lure, .brand-mark.pz-crack, .pz-dust, .pz-envelope, .pz-faint, .pz-fish-body, .pz-bubble-up, .pz-castle-art, .pz-sigil, .pz-stone, .pz-stone::before, .pz-focus.pz-awake img, .pz-awake .pz-mote, .pz-quake, .pz-reveal, .pz-reveal::before, .pz-scroll-ic, .pz-ask, .pz-glow, .pz-shadow img, .pz-gal-key, .pz-drip-dot, .pz-keyfly.pz-hover, .pz-pouch.pz-glowkey, .pz-pouch.pz-glowkey img, .pz-pouch.pz-drip img, .pz-tray-call, .pz-trying .pz-gal-in, .pz-pouch.pz-trying img, .pz-float, .pz-glint, .pz-tw-pull, .pz-lm::after, .pz-sigil.pz-sigil-hot, .pz-platefly, .pz-map.pz-map-rise.on, .pz-rhalf.pz-half-idle, .pz-rhalf.pz-hint { animation: none; }
+  .pz-cracking .pz-ring-o, .pz-cracking .pz-ring-i, .pz-shard, .brand-mark.pz-lure, .brand-mark.pz-crack, .pz-dust, .pz-envelope, .pz-faint, .pz-fish-body, .pz-bubble-up, .pz-castle-art, .pz-sigil, .pz-stone, .pz-stone::before, .pz-focus.pz-awake img, .pz-awake .pz-mote, .pz-quake, .pz-reveal, .pz-reveal::before, .pz-scroll-ic, .pz-ask, .pz-glow, .pz-shadow img, .pz-gal-key, .pz-drip-dot, .pz-keyfly.pz-hover, .pz-pouch.pz-glowkey, .pz-pouch.pz-glowkey img, .pz-pouch.pz-drip img, .pz-tray-call, .pz-trying .pz-gal-in, .pz-pouch.pz-trying img, .pz-float, .pz-glint, .pz-tw-pull, .pz-lm::after, .pz-sigil.pz-sigil-hot, .pz-platefly, .pz-map.pz-map-rise.on, .pz-rhalf.pz-half-idle, .pz-rhalf.pz-hint, .pz-itower.pz-itower-hint, .pz-core.pz-wait { animation: none; }
   .pz-lobby, .pz-paper { animation-duration: .01s; }
 }
