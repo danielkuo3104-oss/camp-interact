@@ -1318,7 +1318,6 @@ var Puzzle = (function () {
     cur.cleanup = function () { window.removeEventListener('resize', onR); cancelAnimationFrame(cur.raf); cur.timers.forEach(clearTimeout); clearInterval(cur.gearIv); morseStop(); cur.dead = true; };
     fitInd(cur);
     townLoop(cur, true);
-    gearRun(cur);
     if (!reduced()) { tone(98, 2400, 'sawtooth', 0.015, 70); buzz([20, 60, 20]); }
     var allIn = (I.rings || []).length >= I.need;
     if (I.done) dialScene(cur, !lsGet('story'));
@@ -1355,7 +1354,6 @@ var Puzzle = (function () {
         cur.root.style.setProperty('--fade', ms + 'ms');
         [cur.bgs, cur.trs, cur.fgs].forEach(function (L) { layerSwap(cur, L, prev, T.i, ms); });
         face.setAttribute('fill', I.periods[T.i].face);
-        cur.gearIn.style.backgroundImage = 'url("' + I.dir + 'bg-' + I.periods[T.i].id + '.webp")';
         cur.root.classList.toggle('pz-midnight', I.periods[T.i].id === 'midnight');
         first = false;
       }
@@ -1395,28 +1393,11 @@ var Puzzle = (function () {
       later(cur, function () { cur.quick = false; }, 1500);
     })();
   }
-  /** 招牌齒輪：一格一格轉（每 0.9 秒轉 45 度）；午夜每轉 8 格停下 1.6 秒，這時露出鐵鏽之環 */
-  var GEAR_STEP = 900, GEAR_SHOW = 1600;
-  function gearRun(cur) {
-    var n = 0, ang = 0;
-    cur.gearIv = setInterval(function () {
-      if (ind !== cur) return;
-      if (cur.gearOpen) return;
-      n++;
-      var mid = cur.root.classList.contains('pz-midnight');
-      if (mid && n % 8 === 0 && hasHide(cur, 'rust')) {   // 停下來、露出秘密
-        cur.gearOpen = true; cur.gear.classList.add('pz-gear-show');
-        setTimeout(function () { if (ind !== cur) return; cur.gearOpen = false; cur.gear.classList.remove('pz-gear-show'); }, GEAR_SHOW);
-        return;
-      }
-      ang += 45; cur.gearIn.style.transform = 'rotate(' + ang + 'deg)';
-      if (mid) tone(1800, 40, 'square', 0.006);
-    }, GEAR_STEP);
-  }
   function hasHide(cur, id) { return ((cur.I && cur.I.hide) || []).some(function (h) { return h.id === id; }); }
+  /** 招牌齒輪：不轉、不會自己露出環（Daniel 12/03）；午夜點招牌才浮出鐵鏽之環，其他時候喀一聲 */
   function gearTap(cur, e) {
     var h = (cur.I.hide || []).filter(function (q) { return q.id === 'rust'; })[0];
-    if (h && cur.gearOpen) { cur.gear.classList.remove('pz-gear-show'); cur.gearOpen = false; gotRing(cur.v, h, e.clientX, e.clientY, box); return; }
+    if (h && cur.root.classList.contains('pz-midnight')) { gotRing(cur.v, h, e.clientX, e.clientY, box); return; }
     cur.gear.classList.remove('pz-rattle'); void cur.gear.offsetWidth; cur.gear.classList.add('pz-rattle');
     tone(1200, 60, 'square', 0.015); buzz(8);
   }
