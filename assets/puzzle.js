@@ -26,7 +26,13 @@ var Puzzle = (function () {
   function setStage(s) { if (on() && s > E.state.stage) { E.state.stage = s; if (E.changed) E.changed(); } }
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function call(kind, data) {
-    return op('puzzle.' + kind, { camp: E.camp, data: Object.assign({ side: E.side }, data || {}) });
+    return op('puzzle.' + kind, { camp: E.camp, data: Object.assign({ side: E.side }, data || {}) }).then(rn);
+  }
+  /** 環的名字跟打字機一樣（Daniel 12/03）：繁星之環→星辰之環、元素之環→符石之環。後端還是舊名，前端統一換 */
+  function rn(o) {
+    if (typeof o === 'string') return o.replace(/繁星之環/g, '星辰之環').replace(/元素之環/g, '符石之環');
+    if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { o[k] = rn(o[k]); });
+    return o;
   }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
 
@@ -167,7 +173,7 @@ var Puzzle = (function () {
     box.appendChild(w); requestAnimationFrame(function () { w.classList.add('on'); });
   }
   function open(v, mode, back) {
-    close();
+    rn(v); close();
     onShut = back || null;
     preload();
     box = el('div', 'pz-lobby');
@@ -1651,7 +1657,7 @@ var Puzzle = (function () {
       later(cur, function () { goHome(f, A.homes[r.id], sz); tone(523 + i * 120, 500, 'triangle', 0.025); }, 250 + i * 260);
     });
     later(cur, function () { cur.slots.classList.add('pz-gone'); }, 1400);
-    if (needMerge) { cap.textContent = '元素之環斷成了兩半'; base.classList.add('pz-asm-wait'); }
+    if (needMerge) { cap.textContent = '符石之環斷成了兩半'; base.classList.add('pz-asm-wait'); }
     else asmReady(cur);
   }
   function asmReady(cur) {
