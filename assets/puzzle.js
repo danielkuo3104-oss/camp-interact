@@ -181,6 +181,7 @@ var Puzzle = (function () {
   /** mode 'rural'：已經到中世紀的人回田園看線索；'castle'：到了工業的人回城堡；'ind'：工業 */
   function draw(v, first, mode) {
     if (!box) return;
+    if (v.stage < 6) ['tw', 'story', 'dial', 'rmerge'].forEach(function (k) { lsSet(k, ''); });   // 進度在工業之前（例如管理頁恢復進度）：工業的「看過了」都清掉，重新進來再播（Daniel 12/03）
     if (med && med.cleanup) med.cleanup(); med = null;
     if (ind && ind.cleanup) ind.cleanup(); ind = null;
     [].slice.call(box.children).forEach(function (c) { if (!c.classList.contains('pz-close')) c.remove(); });
@@ -1268,6 +1269,7 @@ var Puzzle = (function () {
   function lsSet(k, v) { try { localStorage.setItem('ia_pz_' + k + '_' + E.camp, v); } catch (e) {} }
   /** 這支手機的小鎮從什麼時候開始算（第一次進工業） */
   var TT0 = 0;
+  var SIGN = [0.3497, 0.7659, 0.0333];   // 招牌齒輪的圓心、半徑（量六張底圖齒輪中心的平均，半徑只包到齒尖，轉起來才不會偏心；Daniel 12/03）
   function townT0() { if (TT0) return TT0; var t = parseInt(lsGet('t0'), 10); if (!(t > 0)) { t = Date.now(); lsSet('t0', String(t)); } return (TT0 = t); }
   function setT0(t) { TT0 = t; lsSet('t0', String(t)); }
   function townNow(I) {
@@ -1294,7 +1296,7 @@ var Puzzle = (function () {
     // 左邊前景的房子蓋在火車前面：同一張底圖只留房子那一塊，疊在火車上面（火車從房子後面開出來）
     cur.fgs = I.periods.map(function (p) { var f = el('img', 'pz-ifg'); f.src = I.dir + 'bg-' + p.id + '.webp'; f.alt = ''; f.draggable = false; stg.appendChild(f); return f; });
     // 招牌上的齒輪：同一張底圖切一個圓下來轉（一格一格，像時鐘）；午夜偶爾停下、露出鐵鏽之環
-    var S = I.sign, gear = el('button', 'pz-gear'); gear.type = 'button'; gear.setAttribute('aria-label', '齒輪招牌');
+    var S = SIGN, gear = el('button', 'pz-gear'); gear.type = 'button'; gear.setAttribute('aria-label', '齒輪招牌');
     gear.appendChild(cur.gearIn = el('i', 'pz-gear-in')); gear.appendChild(cur.gearRing = el('i', 'pz-gear-ring'));
     gear.onclick = function (e) { e.stopPropagation(); gearTap(cur, e); };
     stg.appendChild(cur.gear = gear);
@@ -1330,7 +1332,7 @@ var Puzzle = (function () {
     var s = Math.min(Math.max(sx, sy), Math.min(sx, sy) * 1.25), w = I.w * s, h = I.h * s, st = cur.stg.style;
     st.width = w + 'px'; st.height = h + 'px'; st.left = ((W - w) * 0.72) + 'px'; st.top = (H - h) + 'px';   // 左右裁的時候右邊少裁一點（鐘樓在右邊）
     cur.sw = w; cur.sh = h;
-    var S = I.sign, g = cur.gear.style, gi = cur.gearIn.style, r = S[2] * w;
+    var S = SIGN, g = cur.gear.style, gi = cur.gearIn.style, r = S[2] * w;
     g.width = g.height = (r * 2) + 'px'; g.left = (S[0] * w - r) + 'px'; g.top = (S[1] * h - r) + 'px';
     gi.backgroundSize = w + 'px ' + h + 'px'; gi.backgroundPosition = (-(S[0] * w - r)) + 'px ' + (-(S[1] * h - r)) + 'px';
   }
@@ -1348,11 +1350,10 @@ var Puzzle = (function () {
       if (ind !== cur) return;
       var T = townNow(I);
       if (T.i !== cur.period) {
-        var fast = first || cur.period === undefined; cur.period = T.i;
-        cur.root.style.setProperty('--fade', (fast || still ? 0 : cur.quick ? 1000 : 4000) + 'ms');
-        cur.bgs.forEach(function (b, k) { b.classList.toggle('on', k === T.i); });
-        cur.fgs.forEach(function (b, k) { b.classList.toggle('on', k === T.i); });
-        cur.trs.forEach(function (t, k) { if (t) t.classList.toggle('on', k === T.i); });
+        var fast = first || cur.period === undefined, prev = cur.period; cur.period = T.i;
+        var ms = fast || still ? 0 : cur.quick ? 1000 : 4000;
+        cur.root.style.setProperty('--fade', ms + 'ms');
+        [cur.bgs, cur.trs, cur.fgs].forEach(function (L) { layerSwap(cur, L, prev, T.i, ms); });
         face.setAttribute('fill', I.periods[T.i].face);
         cur.gearIn.style.backgroundImage = 'url("' + I.dir + 'bg-' + I.periods[T.i].id + '.webp")';
         cur.root.classList.toggle('pz-midnight', I.periods[T.i].id === 'midnight');
@@ -1367,6 +1368,16 @@ var Puzzle = (function () {
       cur.raf = requestAnimationFrame(frame);
     }
     cur.raf = requestAnimationFrame(frame);
+  }
+  /** 換時段：新的那張疊在舊的上面淡入，淡入完才把舊的拿掉（底圖、火車、前景房子都一樣，前景那一塊才不會在淡入時看出方形；Daniel 12/03） */
+  function layerSwap(cur, L, a, b, ms) {
+    var o = a === undefined ? null : L[a], n = L[b];
+    L.forEach(function (e, k) { if (e && k !== a && k !== b) { e.style.transition = 'none'; e.classList.remove('on', 'top'); } });
+    if (n) { n.style.transition = ''; n.classList.add('top', 'on'); }
+    if (!o || o === n) return;
+    if (!n) { o.style.transition = ''; o.classList.remove('on', 'top'); return; }   // 午夜沒有火車：舊的淡出
+    o.classList.remove('top');
+    cur.timers.push(setTimeout(function () { if (cur.period !== b) return; o.style.transition = 'none'; o.classList.remove('on'); n.classList.remove('top'); }, ms + 60));
   }
   /** 點鐘樓：時間加速，跑到下一個時段（指針快轉、火車跟著跑、底圖換過去），到了敲一下鐘（Daniel 12/03） */
   function chime(cur) {
@@ -1730,8 +1741,8 @@ var Puzzle = (function () {
       var c = el('img', 'pz-cov'); c.src = x.cov; c.alt = ''; c.draggable = false;
       L.appendChild(s); L.appendChild(c); wrap.appendChild(L); return L;
     });
-    var core = el('button', 'pz-core', '確認'); core.type = 'button'; wrap.appendChild(core);
-    lay.appendChild(wrap);
+    var core = el('button', 'pz-core', '確認'); core.type = 'button';
+    lay.appendChild(wrap); lay.appendChild(core);   // 確認放在轉盤下面，不在環裡（Daniel 12/03）
     var read = el('div', 'pz-dial-read'); lay.appendChild(read);
     var plates = el('div', 'pz-plates'); lay.appendChild(plates);
     var mapBtn = el('button', 'pz-mapbtn'); mapBtn.type = 'button'; mapBtn.setAttribute('aria-label', '銅雕地圖');
@@ -1889,7 +1900,9 @@ var Puzzle = (function () {
     var I = cur.I, lay = el('div', 'pz-story'), inner = el('div', 'pz-story-in');
     (I.story || []).forEach(function (s) { inner.appendChild(el('h3', '', s.h)); s.p.forEach(function (t) { inner.appendChild(el('p', '', t)); }); });
     var go = el('button', 'pz-story-go', first ? '繼續' : '收起'); go.type = 'button'; inner.appendChild(go);
+    var top = el('button', 'pz-ov-x', first ? '繼續' : '收起'); top.type = 'button'; lay.appendChild(top);   // 右上角也能收（蓋住離開的 ✕，Daniel 12/03）
     lay.appendChild(inner); cur.root.appendChild(lay);
+    top.onclick = function (e) { go.onclick(e); };
     requestAnimationFrame(function () { lay.classList.add('on'); });
     if (first && !reduced()) { tone(262, 2400, 'sine', 0.025, 196); }
     go.onclick = function (e) { e.stopPropagation(); lay.classList.remove('on'); setTimeout(function () { lay.remove(); }, 600); lsSet('story', '1'); if (onEnd) onEnd(); };
@@ -1935,11 +1948,12 @@ var Puzzle = (function () {
       inner.appendChild(el('p', '', t));
     });
     var x = el('button', 'pz-story-go', '收起'); x.type = 'button'; inner.appendChild(x);
+    var top = el('button', 'pz-ov-x', '收起'); top.type = 'button'; lay.appendChild(top);
     lay.appendChild(inner); cur.root.appendChild(lay);
     requestAnimationFrame(function () { lay.classList.add('on'); });
     tone(392, 900, 'triangle', 0.025);
     var shut = function (e) { if (e) e.stopPropagation(); lay.classList.remove('on'); setTimeout(function () { lay.remove(); }, 500); };
-    x.onclick = shut;
+    x.onclick = top.onclick = shut;
     lay.onclick = function (e) { if (e.target === lay) shut(); };
   }
   /** 假登出（app.js）：過關（第 5 關）以後才有 */

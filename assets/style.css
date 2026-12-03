@@ -1608,6 +1608,10 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-ind-stage { position: absolute; }
 .pz-ibg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--fade) ease-in-out; pointer-events: none; user-select: none; }
 .pz-ibg.on { opacity: 1; }
+.pz-ibg { z-index: 0; } .pz-ibg.top { z-index: 1; }
+.pz-itrain { z-index: 2; } .pz-itrain.top { z-index: 3; }
+.pz-ifg { z-index: 4; } .pz-ifg.top { z-index: 5; }
+.pz-gear, .pz-iclock, .pz-itower, .pz-ipulse { z-index: 6; }
 .pz-itrain { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity var(--fade) ease-in-out; will-change: transform; pointer-events: none; user-select: none; }
 .pz-itrain.on { opacity: 1; }
 .pz-ifg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--fade) ease-in-out; pointer-events: none; user-select: none; clip-path: polygon(0 55%, 45.7% 55%, 45.7% 100%, 0 100%); }
@@ -1716,8 +1720,9 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-layer img, .pz-fz img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .pz-layer .pz-sym { transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
 .pz-dial.pz-dim .pz-layer { opacity: .15; }
-.pz-core { position: absolute; left: 50%; top: 50%; width: 9%; min-width: 34px; aspect-ratio: 1; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; border: 2px solid #8a5a34; background: radial-gradient(circle at 35% 30%, #4a4038, #1d1916 70%); color: #e2b25a; font: inherit; font-size: clamp(9px, 2.2vw, 12px); font-weight: 600; letter-spacing: 0; cursor: pointer; box-shadow: inset 0 2px 4px rgba(255, 255, 255, .12), 0 2px 8px rgba(0, 0, 0, .6); }
-.pz-core:active { transform: translate(-50%, -50%) scale(.95); }
+.pz-core { position: absolute; left: 50%; top: calc(47% + min(45vw, 30vh, 280px) + 40px); z-index: 2; transform: translateX(-50%); padding: 8px 30px; border-radius: 999px; border: 1.5px solid #8a5a34; background: radial-gradient(circle at 35% 30%, #4a4038, #1d1916 70%); color: #e2b25a; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .3em; cursor: pointer; box-shadow: inset 0 2px 4px rgba(255, 255, 255, .12), 0 2px 8px rgba(0, 0, 0, .6); }
+.pz-core:active { transform: translateX(-50%) scale(.95); }
+.pz-dialw.pz-dark .pz-core, .pz-dialw.pz-mapping .pz-core { opacity: 0; pointer-events: none; }
 .pz-core.pz-wait { color: transparent; }
 .pz-core.pz-wait::after { content: '⚙'; position: absolute; inset: 0; display: grid; place-items: center; color: #e2b25a; font-size: 1.6em; animation: pz-spin 1.4s linear infinite; }
 .pz-dial.pz-flash::after { content: ''; position: absolute; inset: 6%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 60px 16px rgba(226, 178, 90, .65), inset 0 0 40px rgba(226, 178, 90, .5); animation: pz-dflash 1.4s ease-out forwards; }
@@ -1775,6 +1780,8 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-map-b { padding: 8px 18px; border: 1px solid rgba(226, 178, 90, .55); border-radius: 999px; background: rgba(20, 16, 8, .6); color: #fbf3dc; font: inherit; font-size: 14px; cursor: pointer; }
 .pz-story, .pz-tale { position: absolute; inset: 0; z-index: 16; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(8, 9, 14, .9); opacity: 0; transition: opacity .6s; }
 .pz-story.on, .pz-tale.on { opacity: 1; }
+.pz-ind .pz-story, .pz-ind .pz-tale { z-index: 31; }   /* 蓋過離開的 ✕；右上角換成「收起」 */
+.pz-ov-x { position: fixed; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 2; padding: 8px 16px; border: 1px solid rgba(255, 245, 220, .4); border-radius: 999px; background: rgba(20, 16, 8, .7); color: #fbf3dc; font: inherit; font-size: 14px; cursor: pointer; }
 .pz-story-in, .pz-tale-in { max-width: 560px; margin: 0 auto; padding: max(64px, calc(env(safe-area-inset-top) + 56px)) 22px max(40px, calc(env(safe-area-inset-bottom) + 30px)); color: #e9e2cf; font-size: 15.5px; line-height: 1.95; letter-spacing: .03em; }
 .pz-story-in h3, .pz-tale-in h3 { margin: 1.2em 0 .8em; color: #e2b25a; font-size: 19px; letter-spacing: .2em; text-align: center; font-weight: 600; }
 .pz-story-in h3:first-child, .pz-tale-in h3:first-child { margin-top: 0; }
