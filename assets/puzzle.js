@@ -1309,7 +1309,7 @@ var Puzzle = (function () {
     drawSlots(cur);
     var mini = el('button', 'pz-twmini'); mini.type = 'button'; mini.setAttribute('aria-label', '打字機');
     var mi = el('img'); mi.src = I.dir + 'tw-mini.webp'; mi.alt = ''; mi.draggable = false; mini.appendChild(mi);
-    mini.onclick = function (e) { e.stopPropagation(); typewriter(cur, false); };
+    mini.onclick = function (e) { e.stopPropagation(); typewriter(cur, true); };   // 點小打字機：重新打一次（點一下可以直接打完，Daniel 12/03）
     root.appendChild(cur.mini = mini);
     var onR = function () { fitInd(cur); };
     window.addEventListener('resize', onR);
