@@ -1595,6 +1595,10 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-ihops .pz-hop:active { background: rgba(255, 245, 220, .12); }
 .pz-medieval .pz-hop.pz-hop2 { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 9; }   /* 城堡上方是鑰匙袋、左邊是捲軸：⚙ 放左下角 */
 .pz-ind .pz-hop span:last-child { display: none; }
+.pz-rhops { left: 50%; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; background: rgba(10, 20, 50, .5); }
+.pz-rhops .pz-hop span:last-child { display: none; }
+.pz-mhops { top: auto; left: 14px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 9; }
+.pz-night .pz-rhops ~ .pz-fishes, .pz-night .pz-fishes:has(~ .pz-rhops) { bottom: calc(7% + 48px); }
 /* 有東西展開（捲軸、鑰匙庫、吟唱、浮出的鑰匙／環、信、打字機、組環、轉盤放大、地圖、故事）時，右上離開的 ✕ 先藏起來（Daniel 12/03） */
 .pz-lobby:has(.pz-scroll, .pz-gal, .pz-sigil-big, .pz-chant, .pz-focus, .pz-reveal, .pz-paper, .pz-tw, .pz-asm, .pz-zveil, .pz-map, .pz-story, .pz-tale, .pz-leave) > .pz-close { opacity: 0; pointer-events: none; }
 .pz-close { transition: opacity .3s; }
@@ -1835,6 +1839,10 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-seg.on { stroke-dashoffset: 0; }
 .pz-pad { fill: #22bfae; opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(.3); transition: opacity .3s, transform .3s; }
 .pz-pad.on { opacity: 1; transform: scale(1); }
+/* 電路顏色跟對應的水晶一樣（Daniel 12/04）：G 綠、D 紫、C 琥珀 */
+.pz-seg[data-k="0"] { stroke: #3fd98a; } .pz-pad[data-k="0"] { fill: #3fd98a; }
+.pz-seg[data-k="1"] { stroke: #b088ff; } .pz-pad[data-k="1"] { fill: #b088ff; }
+.pz-seg[data-k="2"] { stroke: #ffb347; } .pz-pad[data-k="2"] { fill: #ffb347; }
 .pz-chipzone.pz-awake .pz-chip { opacity: .6; }
 .pz-chipzone.pz-chip-done .pz-chip { opacity: .32; }
 .pz-chipzone.pz-hot .pz-chip { opacity: 1; color: #18a898; filter: drop-shadow(0 0 6px rgba(34, 191, 174, .75)); transition: opacity .08s, filter .08s; }
@@ -1875,7 +1883,31 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 @keyframes pz-tup { from { opacity: 0; transform: translateY(16px); } }
 .pz-tech-re { position: absolute; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 6; height: 34px; padding: 0 12px; border: 1px solid rgba(63, 224, 208, .4); border-radius: 999px; background: rgba(3, 10, 14, .6); color: #3fe0d0; font: 600 13px ui-monospace, Menlo, Consolas, monospace; cursor: pointer; transition: opacity .4s; }
 .pz-tech:has(.pz-tplay) .pz-tech-re { opacity: 0; pointer-events: none; }
+/* 科技：屏障、OUTLIER-0007、三道縫（12/04） */
+.t-ol { color: #ff7ad9; }
+.pz-talert .pz-tterm { border-color: rgba(255, 93, 108, .6); box-shadow: 0 0 26px rgba(255, 93, 108, .22), inset 0 0 30px rgba(255, 93, 108, .07); }
+.pz-thub .pz-tterm { border-color: rgba(255, 122, 217, .45); box-shadow: 0 0 24px rgba(255, 122, 217, .16), inset 0 0 30px rgba(255, 122, 217, .05); }
+.pz-tterm { pointer-events: auto; }
+.pz-tseam { display: inline; margin: 0; padding: 6px 0; border: 0; background: none; color: #3fe0d0; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pz-tseam:active { color: #e8fbff; }
+.pz-tseam-x, .pz-tseam:disabled { color: #ff5d6c; text-decoration: none; cursor: default; }
+.pz-tseam-x { animation: pz-tgx 1.6s steps(1) infinite; }
+@keyframes pz-tgx { 0%, 88% { opacity: 1; transform: none; } 90% { opacity: .5; transform: translateX(2px); } 94% { transform: translateX(-2px); } }
+.pz-tscene { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #050a14; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.pz-tscene.pz-ts-in { animation: pz-tsin .5s ease-out; }
+@keyframes pz-tsin { from { opacity: 0; filter: brightness(2) hue-rotate(60deg); } }
+.pz-tech:has(.pz-tscene) .pz-thops, .pz-tech:has(.pz-tscene) .pz-tech-re { display: none; }
+.pz-ts-cv { position: absolute; display: block; cursor: crosshair; -webkit-tap-highlight-color: transparent; }
+.pz-ts-hit .pz-ts-cv { animation: pz-tgl .12s steps(2) 3; }
+.pz-ts-back { position: absolute; left: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 3; height: 36px; padding: 0 12px; border: 1px solid rgba(63, 224, 208, .45); border-radius: 999px; background: rgba(3, 10, 14, .72); color: #3fe0d0; font: 600 13px ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }
+.pz-ts-hud { position: absolute; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 8px); z-index: 3; transform: translateX(-50%); padding: 4px 10px; border-radius: 6px; background: rgba(3, 10, 14, .72); color: #b6e3e1; font: 600 12px ui-monospace, Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }
+.pz-ts-log { position: absolute; left: max(10px, 3%); right: max(10px, 3%); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 3; max-width: 640px; margin: 0 auto; padding: 8px 10px; box-sizing: border-box; border: 1px solid rgba(63, 224, 208, .35); border-radius: 8px; background: rgba(3, 10, 14, .74); color: #b6e3e1; font: 400 clamp(10px, 2.8vw, 12.5px) / 1.5 ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK TC", "PingFang TC", monospace; white-space: pre-wrap; word-break: break-word; pointer-events: none; }
+.pz-ts-log:empty { display: none; }
+.pz-ts-log .tl { display: block; }
+.pz-ts-rip { position: absolute; z-index: 2; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid rgba(182, 227, 225, .6); border-radius: 50%; pointer-events: none; animation: pz-tsrip .5s ease-out forwards; }
+.pz-ts-rip.on { border-color: #6effec; box-shadow: 0 0 12px rgba(110, 255, 236, .8); }
+@keyframes pz-tsrip { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .pz-chipzone.pz-chip-err .pz-chip, .pz-chipzone.pz-chip-surge .pz-chip, .pz-tshake .pz-tterm, .pz-tglitch .pz-tterm-out, .pz-tcalm .pz-tterm { animation: none; }
+  .pz-chipzone.pz-chip-err .pz-chip, .pz-chipzone.pz-chip-surge .pz-chip, .pz-tshake .pz-tterm, .pz-tglitch .pz-tterm-out, .pz-tcalm .pz-tterm, .pz-tseam-x, .pz-tscene.pz-ts-in, .pz-ts-hit .pz-ts-cv, .pz-ts-rip { animation: none; }
   .pz-seg, .pz-tech-city { transition: none; }
 }
