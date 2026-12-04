@@ -1896,7 +1896,7 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-talert .pz-tterm { border-color: rgba(255, 93, 108, .6); box-shadow: 0 0 26px rgba(255, 93, 108, .22), inset 0 0 30px rgba(255, 93, 108, .07); }
 .pz-thub .pz-tterm { border-color: rgba(255, 122, 217, .45); box-shadow: 0 0 24px rgba(255, 122, 217, .16), inset 0 0 30px rgba(255, 122, 217, .05); }
 .pz-tterm { pointer-events: auto; }
-.pz-tseam { display: inline; margin: 0; padding: 6px 0; border: 0; background: none; color: #3fe0d0; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pz-tseam { display: inline; margin: 0; padding: 0; border: 0; background: none; color: #3fe0d0; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .pz-tseam:active { color: #e8fbff; }
 .pz-tseam-x, .pz-tseam:disabled { color: #ff5d6c; text-decoration: none; cursor: default; }
 .pz-tseam-x { animation: pz-tgx 1.6s steps(1) infinite; }
@@ -1913,6 +1913,11 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-ts-log:empty { display: none; }
 .pz-ts-log .tl { display: block; }
 .t-gb { color: #ff5d6c; opacity: .85; }
+.t-gb.t-gbok { color: inherit; opacity: 1; }
+.pz-tterm-out .tl.pz-tseam-row { padding: 7px 0; }
+.pz-tseam { display: inline-block; padding: 0; line-height: 1.5; }
+.pz-ts-log { transition: opacity .6s; }
+.pz-ts-log.pz-ts-quiet { opacity: 0; }
 .pz-ts-crash .pz-ts-cv { animation: pz-tscr .09s steps(2) infinite; }
 @keyframes pz-tscr { 0% { transform: translate(3px, -2px) skewX(1deg); } 50% { transform: translate(-4px, 2px) skewX(-1.5deg); filter: hue-rotate(70deg) contrast(1.4); } 100% { transform: translate(2px, 3px); } }
 .pz-ts-crash::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 2px, transparent 2px 4px); animation: pz-tsfk .16s steps(2) infinite; }
