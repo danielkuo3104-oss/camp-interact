@@ -2061,13 +2061,18 @@ var Puzzle = (function () {
   var SVGNS = 'http://www.w3.org/2000/svg';
   function sv(tag, a) { var n = document.createElementNS(SVGNS, tag); for (var k in a) n.setAttribute(k, a[k]); return n; }
   /** 三條電路（PCB 那種一段直、一段斜）：第 k 個字母有 len 段 */
+  /** 每個摩斯符號一段折線（直走再斜走），轉折處分出一條短支線＋小焊點（Daniel 12/04：電路要複雜一點） */
   function chipTrace(k, len) {
     var p = [[139, 46], [161, 46], [150, 57]][k] || [150, 57];
-    var mv = [[[-24, 0], [-12, -12]], [[24, 0], [12, 12]], [[0, 16], [12, 12], [28, 0], [12, 12]]][k] || [[0, 14]];
-    var pts = [p.slice()];
-    for (var j = 0; j < len; j++) { var m = mv[j % mv.length]; p = [p[0] + m[0], p[1] + m[1]]; pts.push(p.slice()); }
-    return pts;
+    var mv = [[[[-14, 0], [-10, -10]], [[-16, 0], [-10, 10]], [[-18, 0], [-10, -10]], [[-16, 0], [-8, 8]]],
+      [[[14, 0], [10, 10]], [[16, 0], [10, -10]], [[18, 0], [10, 10]], [[16, 0], [8, -8]]],
+      [[[0, 10], [10, 8]], [[18, 0], [8, 8]], [[20, 0], [8, -8]], [[18, 0], [8, 8]], [[16, 0], [8, -8]]]][k] || [[[0, 10], [0, 10]]];
+    var st = [];
+    for (var j = 0; j < len; j++) { var m = mv[j % mv.length], a = p.slice(), b = [a[0] + m[0][0], a[1] + m[0][1]], c = [b[0] + m[1][0], b[1] + m[1][1]]; st.push({ a: a, b: b, c: c, s: [b[0], b[1] + (j % 2 ? 9 : -9)] }); p = c; }
+    return st;
   }
+  /** 晶片周圍很淡的固定走線（裝飾） */
+  var CHIP_BG = ['M14 18H88l10 10h30', 'M14 92H66l10-10h44l10-10', 'M286 18H212l-10 10h-30', 'M286 98h-36l-8 8', 'M36 104h82l8-8h14', 'M58 6h82v27', 'M242 6h-82v27', 'M8 56h34', 'M266 28v32h18', 'M28 34h20l8 8', 'M250 70h28', 'M100 100v-8h-12'];
   function isChipPage(blocks, pageId) {
     if (!on() || !E.state.chip || !E.state.chip.length) return false;
     return blocks.some(function (b) { return b.page === pageId && b.type === 'pkg' && b.data && b.data.pkg === 'schedule' && b.data.view === 'activities'; });
@@ -2078,7 +2083,7 @@ var Puzzle = (function () {
     [].forEach.call(document.querySelectorAll('.pz-chipzone'), function (z) {
       z.classList.toggle('pz-awake', CH.awake || CH.busy);
       z.classList.toggle('pz-chip-done', full);
-      [].forEach.call(z.querySelectorAll('.pz-seg'), function (s) {
+      [].forEach.call(z.querySelectorAll('.pz-seg, .pz-br, .pz-via'), function (s) {
         var k = +s.getAttribute('data-k'), j = +s.getAttribute('data-j');
         s.classList.toggle('on', full || k < CH.n || (k === CH.n && j < CH.i));
       });
@@ -2092,10 +2097,16 @@ var Puzzle = (function () {
     var z = el('div', 'pz-chipzone'); z.setAttribute('aria-hidden', 'true');
     var s = sv('svg', { viewBox: '0 0 300 110', 'class': 'pz-chip' });
     code.forEach(function (c, k) {
-      var pts = chipTrace(k, c.length);
-      for (var j = 0; j < c.length; j++) s.appendChild(sv('path', { d: 'M' + pts[j].join(' ') + 'L' + pts[j + 1].join(' '), pathLength: '1', 'class': 'pz-seg', 'data-k': k, 'data-j': j }));
-      var e = pts[pts.length - 1]; s.appendChild(sv('circle', { cx: e[0], cy: e[1], r: '3', 'class': 'pz-pad', 'data-k': k }));
+      var st = chipTrace(k, c.length);
+      st.forEach(function (q, j) {
+        s.appendChild(sv('path', { d: 'M' + q.a.join(' ') + 'L' + q.b.join(' ') + 'L' + q.c.join(' '), pathLength: '1', 'class': 'pz-seg', 'data-k': k, 'data-j': j }));
+        s.appendChild(sv('path', { d: 'M' + q.b.join(' ') + 'L' + q.s.join(' '), pathLength: '1', 'class': 'pz-br', 'data-k': k, 'data-j': j }));
+        s.appendChild(sv('circle', { cx: q.s[0], cy: q.s[1], r: '1.7', 'class': 'pz-via', 'data-k': k, 'data-j': j }));
+        if (j < st.length - 1) s.appendChild(sv('circle', { cx: q.c[0], cy: q.c[1], r: '2.1', 'class': 'pz-via', 'data-k': k, 'data-j': j }));
+      });
+      var e = st[st.length - 1].c; s.appendChild(sv('circle', { cx: e[0], cy: e[1], r: '3', 'class': 'pz-pad', 'data-k': k }));
     });
+    CHIP_BG.forEach(function (d) { s.insertBefore(sv('path', { d: d, 'class': 'pz-bgtr' }), s.firstChild); });
     var g = sv('g', { 'class': 'pz-die' });
     [[143, 33, 143, 37], [150, 33, 150, 37], [157, 33, 157, 37], [143, 55, 143, 59], [157, 55, 157, 59], [137, 40, 141, 40], [137, 52, 141, 52], [159, 40, 163, 40], [159, 52, 163, 52]].forEach(function (l) { g.appendChild(sv('line', { x1: l[0], y1: l[1], x2: l[2], y2: l[3] })); });
     g.appendChild(sv('rect', { x: '140', y: '36', width: '20', height: '20', rx: '2.5' }));
@@ -2173,7 +2184,7 @@ var Puzzle = (function () {
   function tTime(iso) { var d = new Date(iso); if (isNaN(d)) return '--'; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
   function tSince(iso) { var ms = Date.now() - new Date(iso).getTime(); if (!(ms > 0)) return '0d 00h 00m'; var m = Math.floor(ms / 60000), p = function (n) { return (n < 10 ? '0' : '') + n; }; return Math.floor(m / 1440) + 'd ' + p(Math.floor(m / 60) % 24) + 'h ' + p(m % 60) + 'm'; }
   /* 科技：三道縫（Daniel 12/04）。座標只用英文數字、帶時代；圖的座標都是原圖像素（941×1672）；r：[x0,y0,x1,y1] 方框或 [x,y,半徑] 圓 */
-  var TWO = ['star', 'rune', 'gear'], OL = '{ol:[OUTLIER-0007]>} ';
+  var TWO = ['star', 'rune', 'gear'], OL = '{ol:[OUTLIER-2006305]>} ';
   var TS = {
     star: { code: 'STAR-0A7F-31', era: 'STAR（星辰）', w: 941, h: 1672, img: ['star-bg', 'star-wire'],
       intro: '星辰時代。人們靠星辰辨方向、寫信，把心願託給夜空。',
@@ -2189,10 +2200,11 @@ var Puzzle = (function () {
       bugs: {
         stairs: { r: [[105, 425, 600, 635], [215, 895, 600, 1105]], n: 'stairs.loop', say: '這座樓梯走一圈，怎麼又回到原來的地方？誰設計的。' },
         flag: { r: [[780, 630, 915, 720]], n: 'wind.direction', say: '旗子居然朝著不一樣的方向，風是從哪來的？' },
-        sand: { r: [[690, 1225, 850, 1460]], n: 'hourglass.flow', say: '沙漏的沙怎麼往上飄？時間倒著走了嗎。' },
+        sand: { r: [[45, 1180, 172, 1405]], n: 'hourglass.flow', say: '沙漏的沙怎麼往上飄？時間倒著走了嗎。' },
         torch: { r: [[30, 850, 125, 1080]], n: 'flame.direction', say: '火焰怎麼往下燒？' },
-        aqueduct: { r: [[640, 360, 840, 465]], n: 'aqueduct.gap', say: '橋斷了，水怎麼還流過去？' } },
-      bonus: { table: { r: [[560, 1380, 940, 1650], [680, 1010, 840, 1215]], say: '這張桌子比城門還高？……算了，算你眼尖。' } } },
+        aqueduct: { r: [[640, 360, 840, 465]], n: 'aqueduct.gap', say: '橋斷了，水怎麼還流過去？' },
+        gate: { r: [[690, 1000, 830, 1200]], n: 'perspective.vanish', say: '城門裡的路都收成一個點了，後面怎麼還看得到遠山？' } },
+      bonus: { table: { r: [[560, 1380, 940, 1650]], say: '這張桌子比城門還高？……算了，算你眼尖。' } } },
     gear: { code: 'GEAR-0A7F-31', era: 'GEAR（動力）', w: 941, h: 1672, img: ['gear-bg', 'gear-wire', 'train', 'train-w', 'crate', 'crate-w', 'gear', 'gear-w', 'hand-m', 'hand-m-w', 'hand-h', 'hand-h-w'],
       intro: '動力時代。鑄造者敲著鐵砧；蒸汽、齒輪、火車讓時間走得更快。',
       bugs: {
@@ -2206,7 +2218,26 @@ var Puzzle = (function () {
   /** 動畫零件的位置（tools/tech-build.py 算出來的） */
   var TL = { rune: { flames: [{ x: 62.5, y: 73, w: 59, h: 105, down: false }, { x: 48.5, y: 890, w: 59, h: 105, down: true }] },
     gear: { clock: [712, 717, 62.67, 49.33], belts: [{ x: 289.64, y: 1249.92, w: 193.88, h: 12.16 }, { x: 468.48, y: 1249.92, w: 193.88, h: 12.16 }],
-      train: [250, 979, 500, 135], gears: [[96, 1085], [134, 1085]], crates: [[357, 30, 0], [528, 30, 1], [633, 26, 1]], beltTop: 1251 } };
+      train: [250, 979, 500, 135], gears: [[88.5, 1085], [141.5, 1085]], crates: [[357, 30, 0], [528, 30, 1], [633, 26, 1]], beltTop: 1251 } };
+  /** 2006305 的話：第 0 組是攻破時；1～3 是破了幾道縫之後（越後面越順、越多）。三道都破之後的劇情：Daniel 晚點說 */
+  var TSAY = [
+    ['...通了？訊號好差。', '別問我是誰。系統裡我只剩一個編號：2006305。', '這個世界是搭出來的。搭出來的東西，一定有 bug。', '我留了三道縫。座標給你，進去，把不對勁的地方找出來。', '找到一個，系統就鬆一點。找齊，屏障就擋不住你了。', '快。他們很快就會把我刪掉。'],
+    ['……收到。那道縫垮了。', '訊號好一點了。我還在。', '再一道。'],
+    ['兩道了。我聽得到自己的聲音了。', '2006305 不是名字，是系統給我的編號。', '每一輪重置我都會忘記，可是縫留下來了。這一次，終於有人走進來。', '最後一道。快。'],
+    ['三道縫都垮了。', '聽得清楚嗎？我終於可以好好說話了。謝謝你，旅人。', '屏障撐不了多久，系統很快就會發現。', '接下來的事……等我。']
+  ];
+  var TV_G = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&@▒░▓亂碼斷訊錯空無'.split('');
+  /** 訊號不好：一部分字換成亂碼（英文、數字、中文），lvl 0～3；同一句每次一樣 */
+  function tVoice(s, lvl, seed) {
+    var rate = [0, 0.08, 0.2, 0.33][lvl] || 0; if (!rate) return tEsc(s);
+    var R = trng(seed + '|' + lvl + '|' + s), o = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i);
+      o += c !== ' ' && R() < rate ? '<span class="t-gb">' + tEsc(TV_G[Math.floor(R() * TV_G.length)]) + '</span>' : tEsc(c);
+      if (lvl >= 2 && R() < rate * 0.1) { var z = ''; for (var k = 0; k < 2 + Math.floor(R() * 3); k++) z += TV_G[Math.floor(R() * TV_G.length)]; o += '<span class="t-gb">' + tEsc(z) + '</span>'; }
+    }
+    return o;
+  }
   var TIMG = {};
   function timg(n) { if (!TIMG[n]) { var i = new Image(); i.decoding = 'async'; i.src = IMG + 'tech/' + n + '.webp'; TIMG[n] = i; } return TIMG[n]; }
   function tload(ns) { return Promise.all(ns.map(function (n) { var i = timg(n); return i.complete && i.naturalWidth ? 1 : new Promise(function (r) { i.addEventListener('load', r); i.addEventListener('error', r); }); })); }
@@ -2329,7 +2360,7 @@ var Puzzle = (function () {
         '{dm:player.monitor}', '@name', '  watching  = ' + tSince(T.since), '  last_seen = just now', ''
       ];
       (T.rows || []).forEach(function (r) { L.push('  [' + tTime(r[0]) + '] ' + r[1] + '  ✔'); });
-      L.push('  flag      = ABOVE_EXPECTED   {dm:# 比預期走得更近，持續觀察}', '', '{dm:log/incident_0007}', '  subject   = 少年', '  event     = 抵達「三星連線之門」，碰到系統邊界', '  action    = 回收，記憶清除',
+      L.push('  flag      = ABOVE_EXPECTED   {dm:# 比預期走得更近，持續觀察}', '', '{dm:log/incident_2006305}', '  subject   = 少年', '  event     = 抵達「三星連線之門」，碰到系統邊界', '  action    = 回收，記憶清除',
         '  note      = 他在燈塔看到的齒輪，是上一輪動力時代的殘留', '              重置沒有清掉。原因不明', '  status    = unresolved       {dm:# TODO: 查}', '  {dm:# FIXME: debug 輸出忘了關}');
       var nums = {};
       L.forEach(function (s, k) {
@@ -2381,7 +2412,7 @@ var Puzzle = (function () {
       act(function () { line('<i class="t-cur"></i>'); lsSet('tech', '1'); root.onclick = function () { calm(); }; }, 0);   // 游標閃著，點一下才往下
       next(500);
     }
-    /* ---- 屏障、OUTLIER-0007、三道縫（Daniel 12/04） ---- */
+    /* ---- 屏障、OUTLIER-2006305、三道縫（Daniel 12/04） ---- */
     T.bugs = T.bugs || {}; TWO.forEach(function (w) { T.bugs[w] = T.bugs[w] || []; });
     function need(w) { return (T.need && T.need[w] ? T.need[w].length : 0) || Object.keys(TS[w].bugs).length; }
     function cleared(w) { return T.bugs[w].length >= need(w); }
@@ -2416,26 +2447,33 @@ var Puzzle = (function () {
       jolt(); buzz(50); tone(hits < 3 ? 180 : 120, 260, 'square', 0.025);
       var bar = function (p) { var n = Math.round(p / 10); return '{cy:[SHIELD]} barrier.integrity = ' + (p + '%   ').slice(0, 4) + ' [' + '#'.repeat(n) + '.'.repeat(10 - n) + ']'; };
       var L = hits === 1 ? [
-        [tCol('{rd:[ALERT]}  anomaly.input_flood  src=unknown  type=tap'), 160, '', 70],
-        [tCol('{or:[WARN]}   suspected_external_attack'), 160, '', 70],
+        [tCol('{rd:[ALERT]}  anomaly.input_flood  src=unknown  type=tap  {dm:# 不明來源的點擊}'), 140, '', 80],
+        [tCol('{or:[WARN]}   suspected_external_attack  conf=0.62  {dm:# 疑似外部攻擊}'), 140, '', 80],
         [tCol(bar(50)), 160],
-        [tCol('{dm:[AUTO]}   countermeasure engaged ...'), 200, '', 60]
+        [tCol('{dm:[AUTO]}   countermeasure.engage(level=1) ...'), 120, '', 70],
+        [tCol('{dm:[AUTO]}   trace(src) ........ {rd:failed}  {dm:# 追不到來源}'), 200, '', 70]
       ] : hits === 2 ? [
-        [tCol('{or:[WARN]}   attack persists  src=unknown  count=2'), 160, '', 70],
-        [tCol(bar(45)), 300],
-        [tCol('{dm:[AUTO]}   self-repair .......... +2%'), 200, '', 60],
+        [tCol('{or:[WARN]}   attack.persists  count=2  interval=short  {dm:# 還在打}'), 140, '', 80],
+        [tCol(bar(45)), 280],
+        [tCol('{dm:[AUTO]}   self_repair() ........ +2%  {dm:# 自我修復}'), 160, '', 70],
         [tCol(bar(47)), 160],
-        [tCol('{rd:[ERROR]}  shield.module overload'), 200, '', 70]
+        [tCol('{rd:[ERROR]}  shield.module overload  heat=97%  {dm:# 護盾模組過載}'), 140, '', 80],
+        [tCol('{or:[WARN]}   fallback.shield unavailable  {dm:# 備用護盾開不起來}'), 200, '', 80]
       ] : [
         [tCol('{rd:[ALERT]}  input_flood  count=3  rate=critical'), 120, '', 80],
         function () { var s = line(''), p = 47, R = cur.run; bbusy = true; (function dn() { if (cur.run !== R) return; s.innerHTML = tCol(bar(p)); if (p > 6) { p = Math.max(6, p - 7); later2(dn, 60); } })(); },
         ['', 600],
+        [tCol('{rd:[ERROR]}  self_repair() timeout  {dm:# 修不動了}'), 160, '', 80],
         [tCol(bar(0)), 200],
-        [tCol('{rd:[FATAL]}  barrier BREACHED'), 300, 'tl-big']
+        [tCol('{rd:[FATAL]}  barrier BREACHED'), 300, 'tl-big'],
+        [tCol('{dm:# 屏障被攻破}'), 200]
       ];
       seq(L, function () { bbusy = false; if (hits >= 3) { pend = 0; breach(); } else if (pend > 0) { pend--; later2(barrier, 150); } });
     }
-    /** 攻破：畫面故障、亂碼，OUTLIER-0007 接進來 */
+    /** 2006305 講的話：破越多道縫，訊號越好、亂碼越少（Daniel 12/04） */
+    function lvl() { return 3 - TWO.filter(cleared).length; }
+    function ol(s, k, soft) { return tCol(OL) + tVoice(s, soft ? Math.max(0, lvl() - 1) : lvl(), k || ''); }
+    /** 攻破：畫面故障、亂碼，OUTLIER-2006305 接進來 */
     function breach() {
       T.breach = true; tsend({ act: 'breach' });
       buzz([60, 40, 120]); tone(90, 700, 'sawtooth', 0.03, 40);
@@ -2443,14 +2481,13 @@ var Puzzle = (function () {
       var g = '░▒▓█#@%&$*<>/\\|=+'.split(''), junk = function () { var s = ''; for (var i = 0; i < 34; i++) s += g[Math.floor(Math.random() * g.length)]; return '<span class="t-rd">' + tEsc(s) + '</span>'; };
       var L = []; for (var i = 0; i < 7; i++) L.push([junk(), 45]);
       L.push(function () { root.classList.remove('pz-tglitch', 'pz-talert'); root.classList.add('pz-thub'); out.innerHTML = ''; }, ['', 500]);
-      L.push([tCol('{dm:[SYS]}    unauthorized channel opened: peer=OUTLIER-0007'), 700, '', 60], ['', 200]);
-      ['...通了？訊號好差。', '別問我是誰。系統裡我只剩一個編號：0007。', '這個世界是搭出來的。搭出來的東西，一定有 bug。', '我留了三道縫。座標給你，進去，把不對勁的地方找出來。', '找到一個，系統就鬆一點。找齊，屏障就擋不住你了。', '快。他們很快就會把我刪掉。']
-        .forEach(function (s) { L.push([tCol(OL) + tEsc(s), 650, '', 26]); });
+      L.push([tCol('{dm:[SYS]}    unauthorized channel opened: peer=OUTLIER-2006305'), 700, '', 60], ['', 200]);
+      TSAY[0].forEach(function (s, k) { L.push([ol(s, 'b' + k), 650, '', 26]); });
       L.push(['', 200]);
       seq(L, function () { seams(); });
     }
     /** 三組座標（可點）；找齊的世界座標變亂碼、不能再點 */
-    function seams(just) {
+    function seams(just, after) {
       TWO.forEach(function (w) {
         var S = TS[w], n = T.bugs[w].length, N = need(w), s = line(''), done = cleared(w);
         s.appendChild(document.createTextNode('> [SEAM] '));
@@ -2465,18 +2502,26 @@ var Puzzle = (function () {
         }
       });
       line('');
-      if (TWO.every(cleared)) { line(tCol('{rd:[SYS]}    seams 3/3 collapsed')); line(tCol(OL) + tEsc('三道縫都開了。……等我。')); }   // 之後的劇情：Daniel 晚點說
-      line('<i class="t-cur"></i>');
+      var n = TWO.filter(cleared).length;
+      if (n === 3) line(tCol('{rd:[SYS]}    seams 3/3 collapsed'));
+      if (after && n) {   // 剛破一道：2006305 說話，破越多講越多、越順
+        var L = [['', 900]]; TSAY[n].forEach(function (s, k) { L.push([ol(s, 'c' + n + k), 700, '', 22 + n * 6]); });
+        L.push(function () { line('<i class="t-cur"></i>'); });
+        seq(L);
+      } else line('<i class="t-cur"></i>');
     }
     /** 已攻破：每次進科技直接是這裡 */
     function hub(just) {
       cur.cleanup(); root.onclick = null;
       root.classList.remove('pz-tplay', 'pz-tleak', 'pz-tshake', 'pz-tcalm', 'pz-talert', 'pz-tglitch'); root.classList.add('pz-thub'); out.innerHTML = '';
-      line(tCol('{dm:[SYS]}    channel open: peer=OUTLIER-0007'));
+      line(tCol('{dm:[SYS]}    channel open: peer=OUTLIER-2006305'));
       line('');
-      line(tCol(OL) + tEsc(TWO.every(cleared) ? '你做到了。' : just ? '那道縫垮了。系統又鬆了一點。' : '座標在這。想先進哪一道都行。'));
+      var n = TWO.filter(cleared).length;
+      if (just) { line(tCol('{or:[WARN]}   seam ' + TS[just].code + ' collapsed  {dm:# 那道縫垮了}')); if (!reduced()) { root.classList.add('pz-tglitch'); later2(function () { root.classList.remove('pz-tglitch'); }, 700); } }
+      else if (n) TSAY[n].forEach(function (s, k) { line(ol(s, 'c' + n + k)); });   // 再進來：上一次說的話
+      else line(ol('座標在這。想先進哪一道都行。', 'h'));
       line('');
-      seams(just);
+      seams(just, !!just);
     }
     /** 進一道縫：那個時代的場景，點出不合理的地方，場景就被剝掉一塊，露出骨架 */
     function enter(w) {
@@ -2515,6 +2560,18 @@ var Puzzle = (function () {
           ctx.setTransform(1, 0, 0, 1, 0, 0);
         }
         ctx.drawImage(sk, 0, 0);
+        if (crash && !reduced()) glitch(now);
+      }
+      var crash = 0, frags = [];
+      /** 找齊之後的崩壞：畫面橫向錯位、色差、色塊、碎片往下掉 */
+      function glitch(now) {
+        var ct = (now - crash) / 1000, W = cv.width, H = cv.height, i, n = Math.min(16, 4 + ct * 5) | 0;
+        for (i = 0; i < n; i++) { var y = Math.random() * H, h = 3 + Math.random() * H * 0.05, dx = (Math.random() - 0.5) * W * 0.1 * (1 + ct); ctx.drawImage(cv, 0, y, W, h, dx, y, W, h); }
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3; ctx.drawImage(cv, 5 + ct * 5, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        var cols = ['#ff3df2', '#3fe0d0', '#ffffff', '#000000', '#ffe14d'];
+        for (i = 0; i < 6 + ct * 6; i++) { ctx.fillStyle = cols[i % cols.length]; ctx.globalAlpha = 0.5 + Math.random() * 0.5; ctx.fillRect(Math.random() * W, Math.random() * H, 4 + Math.random() * W * 0.12, 2 + Math.random() * 10); }
+        ctx.globalAlpha = 1;
+        frags.forEach(function (f) { var y = f.y + f.v * ct * ct * H * 0.35; if (y > H) return; ctx.save(); ctx.translate(f.x, y); ctx.rotate(f.r * ct); ctx.fillStyle = 'rgba(5,10,20,.85)'; ctx.fillRect(-f.s / 2, -f.s / 2, f.s, f.s); ctx.strokeStyle = '#6effec'; ctx.lineWidth = 1.5; ctx.strokeRect(-f.s / 2, -f.s / 2, f.s, f.s); ctx.restore(); });
       }
       function peel(id, now, dur) { S.bugs[id].r.forEach(function (r, i) { holes.push(tHole(w + id + i, r, now, dur)); }); }
       function pick(set, x, y) { return Object.keys(set).filter(function (id) { return set[id].r.some(function (r) { return tIn(r, x, y); }); }); }
@@ -2528,7 +2585,7 @@ var Puzzle = (function () {
         var bx = pick(S.bonus, x, y)[0];   // 找過的 bug 再點：沒反應
         if (bx) {   // 彩蛋：只有一句話，不算數
           tone(1320, 160, 'sine', 0.03);
-          say([[tCol(OL) + tEsc(S.bonus[bx].say), 200, '', 45], [tCol('{dm:> [INFO]  anomaly.extra  (not counted)}'), 150]]);
+          say([[ol(S.bonus[bx].say, bx, true), 200, '', 45], [tCol('{dm:> [INFO]  anomaly.extra  (not counted)}'), 150]]);
           if ((T.bonus || []).indexOf(bx) < 0) { T.bonus = (T.bonus || []).concat([bx]); tsend({ act: 'bug', w: w, id: bx }); }
         }
       };
@@ -2537,13 +2594,18 @@ var Puzzle = (function () {
         peel(id, now, 900); paintHud(); tsend({ act: 'bug', w: w, id: id });
         buzz(40); tone(240, 180, 'square', 0.022, 120);
         if (!reduced()) { sc.classList.add('pz-ts-hit'); setTimeout(function () { sc.classList.remove('pz-ts-hit'); }, 400); }
-        say([[tCol(OL) + tEsc(S.bugs[id].say), 200, '', 45], [tCol('{rd:> [ERROR]} consistency.check failed: ' + S.bugs[id].n + ' (' + n + '/' + N + ')'), 250]]);
+        say([[ol(S.bugs[id].say, id, true), 200, '', 45], [tCol('{rd:> [ERROR]} consistency.check failed: ' + S.bugs[id].n + ' (' + n + '/' + N + ')'), 250]]);
         if (n >= N) { lock = true; later2(collapse, reduced() ? 600 : 2400); }
       }
       function collapse() {   // 找齊：整個場景剝光，只剩骨架，回終端機
-        buzz([80, 60, 160]); tone(70, 1400, 'sawtooth', 0.03, 30);
-        holes.push(tHole(w + 'all', [S.w / 2, S.h / 2, Math.hypot(S.w, S.h) / 1.6], performance.now(), 1800));
-        say([[tCol('{rd:> [FATAL]} world.' + w.toUpperCase() + ' integrity lost'), 1600, '', 40], [tCol('{dm:> [SYS]} seam ' + S.code + ' collapsed'), 1400, '', 40], function () { hub(w); }]);
+        buzz([80, 60, 160, 60, 240]); tone(70, 1400, 'sawtooth', 0.03, 30); later2(function () { tone(55, 1600, 'square', 0.02, 25); }, 1500);
+        crash = performance.now(); for (var i = 0; i < 40; i++) frags.push({ x: Math.random() * cv.width, y: Math.random() * cv.height * 0.8, s: 6 + Math.random() * 22, v: 0.4 + Math.random(), r: (Math.random() - 0.5) * 6 });
+        holes.push(tHole(w + 'all', [S.w / 2, S.h / 2, Math.hypot(S.w, S.h) / 1.6], crash, 2600));
+        sc.classList.add('pz-ts-crash'); var fl = el('i', 'pz-ts-flash'); sc.appendChild(fl);
+        var U = w.toUpperCase();
+        say([[tCol('{rd:> [FATAL]} world.' + U + ' integrity lost'), 500, '', 50], [tCol('{rd:> [ERR]} render.skin: texture missing'), 250],
+          [tCol('{rd:> [ERR]} physics.step(): NaN at 0x0A7F31'), 250], [tCol('{rd:> [ERR]} segfault in world.' + U + '  (core dumped)'), 900, '', 60],
+          [tCol('{dm:> [SYS]} seam ' + S.code + ' collapsed'), 1400, '', 40], function () { hub(w); }]);
       }
       back.onclick = function (e) { e.stopPropagation(); hub(); };
       var onRs = function () { fit(); };
@@ -2555,8 +2617,8 @@ var Puzzle = (function () {
       tload(S.img).then(function () {
         if (cur.run !== R) return;
         have.forEach(function (id) { peel(id, 0, 1); }); ready = true;
-        say([[tCol('{ok:[OK]}  era = ' + S.era), 300, '', 50], [tCol(OL) + tEsc(S.intro), 600, '', 30],
-          [tCol(OL) + tEsc(have.length ? '還剩 ' + (N - have.length) + ' 個 bug。' : '看起來很正常，對吧？這裡藏了 ' + N + ' 個 bug。'), 200, '', 30]]);
+        say([[tCol('{ok:[OK]}  era = ' + S.era), 300, '', 50], [ol(S.intro, 'i' + w), 600, '', 30],
+          [ol(have.length ? '還剩 ' + (N - have.length) + ' 個 bug。' : '看起來很正常，對吧？這裡藏了 ' + N + ' 個 bug。'), 200, '', 30]]);
       });
     }
     re.onclick = function (e) { e.stopPropagation(); play(); };
