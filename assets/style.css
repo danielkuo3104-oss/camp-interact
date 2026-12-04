@@ -1840,6 +1840,14 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-pad { fill: #22bfae; opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(.3); transition: opacity .3s, transform .3s; }
 .pz-pad.on { opacity: 1; transform: scale(1); }
 /* 電路顏色跟對應的水晶一樣（Daniel 12/04）：G 綠、D 紫、C 琥珀 */
+.pz-br { fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .2s .22s ease-out; }
+.pz-br.on { stroke-dashoffset: 0; }
+.pz-via { opacity: 0; transition: opacity .25s .3s; }
+.pz-via.on { opacity: 1; }
+.pz-bgtr { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; opacity: .35; }
+.pz-br[data-k="0"] { stroke: #3fd98a; } .pz-via[data-k="0"] { fill: #3fd98a; }
+.pz-br[data-k="1"] { stroke: #b088ff; } .pz-via[data-k="1"] { fill: #b088ff; }
+.pz-br[data-k="2"] { stroke: #ffb347; } .pz-via[data-k="2"] { fill: #ffb347; }
 .pz-seg[data-k="0"] { stroke: #3fd98a; } .pz-pad[data-k="0"] { fill: #3fd98a; }
 .pz-seg[data-k="1"] { stroke: #b088ff; } .pz-pad[data-k="1"] { fill: #b088ff; }
 .pz-seg[data-k="2"] { stroke: #ffb347; } .pz-pad[data-k="2"] { fill: #ffb347; }
@@ -1904,10 +1912,18 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-ts-log { position: absolute; left: max(10px, 3%); right: max(10px, 3%); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 3; max-width: 640px; margin: 0 auto; padding: 8px 10px; box-sizing: border-box; border: 1px solid rgba(63, 224, 208, .35); border-radius: 8px; background: rgba(3, 10, 14, .74); color: #b6e3e1; font: 400 clamp(10px, 2.8vw, 12.5px) / 1.5 ui-monospace, "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK TC", "PingFang TC", monospace; white-space: pre-wrap; word-break: break-word; pointer-events: none; }
 .pz-ts-log:empty { display: none; }
 .pz-ts-log .tl { display: block; }
+.t-gb { color: #ff5d6c; opacity: .85; }
+.pz-ts-crash .pz-ts-cv { animation: pz-tscr .09s steps(2) infinite; }
+@keyframes pz-tscr { 0% { transform: translate(3px, -2px) skewX(1deg); } 50% { transform: translate(-4px, 2px) skewX(-1.5deg); filter: hue-rotate(70deg) contrast(1.4); } 100% { transform: translate(2px, 3px); } }
+.pz-ts-crash::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 2px, transparent 2px 4px); animation: pz-tsfk .16s steps(2) infinite; }
+@keyframes pz-tsfk { 50% { opacity: .4; } }
+.pz-ts-flash { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: #e8fbff; animation: pz-tsfl .7s ease-out forwards; }
+@keyframes pz-tsfl { from { opacity: .85; } to { opacity: 0; } }
 .pz-ts-rip { position: absolute; z-index: 2; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid rgba(182, 227, 225, .6); border-radius: 50%; pointer-events: none; animation: pz-tsrip .5s ease-out forwards; }
 .pz-ts-rip.on { border-color: #6effec; box-shadow: 0 0 12px rgba(110, 255, 236, .8); }
 @keyframes pz-tsrip { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .pz-chipzone.pz-chip-err .pz-chip, .pz-chipzone.pz-chip-surge .pz-chip, .pz-tshake .pz-tterm, .pz-tglitch .pz-tterm-out, .pz-tcalm .pz-tterm, .pz-tseam-x, .pz-tscene.pz-ts-in, .pz-ts-hit .pz-ts-cv, .pz-ts-rip { animation: none; }
-  .pz-seg, .pz-tech-city { transition: none; }
+  .pz-chipzone.pz-chip-err .pz-chip, .pz-chipzone.pz-chip-surge .pz-chip, .pz-tshake .pz-tterm, .pz-tglitch .pz-tterm-out, .pz-tcalm .pz-tterm, .pz-tseam-x, .pz-tscene.pz-ts-in, .pz-ts-hit .pz-ts-cv, .pz-ts-rip, .pz-ts-crash .pz-ts-cv, .pz-ts-crash::after { animation: none; }
+  .pz-ts-flash { display: none; }
+  .pz-seg, .pz-br, .pz-via, .pz-tech-city { transition: none; }
 }
