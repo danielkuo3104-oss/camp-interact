@@ -202,7 +202,13 @@ var Puzzle = (function () {
     box.appendChild(scene());
     if (v.stage === 1) envelope(v, first);
     else { var sk = sky(v); box.appendChild(sk); letterIcon(v); if (v.stage >= 6) starRing(v, sk.querySelector('svg')); }
-    if (v.stage >= 6) box.appendChild(hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }));
+    if (v.stage >= 6) {   // 已解開的世界互通（Daniel 12/04）：田園也能直接去城堡、科技
+      var rh = el('div', 'pz-ihops pz-rhops');
+      rh.appendChild(hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }));
+      var rc = hop('🏰', '城堡', function () { draw(v, false, 'castle'); }); rc.classList.add('pz-hop2'); rh.appendChild(rc);
+      if (v.stage >= 7 && v.tech) { var rt = hop('💠', '科技', function () { draw(v, false, 'tech'); }); rt.classList.add('pz-hop3'); rh.appendChild(rt); }
+      box.appendChild(rh);
+    }
     else if (v.stage >= 4) box.appendChild(hop('🏰', '回到城堡', function () { draw(v, false); }));   // 畫面資料在手機上就有（找到的鑰匙也記進去了），不用等後端
     if (v.stage === 4) moonSeek(v);
   }
@@ -438,7 +444,12 @@ var Puzzle = (function () {
     var M = v.med;
     if (!M) { box.appendChild(el('div', 'pz-castle', '🏰')); return; }
     box.appendChild(hop('🌙', '回星辰看線索', function () { draw(v, false, 'rural'); }));   // 解開中世紀後也留著（Daniel 11/30：入口都要保留）
-    if (v.stage >= 6) { var hi = hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }); hi.classList.add('pz-hop2'); box.appendChild(hi); }
+    if (v.stage >= 6) {   // 左下角：工業、科技（一組）
+      var mh = el('div', 'pz-ihops pz-mhops');
+      var hi = hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }); hi.classList.add('pz-hop2'); mh.appendChild(hi);
+      if (v.stage >= 7 && v.tech) { var ht = hop('💠', '科技', function () { draw(v, false, 'tech'); }); ht.classList.add('pz-hop3'); mh.appendChild(ht); }
+      box.appendChild(mh);
+    }
     var root = el('div', 'pz-med' + (M.done ? ' pz-med-done' : '')), stg = el('div', 'pz-med-stage');
     var mono = el('i', 'pz-med-bg'); mono.style.backgroundImage = 'url("' + M.mono + '")'; stg.appendChild(mono);
     var full = el('i', 'pz-med-bg pz-med-full'); full.style.backgroundImage = 'url("' + M.color + '")'; stg.appendChild(full);   // 解開後整張變彩色
@@ -2161,11 +2172,112 @@ var Puzzle = (function () {
   function tCol(s) { return tEsc(s).replace(/\{(\w+):/g, function (m, c) { return '<span class="t-' + c + '">'; }).replace(/\}/g, '</span>'); }
   function tTime(iso) { var d = new Date(iso); if (isNaN(d)) return '--'; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
   function tSince(iso) { var ms = Date.now() - new Date(iso).getTime(); if (!(ms > 0)) return '0d 00h 00m'; var m = Math.floor(ms / 60000), p = function (n) { return (n < 10 ? '0' : '') + n; }; return Math.floor(m / 1440) + 'd ' + p(Math.floor(m / 60) % 24) + 'h ' + p(m % 60) + 'm'; }
+  /* 科技：三道縫（Daniel 12/04）。座標只用英文數字、帶時代；圖的座標都是原圖像素（941×1672）；r：[x0,y0,x1,y1] 方框或 [x,y,半徑] 圓 */
+  var TWO = ['star', 'rune', 'gear'], OL = '{ol:[OUTLIER-0007]>} ';
+  var TS = {
+    star: { code: 'STAR-0A7F-31', era: 'STAR（星辰）', w: 941, h: 1672, img: ['star-bg', 'star-wire'],
+      intro: '星辰時代。人們靠星辰辨方向、寫信，把心願託給夜空。',
+      bugs: {
+        pole: { r: [[478, 760, 538, 1090]], n: 'shadow.missing', say: '哎呀，旗桿怎麼沒有影子？他們漏畫了。' },
+        moons: { r: [[766, 203, 95], [298, 309, 48]], n: 'moon.count', say: '月亮什麼時候多生了一個？一個就夠了吧。' },
+        meteor: { r: [[325, 300, 465, 560]], n: 'meteor.direction', say: '哎呀，流星怎麼變火箭了？' },
+        rain: { r: [[610, 560, 900, 780]], n: 'rain.gravity', say: '雨怎麼往天上掉？重力被誰拔了。' },
+        bucket: { r: [[560, 1110, 930, 1320]], n: 'reflection.mismatch', say: '夜裡的水桶，倒影怎麼是大白天？' } },
+      bonus: { lake: { r: [[548, 848, 630, 905]], say: '咦，這個倒影……算你眼尖。' } } },
+    rune: { code: 'RUNE-0A7F-31', era: 'RUNE（中世紀）', w: 941, h: 1671, img: ['rune-bg', 'rune-wire', 'flame', 'flame-w'],
+      intro: '中世紀。石匠與符文師把力量刻進石頭，水面泛著金光。',
+      bugs: {
+        stairs: { r: [[105, 425, 600, 635], [215, 895, 600, 1105]], n: 'stairs.loop', say: '這座樓梯走一圈，怎麼又回到原來的地方？誰設計的。' },
+        flag: { r: [[780, 630, 915, 720]], n: 'wind.direction', say: '旗子居然朝著不一樣的方向，風是從哪來的？' },
+        sand: { r: [[690, 1225, 850, 1460]], n: 'hourglass.flow', say: '沙漏的沙怎麼往上飄？時間倒著走了嗎。' },
+        torch: { r: [[30, 850, 125, 1080]], n: 'flame.direction', say: '火焰怎麼往下燒？' },
+        aqueduct: { r: [[640, 360, 840, 465]], n: 'aqueduct.gap', say: '橋斷了，水怎麼還流過去？' } },
+      bonus: { table: { r: [[560, 1380, 940, 1650], [680, 1010, 840, 1215]], say: '這張桌子比城門還高？……算了，算你眼尖。' } } },
+    gear: { code: 'GEAR-0A7F-31', era: 'GEAR（動力）', w: 941, h: 1672, img: ['gear-bg', 'gear-wire', 'train', 'train-w', 'crate', 'crate-w', 'gear', 'gear-w', 'hand-m', 'hand-m-w', 'hand-h', 'hand-h-w'],
+      intro: '動力時代。鑄造者敲著鐵砧；蒸汽、齒輪、火車讓時間走得更快。',
+      bugs: {
+        smoke: { r: [[25, 600, 140, 825]], n: 'smoke.direction', say: '煙囪的煙怎麼往下掉？' },
+        clock: { r: [[712, 717, 62]], n: 'clock.direction', say: '鐘塔的指針怎麼倒著走？' },
+        crates: { r: [[462, 1185, 668, 1268]], n: 'belt.friction', say: '輸送帶往右，箱子怎麼一直往左滑？' },
+        gears: { r: [[58, 1034, 172, 1120]], n: 'gear.mesh', say: '兩個咬合的齒輪怎麼轉同一個方向？會卡死才對。' },
+        train: { r: [[230, 965, 780, 1150]], n: 'train.contact', say: '火車怎麼浮在軌道上面？' } },
+      bonus: {} }
+  };
+  /** 動畫零件的位置（tools/tech-build.py 算出來的） */
+  var TL = { rune: { flames: [{ x: 62.5, y: 73, w: 59, h: 105, down: false }, { x: 48.5, y: 890, w: 59, h: 105, down: true }] },
+    gear: { clock: [712, 717, 62.67, 49.33], belts: [{ x: 289.64, y: 1249.92, w: 193.88, h: 12.16 }, { x: 468.48, y: 1249.92, w: 193.88, h: 12.16 }],
+      train: [250, 979, 500, 135], gears: [[96, 1085], [134, 1085]], crates: [[357, 30, 0], [528, 30, 1], [633, 26, 1]], beltTop: 1251 } };
+  var TIMG = {};
+  function timg(n) { if (!TIMG[n]) { var i = new Image(); i.decoding = 'async'; i.src = IMG + 'tech/' + n + '.webp'; TIMG[n] = i; } return TIMG[n]; }
+  function tload(ns) { return Promise.all(ns.map(function (n) { var i = timg(n); return i.complete && i.naturalWidth ? 1 : new Promise(function (r) { i.addEventListener('load', r); i.addEventListener('error', r); }); })); }
+  function trng(seed) { var h = 2166136261; for (var i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619); return function () { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+  /** 座標變亂碼（那個世界被摧毀） */
+  function tGarble(s, n) { var g = '#@%▒░▓&$*'; return s.split('').map(function (c, i) { return c !== '-' && (i * 7 + 3) % 3 === 0 && (n === undefined || i < n) ? g[(i * 5) % g.length] : c; }).join(''); }
+  /** 剝皮的洞：鋸齒狀的多邊形（同一個 bug 每次形狀一樣） */
+  function tHole(seed, r, t0, dur) {
+    var R = trng(seed), N = 26, pts = [];
+    for (var i = 0; i < N; i++) { var a = (i + (R() - 0.5) * 0.6) / N * Math.PI * 2, k = (0.8 + R() * 0.32) * (i % 2 ? 0.86 : 1); pts.push([Math.cos(a) * k, Math.sin(a) * k]); }
+    var c = r.length === 3 ? [r[0], r[1], r[2] * 1.3 + 14, r[2] * 1.3 + 14] : [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[2] - r[0]) / 2 * 1.2 + 20, (r[3] - r[1]) / 2 * 1.2 + 20];
+    return { pts: pts, cx: c[0], cy: c[1], rx: c[2], ry: c[3], t0: t0, dur: dur };
+  }
+  function tIn(r, x, y) { return r.length === 3 ? Math.hypot(x - r[0], y - r[1]) <= r[2] * 1.15 : x >= r[0] - 12 && x <= r[2] + 12 && y >= r[1] - 12 && y <= r[3] + 12; }
+  /** 每個世界會動的東西；wf＝畫線框版 */
+  var TDRAW = {
+    star: (function () {
+      var R = trng('rain'), drops = [];
+      for (var i = 0; i < 38; i++) drops.push([625 + R() * 255, R() * 190, 0.8 + R() * 0.45]);
+      return function (c, t, wf) {
+        var p = t ? (t % 3.6) / 3.6 : 0.6, q = Math.max(0, p - 0.32), ax = 345, ay = 530, bx = 432, by = 330;   // 流星往上飛
+        var hx = ax + (bx - ax) * p, hy = ay + (by - ay) * p, tx = ax + (bx - ax) * q, ty = ay + (by - ay) * q;
+        c.save(); c.globalAlpha = Math.sin(Math.PI * p); c.lineCap = 'round';
+        var g = c.createLinearGradient(tx, ty, hx, hy); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, wf ? 'rgba(110,255,236,1)' : 'rgba(255,255,240,.95)');
+        c.strokeStyle = g; c.lineWidth = wf ? 2 : 4; c.beginPath(); c.moveTo(tx, ty); c.lineTo(hx, hy); c.stroke();
+        c.fillStyle = wf ? '#6effec' : '#fffef0'; c.beginPath(); c.arc(hx, hy, wf ? 3 : 5, 0, 7); c.fill();
+        c.restore();
+        c.save(); c.strokeStyle = wf ? 'rgba(110,255,236,.8)' : 'rgba(205,222,255,.55)'; c.lineWidth = wf ? 1 : 1.6; c.beginPath();   // 雲下面的雨往上
+        drops.forEach(function (d) { var y = 775 - ((d[1] + t * 240 * d[2]) % 190); c.moveTo(d[0], y); c.lineTo(d[0] - 1, y + 14); });
+        c.stroke(); c.restore();
+      };
+    })(),
+    rune: function (c, t, wf) {
+      var im = timg(wf ? 'flame-w' : 'flame');
+      TL.rune.flames.forEach(function (f, i) {
+        var sy = 1 + 0.07 * Math.sin(t * 8.3 + i * 2) + 0.04 * Math.sin(t * 21 + i), sx = 1 - 0.04 * Math.sin(t * 11 + i);
+        c.save(); c.translate(f.x + f.w / 2, f.down ? f.y : f.y + f.h); c.scale(sx, f.down ? -sy : sy); c.drawImage(im, -f.w / 2, -f.h, f.w, f.h); c.restore();
+      });
+    },
+    gear: function (c, t, wf) {
+      var G = TL.gear, w = wf ? '-w' : '';
+      G.belts.forEach(function (b) {   // 皮帶的紋路往右跑
+        c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); c.strokeStyle = wf ? 'rgba(110,255,236,.7)' : 'rgba(30,20,12,.4)'; c.lineWidth = wf ? 1 : 3; c.beginPath();
+        for (var x = b.x - 12 + (t * 26) % 12; x < b.x + b.w + 12; x += 12) { c.moveTo(x, b.y); c.lineTo(x - 4, b.y + b.h); }
+        c.stroke(); c.restore();
+      });
+      var cr = timg('crate' + w);
+      G.crates.forEach(function (k) {   // 左邊的箱子跟著往右；右邊的箱子往左滑
+        var b = G.belts[k[2]], lo = b.x + k[1] / 2 + 2, hi = b.x + b.w - k[1] / 2 - 2, sp = hi - lo, v = k[2] ? -20 : 22;
+        var x = lo + (((k[0] - lo + v * t) % sp) + sp) % sp, h = k[1] * (cr.naturalHeight || 1) / (cr.naturalWidth || 1);
+        c.globalAlpha = Math.max(0, Math.min(1, (x - lo) / 14, (hi - x) / 14)); c.drawImage(cr, x - k[1] / 2, G.beltTop - h, k[1], h); c.globalAlpha = 1;
+      });
+      var gi = timg('gear' + w), gs = 88 / 1.5;
+      G.gears.forEach(function (g, i) { c.save(); c.translate(g[0], g[1]); c.rotate(t * 0.9 + i * Math.PI / 16); c.drawImage(gi, -gs / 2, -gs / 2, gs, gs); c.restore(); });   // 咬合卻同方向
+      var K = G.clock;
+      [['hand-h', K[3], 1.9 - t * Math.PI * 2 / 300], ['hand-m', K[2], -t * Math.PI * 2 / 24]].forEach(function (hd) {   // 逆時針
+        c.save(); c.translate(K[0], K[1]); c.rotate(hd[2]); c.drawImage(timg(hd[0] + w), -hd[1] / 2, -hd[1] / 2, hd[1], hd[1]); c.restore();
+      });
+      var T = G.train, bob = Math.sin(t * 1.7) * 3;
+      if (!wf) { c.save(); c.fillStyle = 'rgba(20,14,10,.28)'; c.beginPath(); c.ellipse(T[0] + T[2] / 2, 1127, T[2] * 0.42 - bob * 4, 5, 0, 0, 7); c.fill(); c.restore(); }
+      c.drawImage(timg('train' + w), T[0], T[1] - 2 + bob, T[2], T[3]);
+    }
+  };
+
   function tech(v) {
     var T = v.tech || {}, code = (E.state && E.state.chip) || ['--.', '-..', '-.-.'];
     if (v.ind && v.ind.legends && v.ind.legends.every(function (l) { return l.plate; })) code = v.ind.legends.map(function (l) { return l.plate.morse; });
     var hops = el('div', 'pz-ihops pz-thops');
     hops.appendChild(hop('⚙', '動力', function () { draw(v, false, 'ind'); }));
+    var tc = hop('🏰', '城堡', function () { draw(v, false, 'castle'); }); tc.classList.add('pz-hop2'); hops.appendChild(tc);   // 已解開的世界互通（Daniel 12/04）
+    var tr = hop('🌙', '星辰', function () { draw(v, false, 'rural'); }); tr.classList.add('pz-hop3'); hops.appendChild(tr);
     box.appendChild(hops);
     var root = el('div', 'pz-techw'), city = el('i', 'pz-tech-city'), term = el('div', 'pz-tterm'), out = el('pre', 'pz-tterm-out');
     city.style.backgroundImage = 'url("' + (T.bg || IMG + 'tech/city.webp') + '")';
@@ -2177,14 +2289,16 @@ var Puzzle = (function () {
     function later2(fn, ms) { cur.timers.push(setTimeout(fn, ms)); }
     function line(html, cls) { var s = el('span', 'tl' + (cls ? ' ' + cls : '')); s.innerHTML = html; out.appendChild(s); term.scrollTop = term.scrollHeight; return s; }
     function calm() {
-      cur.cleanup(); root.onclick = null; lsSet('tech', '1');
-      root.classList.remove('pz-tplay', 'pz-tleak', 'pz-tshake'); root.classList.add('pz-tcalm'); out.innerHTML = '';
+      if (T.breach) { hub(); return; }   // 屏障已經破了：直接是 OUTLIER 的頻道
+      cur.cleanup(); root.onclick = null; lsSet('tech', '1'); hits = 0; bbusy = false; pend = 0;
+      root.classList.remove('pz-tplay', 'pz-tleak', 'pz-tshake', 'pz-talert', 'pz-thub', 'pz-tglitch'); root.classList.add('pz-tcalm'); out.innerHTML = '';
       line(tCol('{cy:>>>} city.say("歡迎來到科技。")'));
       line(tEsc('    "一切正常。"'), 'tl-big');
       line('');
       line(tCol('{dm:uptime: ' + TT_N.loops + ' loops   errors: 0   load: 12%}'));
       line(tCol('{ok:[PROTECT]} 保護模式解除，系統穩定'));
       line('<i class="t-cur"></i>');
+      root.onclick = function () { barrier(); };   // 在歡迎詞點畫面：系統以為被攻擊
     }
     function play() {
       cur.cleanup(); var R = cur.run, q = [], qi = 0, rampT0 = 0, rampOn = false;
@@ -2196,7 +2310,7 @@ var Puzzle = (function () {
       }); };
       var put = function (html, pause, cls) { q.push(function (go) { line(html, cls); go(pause); }); };
       var act = function (fn, pause) { q.push(function (go) { fn(); go(pause); }); };
-      root.classList.remove('pz-tcalm', 'pz-tleak'); root.classList.add('pz-tplay'); out.innerHTML = '';
+      root.classList.remove('pz-tcalm', 'pz-tleak', 'pz-talert', 'pz-thub'); root.classList.add('pz-tplay'); out.innerHTML = '';
       root.onclick = function () { calm(); };   // 點一下：跳到歡迎詞
       // 第一幕：資格核對
       type(tCol('{dm:$} {cy:./verify_access} --user=traveler'), 40, 300);
@@ -2266,6 +2380,184 @@ var Puzzle = (function () {
       put(tCol('{ok:[PROTECT]} 保護模式解除，系統穩定'), 300);
       act(function () { line('<i class="t-cur"></i>'); lsSet('tech', '1'); root.onclick = function () { calm(); }; }, 0);   // 游標閃著，點一下才往下
       next(500);
+    }
+    /* ---- 屏障、OUTLIER-0007、三道縫（Daniel 12/04） ---- */
+    T.bugs = T.bugs || {}; TWO.forEach(function (w) { T.bugs[w] = T.bugs[w] || []; });
+    function need(w) { return (T.need && T.need[w] ? T.need[w].length : 0) || Object.keys(TS[w].bugs).length; }
+    function cleared(w) { return T.bugs[w].length >= need(w); }
+    /** 一行一行輸出：items 每項 [html, 停多久, class, 每秒幾個字（0＝直接出現）]，或一個函式 */
+    function seq(items, done, add) {
+      var R = cur.run, i = 0; add = add || line;
+      (function nx() {
+        if (cur.run !== R || tch !== cur) return;
+        var it = items[i++]; if (!it) { if (done) done(); return; }
+        if (typeof it === 'function') { it(); nx(); return; }
+        var html = it[0], ms = reduced() ? Math.min(it[1] || 0, 80) : it[1] || 0, cps = reduced() ? 0 : it[3] || 0;
+        if (!cps) { add(html, it[2]); later2(nx, ms); return; }
+        var s = add('', it[2]), tmp = el('span'); tmp.innerHTML = html; var txt = tmp.textContent, n = 0, step = Math.max(1, Math.round(cps / 30));
+        (function tick() { if (cur.run !== R) return; n = Math.min(txt.length, n + step); s.innerHTML = cutHtml(html, n); term.scrollTop = term.scrollHeight; if (n < txt.length) later2(tick, 1000 / cps * step); else later2(nx, ms); })();
+      })();
+    }
+    function jolt(ms) { if (reduced()) return; root.classList.add('pz-tshake'); later2(function () { root.classList.remove('pz-tshake'); }, ms || 260); }
+    function tsend(data, k) {   // 背景送出；失敗再試兩次（畫面不等）
+      call('tech', data).then(function (r) {
+        var x = r && r.view && r.view.tech; if (!x) return;
+        if (x.breach) T.breach = true;
+        TWO.forEach(function (w) { ((x.bugs || {})[w] || []).forEach(function (id) { if (T.bugs[w].indexOf(id) < 0) T.bugs[w].push(id); }); });
+      }).catch(function () { if ((k || 0) < 2) setTimeout(function () { tsend(data, (k || 0) + 1); }, 3000); });
+    }
+    var hits = 0, bbusy = false, pend = 0;
+    /** 在歡迎詞點畫面：系統以為被攻擊，點三下屏障就破了（百分比不是線性：50 → 47 → 6 → 0） */
+    function barrier() {
+      if (T.breach) return;
+      if (bbusy) { pend = Math.min(pend + 1, 3 - hits); return; }   // 還在輸出時點的：記著，輸出完接著算
+      bbusy = true; hits++;
+      root.classList.remove('pz-tcalm'); root.classList.add('pz-talert');
+      jolt(); buzz(50); tone(hits < 3 ? 180 : 120, 260, 'square', 0.025);
+      var bar = function (p) { var n = Math.round(p / 10); return '{cy:[SHIELD]} barrier.integrity = ' + (p + '%   ').slice(0, 4) + ' [' + '#'.repeat(n) + '.'.repeat(10 - n) + ']'; };
+      var L = hits === 1 ? [
+        [tCol('{rd:[ALERT]}  anomaly.input_flood  src=unknown  type=tap'), 160, '', 70],
+        [tCol('{or:[WARN]}   suspected_external_attack'), 160, '', 70],
+        [tCol(bar(50)), 160],
+        [tCol('{dm:[AUTO]}   countermeasure engaged ...'), 200, '', 60]
+      ] : hits === 2 ? [
+        [tCol('{or:[WARN]}   attack persists  src=unknown  count=2'), 160, '', 70],
+        [tCol(bar(45)), 300],
+        [tCol('{dm:[AUTO]}   self-repair .......... +2%'), 200, '', 60],
+        [tCol(bar(47)), 160],
+        [tCol('{rd:[ERROR]}  shield.module overload'), 200, '', 70]
+      ] : [
+        [tCol('{rd:[ALERT]}  input_flood  count=3  rate=critical'), 120, '', 80],
+        function () { var s = line(''), p = 47, R = cur.run; bbusy = true; (function dn() { if (cur.run !== R) return; s.innerHTML = tCol(bar(p)); if (p > 6) { p = Math.max(6, p - 7); later2(dn, 60); } })(); },
+        ['', 600],
+        [tCol(bar(0)), 200],
+        [tCol('{rd:[FATAL]}  barrier BREACHED'), 300, 'tl-big']
+      ];
+      seq(L, function () { bbusy = false; if (hits >= 3) { pend = 0; breach(); } else if (pend > 0) { pend--; later2(barrier, 150); } });
+    }
+    /** 攻破：畫面故障、亂碼，OUTLIER-0007 接進來 */
+    function breach() {
+      T.breach = true; tsend({ act: 'breach' });
+      buzz([60, 40, 120]); tone(90, 700, 'sawtooth', 0.03, 40);
+      if (!reduced()) root.classList.add('pz-tglitch');
+      var g = '░▒▓█#@%&$*<>/\\|=+'.split(''), junk = function () { var s = ''; for (var i = 0; i < 34; i++) s += g[Math.floor(Math.random() * g.length)]; return '<span class="t-rd">' + tEsc(s) + '</span>'; };
+      var L = []; for (var i = 0; i < 7; i++) L.push([junk(), 45]);
+      L.push(function () { root.classList.remove('pz-tglitch', 'pz-talert'); root.classList.add('pz-thub'); out.innerHTML = ''; }, ['', 500]);
+      L.push([tCol('{dm:[SYS]}    unauthorized channel opened: peer=OUTLIER-0007'), 700, '', 60], ['', 200]);
+      ['...通了？訊號好差。', '別問我是誰。系統裡我只剩一個編號：0007。', '這個世界是搭出來的。搭出來的東西，一定有 bug。', '我留了三道縫。座標給你，進去，把不對勁的地方找出來。', '找到一個，系統就鬆一點。找齊，屏障就擋不住你了。', '快。他們很快就會把我刪掉。']
+        .forEach(function (s) { L.push([tCol(OL) + tEsc(s), 650, '', 26]); });
+      L.push(['', 200]);
+      seq(L, function () { seams(); });
+    }
+    /** 三組座標（可點）；找齊的世界座標變亂碼、不能再點 */
+    function seams(just) {
+      TWO.forEach(function (w) {
+        var S = TS[w], n = T.bugs[w].length, N = need(w), s = line(''), done = cleared(w);
+        s.appendChild(document.createTextNode('> [SEAM] '));
+        var b = el(done && w !== just ? 'span' : 'button', 'pz-tseam' + (done && w !== just ? ' pz-tseam-x' : ''), done && w !== just ? tGarble(S.code) : S.code);
+        if (b.tagName === 'BUTTON') { b.type = 'button'; b.setAttribute('data-w', w); b.onclick = function (e) { e.stopPropagation(); if (!cleared(w)) enter(w); }; }
+        s.appendChild(b);
+        var c = el('span', 't-dm', '   bugs ' + (done && w !== just ? '▒/▒' : n + '/' + N)); s.appendChild(c);
+        if (w === just) {   // 剛找齊：座標一個字一個字壞掉
+          b.disabled = true; var k = 0, R = cur.run;
+          (function gb() { if (cur.run !== R) return; k++; b.textContent = tGarble(S.code, k); if (k < S.code.length) later2(gb, reduced() ? 0 : 70); else { b.classList.add('pz-tseam-x'); c.textContent = '   bugs ▒/▒'; } })();
+          buzz(40); tone(140, 500, 'sawtooth', 0.025, 60);
+        }
+      });
+      line('');
+      if (TWO.every(cleared)) { line(tCol('{rd:[SYS]}    seams 3/3 collapsed')); line(tCol(OL) + tEsc('三道縫都開了。……等我。')); }   // 之後的劇情：Daniel 晚點說
+      line('<i class="t-cur"></i>');
+    }
+    /** 已攻破：每次進科技直接是這裡 */
+    function hub(just) {
+      cur.cleanup(); root.onclick = null;
+      root.classList.remove('pz-tplay', 'pz-tleak', 'pz-tshake', 'pz-tcalm', 'pz-talert', 'pz-tglitch'); root.classList.add('pz-thub'); out.innerHTML = '';
+      line(tCol('{dm:[SYS]}    channel open: peer=OUTLIER-0007'));
+      line('');
+      line(tCol(OL) + tEsc(TWO.every(cleared) ? '你做到了。' : just ? '那道縫垮了。系統又鬆了一點。' : '座標在這。想先進哪一道都行。'));
+      line('');
+      seams(just);
+    }
+    /** 進一道縫：那個時代的場景，點出不合理的地方，場景就被剝掉一塊，露出骨架 */
+    function enter(w) {
+      cur.cleanup(); root.onclick = null;
+      var S = TS[w], have = T.bugs[w], N = need(w), R = cur.run;
+      var sc = el('div', 'pz-tscene' + (reduced() ? '' : ' pz-ts-in')), cv = el('canvas', 'pz-ts-cv'), sk = document.createElement('canvas');
+      var back = el('button', 'pz-ts-back', '< tty0'), hud = el('div', 'pz-ts-hud'), log = el('pre', 'pz-ts-log');
+      back.type = 'button'; back.setAttribute('aria-label', '回終端機');
+      sc.appendChild(cv); sc.appendChild(hud); sc.appendChild(back); sc.appendChild(log); box.appendChild(sc);
+      var ctx = cv.getContext('2d'), skx = sk.getContext('2d'), k = 1, holes = [], raf = 0, last = 0, t0 = performance.now(), lock = false, ready = false;
+      function addLog(html, cls) { var s = el('span', 'tl' + (cls ? ' ' + cls : '')); s.innerHTML = html; log.appendChild(s); while (log.children.length > 5) log.firstChild.remove(); return s; }
+      var lq = [], lrun = false;   // 場景下方的終端：排隊一句一句出（連點好幾個也不會交錯）
+      function say(items) { lq = lq.concat(items); if (!lrun) pump(); }
+      function pump() { if (!lq.length) { lrun = false; return; } lrun = true; var b = lq; lq = []; seq(b, pump, addLog); }
+      function paintHud() { hud.textContent = S.code + '   bugs ' + have.length + '/' + N; }
+      function fit() {
+        var W = sc.clientWidth || innerWidth, H = sc.clientHeight || innerHeight, c = Math.min(W / S.w, H / S.h), s = Math.min(Math.max(W / S.w, H / S.h), c * 1.1);   // 最多裁 10%，其他補深色
+        var dw = S.w * s, dh = S.h * s, px = Math.min(Math.round(dw * Math.min(devicePixelRatio || 1, 2)), S.w);
+        cv.style.width = dw + 'px'; cv.style.height = dh + 'px'; cv.style.left = (W - dw) / 2 + 'px'; cv.style.top = (H - dh) / 2 + 'px';
+        cv.width = sk.width = px; cv.height = sk.height = Math.round(px * S.h / S.w); k = px / S.w;
+      }
+      function path(c, h, e) { c.moveTo(h.cx + h.rx * e * h.pts[0][0], h.cy + h.ry * e * h.pts[0][1]); for (var i = 1; i < h.pts.length; i++) c.lineTo(h.cx + h.rx * e * h.pts[i][0], h.cy + h.ry * e * h.pts[i][1]); c.closePath(); }
+      function frame(now) {
+        raf = requestAnimationFrame(frame);
+        if (!ready || now - last < 33) return; last = now;
+        var t = reduced() ? 0 : (now - t0) / 1000, dr = TDRAW[w];
+        skx.setTransform(1, 0, 0, 1, 0, 0); skx.clearRect(0, 0, sk.width, sk.height); skx.setTransform(k, 0, 0, k, 0, 0);
+        skx.drawImage(timg(S.img[0]), 0, 0, S.w, S.h); dr(skx, t, false);
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+        if (holes.length) {
+          ctx.setTransform(k, 0, 0, k, 0, 0); ctx.drawImage(timg(S.img[1]), 0, 0, S.w, S.h); dr(ctx, t, true);
+          var es = holes.map(function (h) { var x = Math.min(1, (now - h.t0) / h.dur); return reduced() ? 1 : 1 - Math.pow(1 - Math.max(0, x), 3); });
+          skx.lineJoin = 'round';
+          holes.forEach(function (h, i) { skx.beginPath(); path(skx, h, es[i]); skx.strokeStyle = 'rgba(0,0,0,.45)'; skx.lineWidth = 10; skx.stroke(); skx.strokeStyle = 'rgba(110,255,236,.95)'; skx.lineWidth = 3.5; skx.stroke(); });   // 撕開的邊：外面留一半
+          skx.globalCompositeOperation = 'destination-out'; skx.beginPath(); holes.forEach(function (h, i) { path(skx, h, es[i]); }); skx.fill(); skx.globalCompositeOperation = 'source-over';
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+        }
+        ctx.drawImage(sk, 0, 0);
+      }
+      function peel(id, now, dur) { S.bugs[id].r.forEach(function (r, i) { holes.push(tHole(w + id + i, r, now, dur)); }); }
+      function pick(set, x, y) { return Object.keys(set).filter(function (id) { return set[id].r.some(function (r) { return tIn(r, x, y); }); }); }
+      function rip(cx, cy, cls) { var r = el('i', 'pz-ts-rip' + (cls ? ' ' + cls : '')); r.style.left = cx + 'px'; r.style.top = cy + 'px'; sc.appendChild(r); setTimeout(function () { r.remove(); }, 600); }
+      cv.onclick = function (e) {
+        if (lock || !ready) return;
+        var b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * S.w, y = (e.clientY - b.top) / b.height * S.h, sb = sc.getBoundingClientRect();
+        var hit = pick(S.bugs, x, y), fresh = hit.filter(function (id) { return have.indexOf(id) < 0; });
+        rip(e.clientX - sb.left, e.clientY - sb.top, fresh.length ? 'on' : '');
+        if (fresh.length) { found(fresh[0]); return; }
+        var bx = pick(S.bonus, x, y)[0];   // 找過的 bug 再點：沒反應
+        if (bx) {   // 彩蛋：只有一句話，不算數
+          tone(1320, 160, 'sine', 0.03);
+          say([[tCol(OL) + tEsc(S.bonus[bx].say), 200, '', 45], [tCol('{dm:> [INFO]  anomaly.extra  (not counted)}'), 150]]);
+          if ((T.bonus || []).indexOf(bx) < 0) { T.bonus = (T.bonus || []).concat([bx]); tsend({ act: 'bug', w: w, id: bx }); }
+        }
+      };
+      function found(id) {
+        have.push(id); var n = have.length, now = performance.now();
+        peel(id, now, 900); paintHud(); tsend({ act: 'bug', w: w, id: id });
+        buzz(40); tone(240, 180, 'square', 0.022, 120);
+        if (!reduced()) { sc.classList.add('pz-ts-hit'); setTimeout(function () { sc.classList.remove('pz-ts-hit'); }, 400); }
+        say([[tCol(OL) + tEsc(S.bugs[id].say), 200, '', 45], [tCol('{rd:> [ERROR]} consistency.check failed: ' + S.bugs[id].n + ' (' + n + '/' + N + ')'), 250]]);
+        if (n >= N) { lock = true; later2(collapse, reduced() ? 600 : 2400); }
+      }
+      function collapse() {   // 找齊：整個場景剝光，只剩骨架，回終端機
+        buzz([80, 60, 160]); tone(70, 1400, 'sawtooth', 0.03, 30);
+        holes.push(tHole(w + 'all', [S.w / 2, S.h / 2, Math.hypot(S.w, S.h) / 1.6], performance.now(), 1800));
+        say([[tCol('{rd:> [FATAL]} world.' + w.toUpperCase() + ' integrity lost'), 1600, '', 40], [tCol('{dm:> [SYS]} seam ' + S.code + ' collapsed'), 1400, '', 40], function () { hub(w); }]);
+      }
+      back.onclick = function (e) { e.stopPropagation(); hub(); };
+      var onRs = function () { fit(); };
+      window.addEventListener('resize', onRs);
+      var stop = cur.cleanup;
+      cur.cleanup = function () { cancelAnimationFrame(raf); window.removeEventListener('resize', onRs); sc.remove(); cur.cleanup = stop; stop(); };
+      fit(); paintHud(); raf = requestAnimationFrame(frame);
+      addLog(tCol('{dm:$} mount ' + S.code + ' ...'));
+      tload(S.img).then(function () {
+        if (cur.run !== R) return;
+        have.forEach(function (id) { peel(id, 0, 1); }); ready = true;
+        say([[tCol('{ok:[OK]}  era = ' + S.era), 300, '', 50], [tCol(OL) + tEsc(S.intro), 600, '', 30],
+          [tCol(OL) + tEsc(have.length ? '還剩 ' + (N - have.length) + ' 個 bug。' : '看起來很正常，對吧？這裡藏了 ' + N + ' 個 bug。'), 200, '', 30]]);
+      });
     }
     re.onclick = function (e) { e.stopPropagation(); play(); };
     if (lsGet('tech') !== '1' && !reduced()) play(); else calm();
