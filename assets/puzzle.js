@@ -156,6 +156,7 @@ var Puzzle = (function () {
   function close() {
     if (med && med.cleanup) med.cleanup(); med = null;
     if (ind && ind.cleanup) ind.cleanup(); ind = null;
+    if (tch && tch.cleanup) tch.cleanup(); tch = null;
     if (box) { box.remove(); box = null; document.documentElement.classList.remove('pz-open'); }
     var f = onShut; onShut = null; if (f) f();
   }
@@ -173,7 +174,7 @@ var Puzzle = (function () {
     box.appendChild(w); requestAnimationFrame(function () { w.classList.add('on'); });
   }
   function open(v, mode, back) {
-    rn(v); close();
+    rn(v); chipSync(v); close();
     onShut = back || null;
     preload();
     box = el('div', 'pz-lobby');
@@ -190,8 +191,11 @@ var Puzzle = (function () {
     if (v.stage < 6) ['tw', 'story', 'dial', 'rmerge', 'tower'].forEach(function (k) { lsSet(k, ''); });   // 進度在工業之前（例如管理頁恢復進度）：工業的「看過了」都清掉，重新進來再播（Daniel 12/03）
     if (med && med.cleanup) med.cleanup(); med = null;
     if (ind && ind.cleanup) ind.cleanup(); ind = null;
+    if (tch && tch.cleanup) tch.cleanup(); tch = null;
+    if (v.stage < 7) lsSet('tech', '');
     [].slice.call(box.children).forEach(function (c) { if (!c.classList.contains('pz-close')) c.remove(); });
-    if (mode === 'ind' || (!mode && v.stage >= 6)) { box.className = 'pz-lobby pz-ind'; industrial(v); return; }   // 到了工業：預設打開工業（城堡、田園從左上角過去）
+    if (mode === 'tech' || (!mode && v.stage >= 7 && v.tech)) { if (v.tech) { box.className = 'pz-lobby pz-tech'; tech(v); return; } }   // 到了科技：預設打開科技（動力從左上角過去）
+    if (mode === 'ind' || mode === 'tech' || (!mode && v.stage >= 6)) { box.className = 'pz-lobby pz-ind'; industrial(v); return; }   // 到了工業：預設打開工業（城堡、田園從左上角過去）
     var castle = v.stage >= 4 && mode !== 'rural';
     box.className = 'pz-lobby ' + (castle ? 'pz-medieval' : v.stage >= 2 ? 'pz-rural pz-night' : 'pz-rural');
     if (castle) { medieval(v); return; }
@@ -1303,6 +1307,7 @@ var Puzzle = (function () {
     var hops = el('div', 'pz-ihops');   // 左上角：回城堡、回田園（一組）
     hops.appendChild(hop('🏰', '城堡', function () { draw(v, false, 'castle'); }));
     var h2 = hop('🌙', '星辰', function () { draw(v, false, 'rural'); }); h2.classList.add('pz-hop2'); hops.appendChild(h2);
+    if (v.stage >= 7 && v.tech) { var h3 = hop('💠', '科技', function () { draw(v, false, 'tech'); }); h3.classList.add('pz-hop3'); hops.appendChild(h3); }   // 進過科技：入口保留
     box.appendChild(hops);
     var root = el('div', 'pz-indw'), stg = el('div', 'pz-ind-stage');
     root.appendChild(stg); box.appendChild(root);
@@ -1859,7 +1864,7 @@ var Puzzle = (function () {
       dl.wrap.classList.add('pz-flash'); tick(); setTimeout(tick, 160);
       var L = (res.view.ind.legends || []).filter(function (l) { return l.id === res.legend; })[0];
       if (res.again) { capShow(cur, '「' + (L ? L.title : '') + '」的星印已經亮過了。'); return; }
-      cur.v.ind = cur.I = res.view.ind;
+      cur.v.ind = cur.I = res.view.ind; chipSync(res.view);   // 三片都拿到：活動列表最下面出現晶片
       tone(523, 900, 'triangle', 0.04); setTimeout(function () { tone(659, 900, 'triangle', 0.035); }, 180); setTimeout(function () { tone(784, 1400, 'triangle', 0.035); }, 360);
       if (L) { capShow(cur, '「' + L.title + '」的星印亮了。'); plateRise(cur, L); }
     }, function (e) { dl.busy = false; dl.core.classList.remove('pz-wait'); toast(e.message, true); });
@@ -2033,5 +2038,246 @@ var Puzzle = (function () {
   /** 重新打開大廳（例如從其他地方回來）；排在還沒送完的找鑰匙後面 */
   function reopen() { if (!on() || busy) return; busy = true; after(function () { return call('view'); }).then(function (v) { busy = false; setStage(v.stage); open(v); }, function (e) { busy = false; toast(e.message, true); }); }
 
-  return { init: init, decorate: decorate, tap: tap, isGatePage: isGatePage, abyss: abyss, reopen: reopen, close: close, canFake: canFake, code: code, _open: open };
+
+  /* ---------------- 科技（12/04） ----------------
+   *   三片水晶拿齊：活動列表最下面（版權聲明下方那塊空白）有一顆很淡的晶片；點擊區是整塊空白，按下去晶片亮起來
+   *   照三片水晶的摩斯 G、D、C 敲（按住 0.3 秒以上＝長）：敲對一下電路長一段；敲錯退回這個字母開始的節點；閒置 10 秒退回零點
+   *   判斷都在手機上，三個字母敲完才送 puzzle.chip（後端只檢查三片水晶都拿到）。之後點一下晶片就直接進科技
+   *   進科技：系統洩漏的歡迎畫面（資格核對 → 洩漏：印出自己的姓名和每一關的時間、錯誤和負載突然飛增 → 偵測、保護、刪掉 → 歡迎詞），
+   *   第一次完整播放（點一下跳過），之後直接是霓虹都市＋底下的終端，左下角 >_ 可以重播 */
+  var CHIP_LONG = 300, CHIP_IDLE = 10000;
+  var CH = { n: 0, i: 0, awake: false, busy: false, idle: 0 };   // 敲到第幾個字母、這個字母第幾下（頁面重畫也保留）
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, a) { var n = document.createElementNS(SVGNS, tag); for (var k in a) n.setAttribute(k, a[k]); return n; }
+  /** 三條電路（PCB 那種一段直、一段斜）：第 k 個字母有 len 段 */
+  function chipTrace(k, len) {
+    var p = [[139, 46], [161, 46], [150, 57]][k] || [150, 57];
+    var mv = [[[-24, 0], [-12, -12]], [[24, 0], [12, 12]], [[0, 16], [12, 12], [28, 0], [12, 12]]][k] || [[0, 14]];
+    var pts = [p.slice()];
+    for (var j = 0; j < len; j++) { var m = mv[j % mv.length]; p = [p[0] + m[0], p[1] + m[1]]; pts.push(p.slice()); }
+    return pts;
+  }
+  function isChipPage(blocks, pageId) {
+    if (!on() || !E.state.chip || !E.state.chip.length) return false;
+    return blocks.some(function (b) { return b.page === pageId && b.type === 'pkg' && b.data && b.data.pkg === 'schedule' && b.data.view === 'activities'; });
+  }
+  /** 晶片：亮了幾段 */
+  function chipPaint() {
+    var code = (E && E.state && E.state.chip) || [], full = stage() >= 7;
+    [].forEach.call(document.querySelectorAll('.pz-chipzone'), function (z) {
+      z.classList.toggle('pz-awake', CH.awake || CH.busy);
+      z.classList.toggle('pz-chip-done', full);
+      [].forEach.call(z.querySelectorAll('.pz-seg'), function (s) {
+        var k = +s.getAttribute('data-k'), j = +s.getAttribute('data-j');
+        s.classList.toggle('on', full || k < CH.n || (k === CH.n && j < CH.i));
+      });
+      [].forEach.call(z.querySelectorAll('.pz-pad'), function (s) { var k = +s.getAttribute('data-k'); s.classList.toggle('on', full || k < CH.n); });
+    });
+  }
+  function chipSleep() { CH.n = 0; CH.i = 0; CH.awake = false; chipPaint(); }
+  function chipWake() { CH.awake = true; clearTimeout(CH.idle); CH.idle = setTimeout(function () { if (!CH.busy) chipSleep(); }, CHIP_IDLE); }
+  function chip() {
+    var code = E.state.chip || [];
+    var z = el('div', 'pz-chipzone'); z.setAttribute('aria-hidden', 'true');
+    var s = sv('svg', { viewBox: '0 0 300 110', 'class': 'pz-chip' });
+    code.forEach(function (c, k) {
+      var pts = chipTrace(k, c.length);
+      for (var j = 0; j < c.length; j++) s.appendChild(sv('path', { d: 'M' + pts[j].join(' ') + 'L' + pts[j + 1].join(' '), pathLength: '1', 'class': 'pz-seg', 'data-k': k, 'data-j': j }));
+      var e = pts[pts.length - 1]; s.appendChild(sv('circle', { cx: e[0], cy: e[1], r: '3', 'class': 'pz-pad', 'data-k': k }));
+    });
+    var g = sv('g', { 'class': 'pz-die' });
+    [[143, 33, 143, 37], [150, 33, 150, 37], [157, 33, 157, 37], [143, 55, 143, 59], [157, 55, 157, 59], [137, 40, 141, 40], [137, 52, 141, 52], [159, 40, 163, 40], [159, 52, 163, 52]].forEach(function (l) { g.appendChild(sv('line', { x1: l[0], y1: l[1], x2: l[2], y2: l[3] })); });
+    g.appendChild(sv('rect', { x: '140', y: '36', width: '20', height: '20', rx: '2.5' }));
+    g.appendChild(sv('rect', { x: '145', y: '41', width: '10', height: '10', rx: '1', 'class': 'pz-core-die' }));
+    s.appendChild(g); z.appendChild(s);
+    var down = 0, sx = 0, sy = 0, holdT = 0;
+    function cancel() { down = 0; clearTimeout(holdT); z.classList.remove('pz-hot', 'pz-long'); }
+    z.addEventListener('pointerdown', function (e) {
+      if (e.button || CH.busy) return;
+      down = performance.now(); sx = e.clientX; sy = e.clientY;
+      z.classList.add('pz-hot'); chipWake(); chipPaint();
+      tone(stage() >= 7 ? 880 : 660, 120, 'sine', 0.02);
+      holdT = setTimeout(function () { if (down) { z.classList.add('pz-long'); tone(440, 260, 'sine', 0.018); } }, CHIP_LONG);
+    });
+    z.addEventListener('pointermove', function (e) { if (down && Math.hypot(e.clientX - sx, e.clientY - sy) > 14) cancel(); });   // 在滑頁面，不算
+    z.addEventListener('pointerup', function () { if (!down) return; var d = performance.now() - down; cancel(); chipTap(d >= CHIP_LONG ? '-' : '.'); });
+    z.addEventListener('pointercancel', cancel);
+    z.addEventListener('pointerleave', cancel);
+    z.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    setTimeout(chipPaint, 0);
+    return z;
+  }
+  function chipTap(sym) {
+    if (CH.busy) return;
+    if (stage() >= 7) { chipEnter(); return; }   // 已經進過科技：點一下直接進去
+    var code = E.state.chip || [], want = (code[CH.n] || '')[CH.i];
+    if (!want) { chipSleep(); return; }
+    chipWake();
+    if (sym === want) {
+      CH.i++; buzz(8); clack(0.05, 3200, 0.02);
+      if (CH.i >= code[CH.n].length) {   // 一個字母完成：到下一個節點
+        CH.n++; CH.i = 0; buzz(25); tone(523, 260, 'sine', 0.025); tone(784, 420, 'sine', 0.02);
+        if (CH.n >= code.length) { chipPaint(); chipDone(); return; }
+      }
+    } else {   // 敲錯：退回這個字母開始的節點（前面長好的保留）
+      CH.i = 0; buzz(60); tone(140, 260, 'sawtooth', 0.025, 90);
+      [].forEach.call(document.querySelectorAll('.pz-chipzone'), function (z) { z.classList.remove('pz-chip-err'); void z.offsetWidth; z.classList.add('pz-chip-err'); setTimeout(function () { z.classList.remove('pz-chip-err'); }, 450); });
+    }
+    chipPaint();
+  }
+  function chipDone() {
+    CH.busy = true; clearTimeout(CH.idle); chipPaint();
+    [].forEach.call(document.querySelectorAll('.pz-chipzone'), function (z) { z.classList.add('pz-chip-surge'); });
+    [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { tone(f, 500, 'sine', 0.025); }, i * 110); });
+    buzz(120);
+    var t0 = Date.now();
+    call('chip').then(function (res) {
+      setTimeout(function () {
+        CH.busy = false; CH.n = 0; CH.i = 0; CH.awake = false;
+        [].forEach.call(document.querySelectorAll('.pz-chipzone'), function (z) { z.classList.remove('pz-chip-surge'); });
+        var v = res.view; open(v, 'tech'); setStage(v.stage); chipPaint();
+      }, Math.max(0, 1400 - (Date.now() - t0)));
+    }, function (e) {
+      CH.busy = false; chipSleep();
+      [].forEach.call(document.querySelectorAll('.pz-chipzone'), function (z) { z.classList.remove('pz-chip-surge'); });
+      if (!/沒有反應/.test(e.message)) toast(e.message, true);
+    });
+  }
+  function chipEnter() {
+    CH.busy = true; chipPaint();
+    call('view').then(function (v) { CH.busy = false; CH.awake = false; chipPaint(); open(v, 'tech'); }, function (e) { CH.busy = false; chipPaint(); toast(e.message, true); });
+  }
+  /** open 時：三片水晶都拿到了就讓活動列表出現晶片（不用重新整理） */
+  function chipSync(v) {
+    if (!E || !E.state || !v || !v.ind) return;
+    var L = v.ind.legends || [];
+    if (v.ind.after && L.length && L.every(function (l) { return l.plate; })) E.state.chip = L.map(function (l) { return l.plate.morse; });
+  }
+
+  var tch = null;   // 目前科技畫面：{ timers, run, cleanup }
+  var TT_N = { loops: 305, err: 2006, load: 98 };
+  function tEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  /** 簡易上色：{ok:文字} → <span class="t-ok">文字</span> */
+  function tCol(s) { return tEsc(s).replace(/\{(\w+):/g, function (m, c) { return '<span class="t-' + c + '">'; }).replace(/\}/g, '</span>'); }
+  function tTime(iso) { var d = new Date(iso); if (isNaN(d)) return '--'; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+  function tSince(iso) { var ms = Date.now() - new Date(iso).getTime(); if (!(ms > 0)) return '0d 00h 00m'; var m = Math.floor(ms / 60000), p = function (n) { return (n < 10 ? '0' : '') + n; }; return Math.floor(m / 1440) + 'd ' + p(Math.floor(m / 60) % 24) + 'h ' + p(m % 60) + 'm'; }
+  function tech(v) {
+    var T = v.tech || {}, code = (E.state && E.state.chip) || ['--.', '-..', '-.-.'];
+    if (v.ind && v.ind.legends && v.ind.legends.every(function (l) { return l.plate; })) code = v.ind.legends.map(function (l) { return l.plate.morse; });
+    var hops = el('div', 'pz-ihops pz-thops');
+    hops.appendChild(hop('⚙', '動力', function () { draw(v, false, 'ind'); }));
+    box.appendChild(hops);
+    var root = el('div', 'pz-techw'), city = el('i', 'pz-tech-city'), term = el('div', 'pz-tterm'), out = el('pre', 'pz-tterm-out');
+    city.style.backgroundImage = 'url("' + (T.bg || IMG + 'tech/city.webp') + '")';
+    term.appendChild(el('div', 'pz-tterm-bar', 'tty0 · aetheria://city')); term.appendChild(out);
+    root.appendChild(city); root.appendChild(term); box.appendChild(root);
+    var re = el('button', 'pz-tech-re', '>_'); re.type = 'button'; re.setAttribute('aria-label', '重播'); box.appendChild(re);
+    var cur = tch = { timers: [], run: 0 };
+    cur.cleanup = function () { cur.run++; cur.timers.forEach(clearTimeout); cur.timers = []; };
+    function later2(fn, ms) { cur.timers.push(setTimeout(fn, ms)); }
+    function line(html, cls) { var s = el('span', 'tl' + (cls ? ' ' + cls : '')); s.innerHTML = html; out.appendChild(s); term.scrollTop = term.scrollHeight; return s; }
+    function calm() {
+      cur.cleanup(); root.onclick = null; lsSet('tech', '1');
+      root.classList.remove('pz-tplay', 'pz-tleak', 'pz-tshake'); root.classList.add('pz-tcalm'); out.innerHTML = '';
+      line(tCol('{cy:>>>} city.say("歡迎來到科技。")'));
+      line(tEsc('    "一切正常。"'), 'tl-big');
+      line('');
+      line(tCol('{dm:uptime: ' + TT_N.loops + ' loops   errors: 0   load: 12%}'));
+      line(tCol('{ok:[PROTECT]} 保護模式解除，系統穩定'));
+      line('<i class="t-cur"></i>');
+    }
+    function play() {
+      cur.cleanup(); var R = cur.run, q = [], qi = 0, rampT0 = 0, rampOn = false;
+      var ok = function () { return cur.run === R && tch === cur && box; };
+      var next = function (ms) { later2(function () { if (!ok()) return; var a = q[qi++]; if (a) a(next); }, ms || 0); };
+      var type = function (html, cps, pause, cls) { q.push(function (go) {
+        var s = line('', cls), tmp = el('span'); tmp.innerHTML = html; var txt = tmp.textContent, n = 0, step = Math.max(1, Math.round(cps / 30));
+        (function tick() { if (!ok()) return; n = Math.min(txt.length, n + step); s.innerHTML = cutHtml(html, n); if (n < txt.length) later2(tick, 1000 / cps * step); else go(pause); })();
+      }); };
+      var put = function (html, pause, cls) { q.push(function (go) { line(html, cls); go(pause); }); };
+      var act = function (fn, pause) { q.push(function (go) { fn(); go(pause); }); };
+      root.classList.remove('pz-tcalm', 'pz-tleak'); root.classList.add('pz-tplay'); out.innerHTML = '';
+      root.onclick = function () { calm(); };   // 點一下：跳到歡迎詞
+      // 第一幕：資格核對
+      type(tCol('{dm:$} {cy:./verify_access} --user=traveler'), 40, 300);
+      ['G', 'D', 'C'].forEach(function (c, k) { var m = (code[k] || '') + '     '; type(tCol('[0.' + (114 + k * 117) + '] crystal ' + c + '  ' + m.slice(0, 5) + ' ... {ok:PASS}'), 60, 110); });
+      [['星辰', 470], ['符石', 588], ['鐵鏽', 704]].forEach(function (r) { type(tCol('[0.' + r[1] + '] ring ' + r[0] + ' ........ {ok:PASS}'), 60, 90); });
+      type(tCol('[0.820] circuit .......... {ok:100%}'), 60, 160);
+      type(tCol('[0.901] access level ..... {ok:GRANTED}'), 50, 420);
+      type(tCol('[0.902] loading {or:world.data} ...'), 40, 600);
+      // 第二幕：洩漏（只有洩漏的那一塊變紅；數字一開始很低，之後突然飛增）
+      act(function () { root.classList.add('pz-tleak'); }, 0);
+      var L = [
+        '{dm:world.config}', '  name      = Aetheria', '  mode      = sandbox', '  author    = daniel', '  eras      = [星辰, 符文, 動力, 科技]',
+        '  on_end    = reset            {dm:# 跑到科技結束就重來}', '  reset_as  = "寂滅之夜"        {dm:# 對外的說法，其實只是重置程序}',
+        '  {dm:# 重置的那一刻，邊界檢查會暫停幾秒。唯一的缺口，別讓他們知道。}', '',
+        '{dm:system.status}', '  loop_count = ' + TT_N.loops + '        {dm:# 迴圈已執行次數}', '@err', '@load', '@mem', '  uptime     = ∞', '  {dm:# TODO: 再這樣下去撐不到下一次重置}', '',
+        '{dm:player.monitor}', '@name', '  watching  = ' + tSince(T.since), '  last_seen = just now', ''
+      ];
+      (T.rows || []).forEach(function (r) { L.push('  [' + tTime(r[0]) + '] ' + r[1] + '  ✔'); });
+      L.push('  flag      = ABOVE_EXPECTED   {dm:# 比預期走得更近，持續觀察}', '', '{dm:log/incident_0007}', '  subject   = 少年', '  event     = 抵達「三星連線之門」，碰到系統邊界', '  action    = 回收，記憶清除',
+        '  note      = 他在燈塔看到的齒輪，是上一輪動力時代的殘留', '              重置沒有清掉。原因不明', '  status    = unresolved       {dm:# TODO: 查}', '  {dm:# FIXME: debug 輸出忘了關}');
+      var nums = {};
+      L.forEach(function (s, k) {
+        put(s === '@err' ? '  errors     = <b class="t-num" data-n="err">3</b>        ' + tCol('{dm:# 累積錯誤，還在增加}') :
+          s === '@load' ? '  load       = <b class="t-num" data-n="load">31</b>%' :
+          s === '@mem' ? '  memory     = <b class="t-num" data-n="mem">46.2</b>%' :
+          s === '@name' ? '  name      = ' + tEsc(T.name || 'unknown') + '            ' + tCol('{dm:# 報名的名字}') : tCol(s), k % 3 ? 24 : 60, 'lk');
+        if (s === '@mem') act(function () { rampT0 = Date.now(); rampOn = true; ramp(); }, 0);
+        if (k === 20) act(function () { root.classList.add('pz-tshake'); later2(function () { root.classList.remove('pz-tshake'); }, 240); line(tCol('{or:[WARN]} frame dropped'), 'lk'); }, 260);
+      });
+      function ramp() {   // 錯誤、負載：一開始很低，之後突然飛增（x⁵），3.2 秒到頂
+        if (!ok() || !rampOn) return;
+        var x = Math.min(1, (Date.now() - rampT0) / 3200), y = Math.pow(x, 5);
+        [].forEach.call(out.querySelectorAll('.t-num'), function (b) {
+          var k = b.getAttribute('data-n');
+          b.textContent = k === 'err' ? Math.round(3 + y * (TT_N.err - 3) + (x < 1 && Math.random() < 0.3 ? Math.random() * 4 : 0)) : k === 'load' ? Math.round(31 + y * (TT_N.load - 31)) : (46.2 + y * 51.2).toFixed(1);
+        });
+        if (x < 1) later2(ramp, 50);
+      }
+      q.push(function (go) { (function w() { if (!ok()) return; if (Date.now() - rampT0 >= 3400) go(500); else later2(w, 100); })(); });
+      // 第三幕：系統偵測、啟動保護、刪掉
+      act(function () { root.classList.add('pz-tshake'); buzz(80); tone(110, 600, 'sawtooth', 0.02); }, 0);
+      put(tCol('{rd:[ALERT]} load ' + TT_N.load + '% > 90% ........ 超過門檻'), 260);
+      put(tCol('{rd:[ALERT]} errors ' + TT_N.err + ' > 100 ..... 超過門檻'), 260);
+      put(tCol('{rd:[ERROR]} 未授權的讀取: world.config'), 420);
+      act(function () { root.classList.remove('pz-tshake'); }, 0);
+      put(tCol('{or:[PROTECT]} 偵測到異常，啟動保護模式'), 600);
+      q.push(function (go) {
+        var s = line(''), p = 0;
+        (function bar() { if (!ok()) return; s.innerHTML = tCol('{or:[PROTECT]} 清除輸出緩衝 ...... ' + '█'.repeat(p / 10) + '░'.repeat(10 - p / 10) + ' ' + p + '%'); if (p < 100) { p += 10; later2(bar, 90); } else go(300); })();
+      });
+      put(tCol('{or:[PROTECT]} 重新產生歡迎訊息'), 500);
+      q.push(function (go) {   // 從下往上一行一行刪掉
+        rampOn = false; root.classList.add('pz-tglitch');
+        var ls = [].slice.call(out.children);
+        (function del() { if (!ok()) return; var s = ls.pop(); if (!s) { root.classList.remove('pz-tglitch', 'pz-tleak'); go(700); return; } s.remove(); later2(del, s.classList.contains('lk') ? 22 : 55); })();
+      });
+      // 第四幕：歡迎詞
+      type(tCol('{cy:>>>} city.say("歡迎來到科技。")'), 32, 500);
+      type(tEsc('    "一切正常。"'), 16, 900, 'tl-big');
+      put('', 0);
+      q.push(function (go) {
+        var s = line(''), t1 = Date.now();
+        (function drop() { if (!ok()) return; var x = Math.min(1, (Date.now() - t1) / 1400), y = 1 - Math.pow(1 - x, 3);
+          s.innerHTML = tCol('{dm:uptime: ' + TT_N.loops + ' loops   errors: ' + Math.round(TT_N.err * (1 - y)) + '   load: ' + Math.round(TT_N.load - (TT_N.load - 12) * y) + '%}');
+          if (x < 1) later2(drop, 40); else go(300); })();
+      });
+      put(tCol('{ok:[PROTECT]} 保護模式解除，系統穩定'), 300);
+      act(function () { line('<i class="t-cur"></i>'); lsSet('tech', '1'); root.onclick = function () { calm(); }; }, 0);   // 游標閃著，點一下才往下
+      next(500);
+    }
+    re.onclick = function (e) { e.stopPropagation(); play(); };
+    if (lsGet('tech') !== '1' && !reduced()) play(); else calm();
+  }
+  /** 只顯示前 n 個字（保留標籤） */
+  function cutHtml(html, n) {
+    var o = '', i = 0, c = 0, tag = false;
+    while (i < html.length && c < n) { var ch = html[i]; if (ch === '<') tag = true; o += ch; if (!tag) { if (ch === '&') { var e = html.indexOf(';', i); if (e > i && e - i < 7) { o += html.slice(i + 1, e + 1); i = e; } } c++; } if (ch === '>') tag = false; i++; }
+    var open = (o.match(/<span/g) || []).length - (o.match(/<\/span>/g) || []).length;
+    while (open-- > 0) o += '</span>';
+    return o;
+  }
+
+  return { init: init, decorate: decorate, tap: tap, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open };
 })();

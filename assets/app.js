@@ -515,6 +515,7 @@
     Front.page(content, S.cur, S.env);
     if (window.Puzzle && Puzzle.isGatePage(S.env.blocks, S.cur)) body.appendChild(Puzzle.abyss());   // 滑到底再往下沉：石門
     if (window.CrashFx) body.appendChild(CrashFx.footer(side, { crash: eggOn('crash'), first: S.first, found: eggFound }));   // 版權聲明（學員端點了有彩蛋）
+    if (window.Puzzle && Puzzle.isChipPage && Puzzle.isChipPage(S.env.blocks, S.cur)) body.appendChild(Puzzle.chip());   // 活動列表最下面：三片水晶拿齊才有的晶片
     // 緊急聯絡維持不動；其他頁背景有慢慢飄的光暈，夜間模式是星空和流星
     var hasEm = calmMark(content);
     var F = fx();
