@@ -2200,7 +2200,7 @@ var Puzzle = (function () {
       bugs: {
         stairs: { r: [[105, 425, 600, 635], [215, 895, 600, 1105]], n: 'stairs.loop', say: '這座樓梯走一圈，怎麼又回到原來的地方？誰設計的。' },
         flag: { r: [[780, 630, 915, 720]], n: 'wind.direction', say: '旗子居然朝著不一樣的方向，風是從哪來的？' },
-        sand: { r: [[45, 1180, 172, 1405]], n: 'hourglass.flow', say: '沙漏的沙怎麼往上飄？時間倒著走了嗎。' },
+        sand: { r: [[400, 1110, 560, 1350]], n: 'hourglass.flow', say: '沙漏的沙怎麼往上飄？時間倒著走了嗎。' },
         torch: { r: [[30, 850, 125, 1080]], n: 'flame.direction', say: '火焰怎麼往下燒？' },
         aqueduct: { r: [[640, 360, 840, 465]], n: 'aqueduct.gap', say: '橋斷了，水怎麼還流過去？' },
         gate: { r: [[690, 1000, 830, 1200]], n: 'perspective.vanish', say: '城門裡的路都收成一個點了，後面怎麼還看得到遠山？' } },
@@ -2216,7 +2216,7 @@ var Puzzle = (function () {
       bonus: {} }
   };
   /** 動畫零件的位置（tools/tech-build.py 算出來的） */
-  var TL = { rune: { flames: [{ x: 62.5, y: 73, w: 59, h: 105, down: false }, { x: 48.5, y: 890, w: 59, h: 105, down: true }] },
+  var TL = { rune: { hg: [480, 1334, 215], flames: [{ x: 62.5, y: 73, w: 59, h: 105, down: false }, { x: 48.5, y: 890, w: 59, h: 105, down: true }] },
     gear: { clock: [712, 717, 62.67, 49.33], belts: [{ x: 289.64, y: 1249.92, w: 193.88, h: 12.16 }, { x: 468.48, y: 1249.92, w: 193.88, h: 12.16 }],
       train: [250, 979, 500, 135], gears: [[88.5, 1085], [141.5, 1085]], crates: [[357, 30, 0], [528, 30, 1], [633, 26, 1]], beltTop: 1251 } };
   /** 2006305 的話：第 0 組是攻破時；1～3 是破了幾道縫之後（越後面越順、越多）。三道都破之後的劇情：Daniel 晚點說 */
@@ -2233,8 +2233,8 @@ var Puzzle = (function () {
     var R = trng(seed + '|' + lvl + '|' + s), o = '';
     for (var i = 0; i < s.length; i++) {
       var c = s.charAt(i);
-      o += c !== ' ' && R() < rate ? '<span class="t-gb">' + tEsc(TV_G[Math.floor(R() * TV_G.length)]) + '</span>' : tEsc(c);
-      if (lvl >= 2 && R() < rate * 0.1) { var z = ''; for (var k = 0; k < 2 + Math.floor(R() * 3); k++) z += TV_G[Math.floor(R() * TV_G.length)]; o += '<span class="t-gb">' + tEsc(z) + '</span>'; }
+      o += c !== ' ' && R() < rate ? '<span class="t-gb" data-c="' + tEsc(c).replace(/"/g, '&quot;') + '">' + tEsc(TV_G[Math.floor(R() * TV_G.length)]) + '</span>' : tEsc(c);
+      if (lvl >= 2 && R() < rate * 0.1) { var z = ''; for (var k = 0; k < 2 + Math.floor(R() * 3); k++) z += TV_G[Math.floor(R() * TV_G.length)]; o += '<span class="t-gb" data-c="">' + tEsc(z) + '</span>'; }
     }
     return o;
   }
@@ -2271,6 +2271,10 @@ var Puzzle = (function () {
       };
     })(),
     rune: function (c, t, wf) {
+      var H = TL.rune.hg, kk = H[2] / 1536, L0 = H[0] - 512 * kk, T0 = H[1] - H[2];   // 沙漏：沙粒從下面一顆一顆往上飄（原圖 1024×1536 的座標）
+      c.save(); c.fillStyle = wf ? '#6effec' : '#fff3c4'; c.strokeStyle = 'rgba(120,70,20,.8)'; c.lineWidth = 1;
+      for (var g = 0; g < 16; g++) { var q = ((t || 0.5) * 0.55 + g / 16) % 1, yo = 1215 - q * 600, xo = 512 + Math.sin(g * 2.3 + q * 9) * (q > 0.97 ? 40 : 4); c.globalAlpha = q > 0.95 ? (1 - q) * 20 : 1; c.beginPath(); c.arc(L0 + xo * kk, T0 + yo * kk, wf ? 2.2 : 3.6, 0, 7); c.fill(); if (!wf) c.stroke(); }
+      c.restore();
       var im = timg(wf ? 'flame-w' : 'flame');
       TL.rune.flames.forEach(function (f, i) {
         var sy = 1 + 0.07 * Math.sin(t * 8.3 + i * 2) + 0.04 * Math.sin(t * 21 + i), sx = 1 - 0.04 * Math.sin(t * 11 + i);
@@ -2317,6 +2321,13 @@ var Puzzle = (function () {
     var re = el('button', 'pz-tech-re', '>_'); re.type = 'button'; re.setAttribute('aria-label', '重播'); box.appendChild(re);
     var cur = tch = { timers: [], run: 0 };
     cur.cleanup = function () { cur.run++; cur.timers.forEach(clearTimeout); cur.timers = []; };
+    /** 2006305 的亂碼每隔幾秒短暫變回正常字，讓人讀得懂（Daniel 12/05） */
+    var tvIv = setInterval(function () {
+      if (tch !== cur || !box) { clearInterval(tvIv); return; }
+      var gs = box.querySelectorAll('.t-gb[data-c]'); if (!gs.length) return;
+      [].forEach.call(gs, function (g) { if (g.hasAttribute('data-g')) return; g.setAttribute('data-g', g.textContent); g.textContent = g.getAttribute('data-c'); g.classList.add('t-gbok'); });
+      setTimeout(function () { [].forEach.call(gs, function (g) { if (!g.hasAttribute('data-g')) return; g.textContent = g.getAttribute('data-g'); g.removeAttribute('data-g'); g.classList.remove('t-gbok'); }); }, 1800);
+    }, 4200);
     function later2(fn, ms) { cur.timers.push(setTimeout(fn, ms)); }
     function line(html, cls) { var s = el('span', 'tl' + (cls ? ' ' + cls : '')); s.innerHTML = html; out.appendChild(s); term.scrollTop = term.scrollHeight; return s; }
     function calm() {
@@ -2493,11 +2504,13 @@ var Puzzle = (function () {
         s.appendChild(document.createTextNode('> [SEAM] '));
         var b = el(done && w !== just ? 'span' : 'button', 'pz-tseam' + (done && w !== just ? ' pz-tseam-x' : ''), done && w !== just ? tGarble(S.code) : S.code);
         if (b.tagName === 'BUTTON') { b.type = 'button'; b.setAttribute('data-w', w); b.onclick = function (e) { e.stopPropagation(); if (!cleared(w)) enter(w); }; }
+        var gone = function (e) { e.stopPropagation(); tone(110, 160, 'square', 0.02); var x = line(tCol('{rd:[ERR]}    seam not found: ' + tEsc(b.textContent) + '  {dm:# 這個世界已經不在了}')); out.insertBefore(x, out.lastChild); };   // 亂碼的座標：點了只報錯（Daniel 12/05：之前會點到下一行）
+        if (b.tagName !== 'BUTTON') b.onclick = gone;
         s.appendChild(b);
         var c = el('span', 't-dm', '   bugs ' + (done && w !== just ? '▒/▒' : n + '/' + N)); s.appendChild(c);
         if (w === just) {   // 剛找齊：座標一個字一個字壞掉
           b.disabled = true; var k = 0, R = cur.run;
-          (function gb() { if (cur.run !== R) return; k++; b.textContent = tGarble(S.code, k); if (k < S.code.length) later2(gb, reduced() ? 0 : 70); else { b.classList.add('pz-tseam-x'); c.textContent = '   bugs ▒/▒'; } })();
+          (function gb() { if (cur.run !== R) return; k++; b.textContent = tGarble(S.code, k); if (k < S.code.length) later2(gb, reduced() ? 0 : 70); else { b.classList.add('pz-tseam-x'); c.textContent = '   bugs ▒/▒'; b.removeAttribute('data-w'); b.disabled = false; b.onclick = gone; } })();
           buzz(40); tone(140, 500, 'sawtooth', 0.025, 60);
         }
       });
@@ -2532,7 +2545,11 @@ var Puzzle = (function () {
       back.type = 'button'; back.setAttribute('aria-label', '回終端機');
       sc.appendChild(cv); sc.appendChild(hud); sc.appendChild(back); sc.appendChild(log); box.appendChild(sc);
       var ctx = cv.getContext('2d'), skx = sk.getContext('2d'), k = 1, holes = [], raf = 0, last = 0, t0 = performance.now(), lock = false, ready = false;
-      function addLog(html, cls) { var s = el('span', 'tl' + (cls ? ' ' + cls : '')); s.innerHTML = html; log.appendChild(s); while (log.children.length > 5) log.firstChild.remove(); return s; }
+      var logT = 0;
+      function addLog(html, cls) {   // 一陣子沒新訊息就淡掉，不擋畫面（Daniel 12/05）
+        var s = el('span', 'tl' + (cls ? ' ' + cls : '')); s.innerHTML = html; log.appendChild(s); while (log.children.length > 4) log.firstChild.remove();
+        log.classList.remove('pz-ts-quiet'); clearTimeout(logT); logT = setTimeout(function quiet() { if (!lrun) log.classList.add('pz-ts-quiet'); else logT = setTimeout(quiet, 1500); }, 6000); return s;
+      }
       var lq = [], lrun = false;   // 場景下方的終端：排隊一句一句出（連點好幾個也不會交錯）
       function say(items) { lq = lq.concat(items); if (!lrun) pump(); }
       function pump() { if (!lq.length) { lrun = false; return; } lrun = true; var b = lq; lq = []; seq(b, pump, addLog); }
