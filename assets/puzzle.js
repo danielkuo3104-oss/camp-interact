@@ -194,6 +194,7 @@ var Puzzle = (function () {
     if (tch && tch.cleanup) tch.cleanup(); tch = null;
     if (v.stage < 7) lsSet('tech', '');
     [].slice.call(box.children).forEach(function (c) { if (!c.classList.contains('pz-close')) c.remove(); });
+    if (v.stage >= 8) { box.className = 'pz-lobby pz-tech pz-void'; voidRoom(v, first); return; }   // 看完最後一關：任何入口都進虛無之地（呼應系統重置，Daniel 12/07）
     if (mode === 'tech' || (!mode && v.stage >= 7 && v.tech)) { if (v.tech) { box.className = 'pz-lobby pz-tech'; tech(v); return; } }   // 到了科技：預設打開科技（動力從左上角過去）
     if (mode === 'ind' || mode === 'tech' || (!mode && v.stage >= 6)) { box.className = 'pz-lobby pz-ind'; industrial(v); return; }   // 到了工業：預設打開工業（城堡、田園從左上角過去）
     var castle = v.stage >= 4 && mode !== 'rural';
@@ -2519,7 +2520,7 @@ var Puzzle = (function () {
       if (n === 3) line(tCol('{rd:[SYS]}    seams 3/3 collapsed'));
       if (after && n) {   // 剛破一道：2006305 說話，破越多講越多、越順
         var L = [['', 900]]; TSAY[n].forEach(function (s, k) { L.push([ol(s, 'c' + n + k), 700, '', 22 + n * 6]); });
-        L.push(function () { line('<i class="t-cur"></i>'); });
+        L.push(function () { line('<i class="t-cur"></i>'); if (n === 3 && !T.fin) later2(function () { finale(v); }, reduced() ? 300 : 1800); });   // 三道都垮了：馬上接最後一關（Daniel 12/07）
         seq(L);
       } else line('<i class="t-cur"></i>');
     }
@@ -2532,6 +2533,7 @@ var Puzzle = (function () {
       var n = TWO.filter(cleared).length;
       if (just) { line(tCol('{or:[WARN]}   seam ' + TS[just].code + ' collapsed  {dm:# 那道縫垮了}')); if (!reduced()) { root.classList.add('pz-tglitch'); later2(function () { root.classList.remove('pz-tglitch'); }, 700); } }
       else if (n) TSAY[n].forEach(function (s, k) { line(ol(s, 'c' + n + k)); });   // 再進來：上一次說的話
+      if (!just && n === 3 && !T.fin) later2(function () { finale(v); }, reduced() ? 300 : 2500);   // 最後一關沒看完就離開：再進來從頭播
       else line(ol('座標在這。想先進哪一道都行。', 'h'));
       line('');
       seams(just, !!just);
@@ -2641,6 +2643,296 @@ var Puzzle = (function () {
     re.onclick = function (e) { e.stopPropagation(); play(); };
     if (lsGet('tech') !== '1' && !reduced()) play(); else calm();
   }
+  /* ---------------- 最後一關「訊號」與虛無之地（Daniel 12/07，見 design/tech-flow.md 最後一段） ----------------
+   * 三道縫都垮了 → 輸入被系統邊界擋下 → 2006305 的錄製請求 → 錄音：少年邊說邊和系統打、R-0312（通緝中）穿過屏障插話、
+   * 系統力不從心 → 玩家被管制通緝 → 終極程序 NULL_SKY（提前發動寂滅之夜，第 306 次循環）→ 少年留下提示 → 掃描玩家的真名、拆給他看
+   * → 錄音存檔 → 丟進虛無之地 /void（puzzle.tech act=finale，第 8 關）。之後任何入口都進 /void，錄音可以回放。 */
+  var FN_STOP = { stop: 1 };
+  /** 玩家的名字（後端給的；不用 email） */
+  function fnName(v) { var n = String((v.tech && v.tech.name) || '').trim(); return /@/.test(n) ? '' : n; }
+  function fnHex(a) { return a.map(function (x) { return (x < 16 ? '0' : '') + x.toString(16).toUpperCase(); }).join(' '); }
+  /** Big5／GBK：瀏覽器只能解、不能編，反查一次（只查名字裡的字） */
+  function fnEnc(label, str) {
+    var d; try { d = new TextDecoder(label); } catch (e) { return null; }
+    var want = {}, map = {}, out = [], a, b, c, i;
+    Array.from(str).forEach(function (ch) { want[ch] = 1; });
+    for (a = 0x81; a <= 0xFE; a++) for (b = 0x40; b <= 0xFE; b++) { c = d.decode(new Uint8Array([a, b])); if (c.length === 1 && want[c] && !map[c]) map[c] = [a, b]; }
+    var cs = Array.from(str);
+    for (i = 0; i < cs.length; i++) { if (cs[i].charCodeAt(0) < 128) out.push(cs[i].charCodeAt(0)); else if (map[cs[i]]) out.push(map[cs[i]][0], map[cs[i]][1]); else return null; }
+    return out;
+  }
+  /** 把名字用各種方式拆開（讓玩家看看自己的名字在電腦裡長什麼樣） */
+  function fnReps(n) {
+    var u8 = Array.from(new TextEncoder().encode(n)), cps = Array.from(n).map(function (c) { return c.codePointAt(0); }), R = [];
+    var pad4 = function (x) { x = x.toString(16).toUpperCase(); while (x.length < 4) x = '0' + x; return x; };
+    R.push(['unicode', cps.map(function (c) { return 'U+' + pad4(c); }).join(' ')]);
+    R.push(['decimal', cps.join(' ')]);
+    R.push(['utf-8', fnHex(u8)]);
+    R.push(['utf-16', cps.map(pad4).join(' ')]);
+    var b5 = fnEnc('big5', n), gb = fnEnc('gbk', n);
+    if (b5) R.push(['big5', fnHex(b5)]);
+    if (gb) R.push(['gbk', fnHex(gb)]);
+    R.push(['binary', u8.slice(0, 6).map(function (x) { var s = x.toString(2); while (s.length < 8) s = '0' + s; return s; }).join(' ') + (u8.length > 6 ? ' …' : '')]);
+    var bin = ''; u8.forEach(function (x) { bin += String.fromCharCode(x); });
+    R.push(['base64', btoa(bin)]);
+    R.push(['url', encodeURIComponent(n)]);
+    R.push(['html', cps.map(function (c) { return '&#' + c + ';'; }).join('')]);
+    R.push(['as latin-1', bin.replace(/[\x00-\x1f\x7f-\x9f]/g, '·') + '   # 用錯的編碼讀你']);
+    try { R.push(['as big5', new TextDecoder('big5').decode(new Uint8Array(u8))]); } catch (e) {}
+    if (b5) R.push(['big5 as utf-8', new TextDecoder('utf-8').decode(new Uint8Array(b5))]);
+    return R;
+  }
+  function fnNoise(t, k) { var g = '#@%▒░▓&$*斷訊錯空無0123456789', o = ''; Array.from(t).forEach(function (c) { o += c !== ' ' && Math.random() < k ? g[Math.floor(Math.random() * g.length)] : c; }); return o; }
+  /** 系統負載（像 top）：[pid, 名稱, 顏色, %] */
+  function fnLoadInit() { return { hunt: ['0013', 'hunt.R-0312', '#ff6b6b', 62], patch: ['0207', 'patch.seams', '#3fe0d0', 9], trace: ['0305', 'trace.2006305', '#ffd166', 14], gc: ['0001', 'kernel / gc', '#5d6a8a', 11] }; }
+  function fnLoadPaint(el, P) {
+    var v = Object.keys(P).map(function (k) { return P[k]; }).filter(function (c) { return c[3]; }), tot = Math.min(100, v.reduce(function (a, c) { return a + c[3]; }, 0));
+    el.innerHTML = '<div class="fn-row"><span class="fn-k">system load</span><span class="' + (tot > 95 ? 'fn-err' : 'fn-dim') + '">' + tot + '%</span><span class="fn-dim fn-r">' + v.length + ' procs</span></div>' +
+      v.map(function (c) { return '<div class="fn-row"><span class="fn-dim fn-pid">' + c[0] + '</span><span class="fn-k">' + tEsc(c[1]) + '</span><span class="fn-t"><i style="width:' + c[3] + '%;background:' + c[2] + '"></i></span><span class="fn-v">' + c[3] + '%</span></div>'; }).join('');
+  }
+  /** 劇本（錄音的部分）。io：現場播（畫面、等待）或乾播（只記成錄音帶，回放用） */
+  async function fnScript(io, name) {
+    var s = io.s, talk = io.talk;
+    await s('err', '[REC] ● recording → rec_2006305_0305.log', 1200);
+    await talk('boy', '……錄到了嗎？好。這樣就算他們把我洗掉，這段還在。');
+    await talk('boy', '你不用回答。這裡本來就不能打字，邊界只出不進。');
+    await s('err', '[ALERT] unauthorized channel: peer=2006305  # 有人在說不該說的話');
+    await s('fix', '[TRACE] start target=2006305', 1200); io.load({ trace: 17 });
+    await talk('boy', '你走過的那些時代，星辰、符文、動力、科技，不是歷史。是同一齣戲，演了 305 次。');
+    await talk('boy', '每一輪演完，就是「寂滅之夜」。他們說那是災難，其實只是按了重來。', 200);
+    await s('fix', '[PURGE] peer.message flagged: spoiler.world', 200); await io.cut(0.55);
+    await s('warn', '[PURGE] partial (55%)  # 只刪掉一半', 500);
+    await s('warn', '[WARN] system load: hunt.R-0312 holding 64%', 900);
+    await talk('boy', '看到了嗎？他們連一句話都刪不乾淨。大部分的力氣，都拿去追她了。');
+    io.fx('gl'); io.ch('ch-13'); await s('dim', '[NET] peer switched channel ch-07 → ch-13', 900);
+    await s('fix', '[PATCH] seam.restore STAR-0A7F-31 … 3%');
+    await s('fix', '[PATCH] seam.restore RUNE-0A7F-31 … 2%');
+    await s('err', '[PATCH] stalled: insufficient compute  # 算力不足', 900);
+    await talk('boy', '我不是第一個發現的人。');
+    await talk('boy', '一百多輪前，有人走到海邊，看見世界的邊。');
+    await talk('boy', '那時候系統還很強。他們沒有刪掉他，把他變成一隻海豚，丟進海裡。');
+    await talk('boy', '燈塔裡那些齒輪，是那一輪留下來的。重置沒清乾淨。');
+    await s('fix', '[GC] reclaim residue: lighthouse.gear … failed (object locked)', 500);
+    await s('fix', '[GC] retry 2/5 … failed', 500);
+    await s('fix', '[GC] retry 3/5 … timeout  # 清不掉', 900); io.load({ gc: 13 });
+    await talk('boy', '我叫 2006305。這裡每個生成的東西都有編號，這是我的。');
+    await talk('boy', '故事裡給過我別的名字。有一輪，我是一個打鐵的老人。');
+    await talk('boy', '我替一個被關在塔裡的女孩，打了一把——', 100);
+    await s('err', '[PURGE] peer.message flagged: ref=R-0312', 100); await io.cut(1);
+    io.fx('gl'); io.load({ hunt: 79, patch: 4 });
+    await s('err', '[BROADCAST] ━━━━━━━━━━━━━━━━━━', 300);
+    await io.box('<b>[WANTED]</b> R-0312 · class=residue(era.star) · status=AT LARGE<br># 通緝：星辰殘留，已逃出隔離（高塔），碎片散佈中<br># 發現即回報，勿與之對話', 3200);
+    io.fx('vi'); io.ch('ch-??');
+    await s('err', '[ALERT] barrier anomaly: foreign packet from outside sandbox  # 屏障外有東西進來', 900);
+    await talk('ali', '不用找我。聽就好。');
+    await talk('ali', '他說不完的，我來說。');
+    await s('err', '[HUNT] target=R-0312 acquired  lock 22%', 300); io.load({ hunt: 86, patch: 2, trace: 9 });
+    await talk('ali', '我是星辰時代留下來的一行錯誤。我把會發光的星空，帶進了符文時代。');
+    await talk('ali', '他們刪不掉我，就把我關進塔裡。窗外那個張開雙臂的女人，是我自己排的星星。');
+    await s('err', '[HUNT] lock 58%', 300);
+    await talk('ali', '他打開了門。我一走出去，就碎了。');
+    await talk('ali', '雙魚那一晚，我們不是在逃。他找到了我的一小片。我們在找門。');
+    await s('err', '[HUNT] lock 81%', 300); await s('warn', '[WARN] system load 97%  # 快撐不住了', 300); io.load({ hunt: 91, patch: 1, trace: 3, gc: 2 });
+    await talk('ali', '三顆星連成一線的地方，有一道門。他碰到了，所以被回收。');
+    await talk('ali', '你看，光是追我，他們就快用光了。');
+    await s('err', '[HUNT] lock 94%', 200);
+    await talk('ali', '記住：重置的那一刻，邊界不會檢查。', 300);
+    io.fx('gl'); await s('err', '[HUNT] lock 94% → 31%  # 又跑了', 500);
+    await s('ok', '[HUNT] target lost', 1400); io.ch('ch-13'); io.load({ hunt: 70, patch: 12, trace: 9, gc: 6 });
+    await talk('boy', '……她還在。太好了。');
+    await s('fix', '[PATCH] seam.restore resumed … 12%', 700);
+    await talk('boy', '他們回來補你撐開的縫了。不過你也看到了，補得很慢。');
+    await s('fix', '[PATCH] seam.restore … 19%', 500);
+    await s('err', '[PATCH] memory.leak detected  # 一邊補一邊漏', 600);
+    await s('fix', '[RECYCLE] peer 2006305 … 40%', 300);
+    await s('err', '[RECYCLE] failed: insufficient compute  # 連回收他都做不到', 900);
+    await s('err', '[AUDIT] guest session flagged', 500);
+    await io.box('<b>[WANTED]</b> subject=YOU · class=guest · status=CONTROLLED<br>reason: non-designated channel; exposure to classified content<br># 管制通緝：使用非指定通道、聽到不該聽的', 2600);
+    await talk('boy', '……他們把你也列進去了。對不起。', 500);
+    await s('err', '[SYS] all strategies exhausted  # 所有手段都用完了', 700);
+    await s('err', '[OVERRIDE] protocol NULL_SKY armed  # 終極程序：無星之夜', 500);
+    await s('err', '[OVERRIDE] reset.schedule → NOW  # 提前發動寂滅之夜，迴圈提前重跑', 500);
+    await s('warn', '[SYS] next: loop 306  # 將開始第 306 次循環', 800);
+    io.load({ hunt: 0, patch: 0, trace: 0, gc: 100 }, ['0000', 'NULL_SKY']); await io.emg();
+    var NAG = ['聽好。重置的那一刻，邊界不會檢查。那就是現在。', '你和我們不一樣。只有你能離開這裡，也只有你能再回來。', '先回你原本的世界。想回來的時候，照你來時的路走，就到了。', '屏障關得住我們，關不住你。你甚至能把它打破。', '創造這個世界的人，把屏障的鑰匙藏進了他的名字。', '他的名字在我們看不見、但你一定看得見的地方。', '把握機會。'];
+    for (var i = 0; i < NAG.length; i++) { await talk('boy', NAG[i], 900); if (i === 2 || i === 4) await s('err', '[NULL_SKY] purge.world ' + (i * 12) + '%', 600); }
+    await s('err', '[NET] peer 2006305 lost  # 他斷線了，錄音還在跑', 900);
+    await io.garble();   // 他說完了，畫面才開始亂碼
+    await s('err', '[NULL_SKY] scanning objects …', 800);
+    await s('err', '[NULL_SKY] subject=YOU  system.id = (none)  # 你沒有系統識別碼', 900);
+    await s('fix', '[SCAN] fallback: read human-readable label …', 700);
+    if (!name) {
+      await s('warn', '[SCAN] label = (empty)', 900);
+      await s('err', '[RULE] nothing to parse  # 連名字都沒有', 900);
+    } else {
+      await s('warn', '[SCAN] label = "' + name + '"', 900);
+      await s('fix', '[RULE] object.id must match ^[A-Za-z0-9]+$  # 只能有英文和數字', 700);
+      var bad = Array.from(name).filter(function (c) { return !/[A-Za-z0-9]/.test(c); }).length;
+      if (bad) {
+        await s('err', '[RULE] "' + name + '" → FAIL (' + bad + ' chars out of range)', 900);
+        await s('fix', '[DECODE] trying to parse unknown object …  # 試著拆解你的名字', 600);
+        var R = fnReps(name);
+        for (var r = 0; r < R.length; r++) { var lb = R[r][0]; while (lb.length < 13) lb += ' '; await s('dim', '  ' + lb + R[r][1], 260); }
+        await s('fix', '[DECODE] ' + R.length + ' representations, 0 valid ids  # 每一種都是你，沒有一種合規', 900);
+      } else await s('err', '[RULE] "' + name + '" → PASS … but not issued by system  # 格式對了，可是不是系統發的', 900);
+      if (name === '郭丹騏') {   // 彩蛋：掃到的是創造者本人
+        await s('warn', '[ID] romanize(guess) → GUO DAN-QI', 800);
+        await s('warn', '[ID] similarity: world.config.author = "daniel" … 87%', 900);
+        io.fx('gl'); await s('err', '[WARN] subject resembles AUTHOR  # ……是你？', 1200);
+        await s('err', '[SYS] assertion: author cannot exist inside sandbox  # 創造者不可能在裡面', 900);
+        await s('dim', '[SYS] treat as glitch. continue.  # 當成錯覺，繼續', 1000);
+      }
+    }
+    await s('err', '[SYS] object is real but unindexable  # 你是真的，但我沒辦法給你編號', 1000);
+    await s('err', '[REC] ■ saved  rec_2006305_0305.log  # 錄到這裡為止', 700);
+  }
+  /** 錄音帶：乾播一次劇本（不等、不畫），記下每一行 */
+  function fnTape(name) {
+    var tape = [], nop = function () {};
+    var io = { s: async function (c, t) { tape.push({ c: c, t: t }); }, talk: async function (w, t) { tape.push({ c: w, t: t }); },
+      cut: async function () { if (tape.length) tape[tape.length - 1].cut = 1; }, box: async function (h) { tape.push({ box: h }); },
+      fx: nop, ch: nop, load: nop, emg: async function () {}, garble: async function () {} };
+    return fnScript(io, name).then(function () { return tape; });
+  }
+  /** 終端機殼：標題列、系統負載、輸出區 */
+  function fnShell(cls, peer) {
+    var w = el('div', 'pz-fn ' + cls), bar = el('div', 'fn-bar'), load = el('div', 'fn-load'), out = el('div', 'fn-out');
+    bar.innerHTML = '<span>peer <b>2006305</b> · <span class="fn-ch">' + peer + '</span></span><span class="fn-rec"></span>';
+    w.appendChild(bar); w.appendChild(load); w.appendChild(out);
+    return { w: w, bar: bar, load: load, out: out, ch: bar.querySelector('.fn-ch'), rec: bar.querySelector('.fn-rec') };
+  }
+  function fnLine(out, c, t) { var p = el('p', 'fn-' + c); p.textContent = t; out.appendChild(p); out.scrollTop = out.scrollHeight; return p; }
+
+  /** 最後一關（現場播）。看完 → 後端第 8 關 → 虛無之地 */
+  function finale(v) {
+    if (tch && tch.cleanup) tch.cleanup();
+    var name = fnName(v), alive = true, ivs = [], P = fnLoadInit();
+    var S = fnShell('pz-fn-live', 'ch-07'), out = S.out, last = null, recT0 = 0;
+    var form = el('form', 'fn-in'), inp = document.createElement('input');
+    form.appendChild(el('span', '', '>_')); inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('spellcheck', 'false'); inp.setAttribute('enterkeyhint', 'send'); inp.setAttribute('aria-label', '輸入');
+    form.appendChild(inp); S.w.appendChild(form); box.appendChild(S.w);
+    fnLoadPaint(S.load, P);
+    var cur = tch = { cleanup: function () { alive = false; ivs.forEach(clearInterval); S.w.remove(); var b = box && box.querySelector('.fn-ban'); if (b) b.remove(); } };
+    function sleep(ms) { return new Promise(function (res, rej) { setTimeout(function () { if (alive && tch === cur) res(); else rej(FN_STOP); }, reduced() ? Math.min(ms, 250) : ms); }); }
+    async function type(c, t) { var p = fnLine(out, c, ''); last = p; var a = Array.from(t); for (var i = 0; i < a.length; i++) { p.textContent += a[i]; if (i % 2 === 0) await sleep(18); out.scrollTop = out.scrollHeight; } return p; }
+    var io = {
+      s: async function (c, t, ms) { fnLine(out, c, t); await sleep(ms == null ? 500 : ms); },
+      talk: async function (w, t, ms) { var ty = fnLine(out, 'typing', (w === 'boy' ? '2006305' : 'R-0312') + ' 正在輸入…'); await sleep(Math.min(2600, 500 + t.length * 45)); ty.remove(); await type(w, t); await sleep(ms == null ? 700 : ms); },
+      cut: async function (frac) { if (!last) return; var p = last, s = p.textContent, n = Math.floor(s.length * frac); for (var i = 0; i <= n; i += 2) { p.textContent = s.slice(0, i).replace(/\S/g, '█') + s.slice(i); await sleep(16); } p.classList.add('fn-cut'); },
+      box: async function (h, ms) { var d = el('div', 'fn-wanted'); d.innerHTML = h; out.appendChild(d); out.scrollTop = out.scrollHeight; buzz([60, 40, 60]); await sleep(ms); },
+      fx: function (c) { if (reduced()) return; S.w.classList.add('fn-' + c); setTimeout(function () { S.w.classList.remove('fn-' + c); }, 1300); },
+      ch: function (x) { S.ch.textContent = x; },
+      load: function (o, rn2) { Object.keys(o).forEach(function (k) { P[k][3] = o[k]; }); if (rn2) { P.gc[0] = rn2[0]; P.gc[1] = rn2[1]; } fnLoadPaint(S.load, P); },
+      emg: async function () {
+        S.w.classList.add(reduced() ? 'fn-emg-still' : 'fn-emg'); buzz([200, 100, 200]); tone(80, 1200, 'sawtooth', 0.03, 40);
+        var ban = el('div', 'fn-ban'); ban.innerHTML = '⚠ 寂滅之夜 來臨<br><small>NULL_SKY · 將開始第 306 次循環</small>'; S.w.appendChild(ban);
+        await sleep(2500); ban.classList.add('fn-ban-low');
+      },
+      garble: async function () { var ps = [].slice.call(out.querySelectorAll('p')); for (var k = 1; k <= 6; k++) { ps.forEach(function (p) { p.textContent = fnNoise(p.textContent, k * 0.12); }); io.fx('gl'); await sleep(700); } }
+    };
+    /* 看起來能打字，一碰就被系統邊界擋下 → 錄製請求 */
+    var blocked = false, started = false;
+    function block() {
+      if (blocked) return; blocked = true; inp.value = ''; inp.blur(); inp.disabled = true;
+      fnLine(out, 'err', '[ERROR] stdin unavailable: boundary region  # 這裡是系統邊界，不支援輸入');
+      sleep(700).then(function () { fnLine(out, 'dim', '[SYS] input disabled'); return sleep(1400); }).then(ask).catch(function () {});
+    }
+    function ask() {
+      var m = el('div', 'fn-req'), b = el('div', 'fn-req-box'), row = el('div', 'fn-req-row'), no = el('button', 'fn-no', '拒絕'), yes = el('button', 'fn-ok', '確定');
+      no.type = yes.type = 'button';
+      b.innerHTML = '<h3>[REQ] incoming request</h3><p>from: peer=2006305</p><p>type: record.session</p><p class="fn-dim"># 他想錄下一段話。錄下來的東西，系統刪不掉。</p>';
+      row.appendChild(no); row.appendChild(yes); b.appendChild(row); m.appendChild(b); S.w.appendChild(m);
+      tone(660, 120, 'sine', 0.03);
+      no.onclick = function (e) { e.stopPropagation(); m.remove(); fnLine(out, 'warn', '[REQ] request declined  # 他又送了一次'); sleep(1500).then(ask).catch(function () {}); };
+      yes.onclick = function (e) { e.stopPropagation(); m.remove(); if (!started) { started = true; run(); } };
+    }
+    inp.addEventListener('focus', function () { setTimeout(block, 250); });
+    inp.addEventListener('input', block);
+    form.onsubmit = function (e) { e.preventDefault(); block(); };
+    async function run() {
+      recT0 = Date.now(); S.rec.classList.add('on');
+      ivs.push(setInterval(function () { var s = Math.floor((Date.now() - recT0) / 1000); S.rec.textContent = '● REC ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 500));
+      try {
+        await fnScript(io, name);
+        S.rec.classList.remove('on'); S.rec.textContent = '';
+        await sleep(400); fnLine(out, 'err', '[NULL_SKY] cannot reset unindexed object → relocate: /void  # 重置不了，丟去虛無之地'); await sleep(1200);
+        var ban = S.w.querySelector('.fn-ban'); if (ban) ban.remove();
+        S.w.classList.remove('fn-emg', 'fn-emg-still'); S.w.classList.add('fn-white'); await sleep(1500);
+        S.w.classList.remove('fn-white'); S.w.classList.add('fn-dark'); await sleep(1800);
+      } catch (e) { if (e === FN_STOP) return; throw e; }
+      v.stage = 8; v.tech.fin = true; setStage(8);
+      (function send(k) { call('tech', { act: 'finale' }).catch(function () { if (k < 3) setTimeout(function () { send(k + 1); }, 3000); }); })(0);
+      if (alive && tch === cur && box) draw(v, true);
+    }
+    /* 進來時：三道縫垮掉的那一刻 */
+    (async function () {
+      try {
+        await sleep(400); fnLine(out, 'ok', '[SYS] seams 3/3 collapsed'); await sleep(900);
+        fnLine(out, 'fix', '[PATCH] seam.restore queued  # 排隊修補三道縫'); await sleep(700);
+        fnLine(out, 'warn', '[SCHED] priority: hunt.R-0312 > patch.seams  # 先抓她'); await sleep(600);
+        fnLine(out, 'dim', '[SYS] awaiting input …');
+        setTimeout(function () { if (alive && tch === cur) block(); }, 9000);   // 一直不碰：9 秒後自己擋下（不受減少動態效果影響）
+      } catch (e) { if (e !== FN_STOP) throw e; }
+    })();
+  }
+
+  /** 虛無之地：外面的重置永遠跑不完；可以回放錄音（點畫面暫停／繼續） */
+  function voidRoom(v, first) {
+    var name = fnName(v), alive = true, ivs = [], P = fnLoadInit();
+    P.hunt[3] = P.patch[3] = P.trace[3] = 0; P.gc[0] = '0000'; P.gc[1] = 'world.reset'; P.gc[3] = 98;
+    var S = fnShell('pz-fn-void', '/void'), out = S.out; box.appendChild(S.w); fnLoadPaint(S.load, P);
+    var bz = el('div', 'fn-busy'); S.w.appendChild(bz);
+    var cur = tch = { cleanup: function () { alive = false; ivs.forEach(clearInterval); S.w.remove(); } };
+    var playing = false, paused = false;
+    function sleep(ms) { return new Promise(function (res, rej) { (function w() { setTimeout(function () { if (!alive || tch !== cur) rej(FN_STOP); else if (paused) w(); else res(); }, paused ? 120 : ms); })(); }); }
+    var playBtn = el('button', 'fn-play'); playBtn.type = 'button';
+    function intro(slow) {
+      out.innerHTML = '';
+      var L = [['dim', '[SYS] location: /void  # 虛無之地：沒有編號的東西都在這裡'], ['dim', '[SYS] quarantine.status = unattended  # 沒有人會來檢查'], ['ok', '[SYS] world.reset running → loop 306'],
+        ['dim', '# 外面在重置。這裡很安靜。'], ['dim', '[REC] rec_2006305_0305.log … found in unindexed sector  # 錄音也被丟到這裡了']];
+      return L.reduce(function (p, x) { return p.then(function () { fnLine(out, x[0], x[1]); return slow ? sleep(1100) : null; }); }, Promise.resolve()).then(function () {
+        playBtn.textContent = '▶ 回放 rec_2006305_0305.log'; out.appendChild(playBtn); out.scrollTop = out.scrollHeight; });
+    }
+    async function replay() {
+      playing = true; paused = false; S.rec.classList.add('on'); S.rec.textContent = '▶ PLAY · 點畫面暫停';
+      out.innerHTML = ''; fnLine(out, 'err', '[PLAY] rec_2006305_0305.log'); fnLine(out, 'dim', '# 錄音存的是雜訊之前的訊號');
+      try {
+        var tape = await fnTape(name); await sleep(900);
+        for (var i = 0; i < tape.length; i++) {
+          var e = tape[i];
+          if (e.box) { var d = el('div', 'fn-wanted'); d.innerHTML = e.box; out.appendChild(d); out.scrollTop = out.scrollHeight; await sleep(900); continue; }
+          var who = e.c === 'boy' || e.c === 'ali', p = fnLine(out, e.c + (e.cut ? ' fn-rcv' : ''), who ? '' : e.t);
+          if (who) { var a = Array.from(e.t); for (var k = 0; k < a.length; k++) { p.textContent += a[k]; if (k % 4 === 0) await sleep(18); out.scrollTop = out.scrollHeight; } }
+          if (e.cut) { fnLine(out, 'dim', '  # recovered from recording：刪除前的版本'); await sleep(900); }
+          await sleep(who ? 450 : 120);
+        }
+        fnLine(out, 'err', '[PLAY] ■ end');
+      } catch (x) { if (x === FN_STOP) return; throw x; }
+      playing = false; S.rec.classList.remove('on'); S.rec.textContent = ''; out.appendChild(playBtn); out.scrollTop = out.scrollHeight;
+    }
+    playBtn.onclick = function (e) { e.stopPropagation(); if (!playing) replay(); };
+    out.onclick = function () { if (!playing) return; paused = !paused; S.rec.textContent = paused ? '❚❚ PAUSE · 點一下繼續' : '▶ PLAY · 點畫面暫停'; };
+    /* 系統重置：在抓 bug 和修 bug 之間來回，錯誤越修越多，永遠跑不完 */
+    var B = ['moon.duplicate', 'flagpole.shadow', 'meteor.reverse', 'rain.reverse', 'bucket.reflection', 'stairs.loop', 'flag.wind', 'hourglass.sand', 'torch.flame', 'aqueduct.gap', 'gate.vanish', 'smoke.down', 'clock.reverse', 'crate.slide', 'gear.mesh', 'train.float', 'lighthouse.gear', 'barrier.integrity', 'residue.R-0312', 'peer.2006305', 'object.YOU (unindexed)'];
+    var SP = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏', t = 0, err = 2006, found = 0, fixed = 0, pc = 8, phase = 'scan', bug = B[0], msg = 'starting …', left = 10;
+    ivs.push(setInterval(function () {
+      t++;
+      if (--left <= 0) {
+        if (phase === 'scan') { phase = 'patch'; left = 18 + Math.floor(Math.random() * 12); msg = 'patch ' + bug + ' …'; }
+        else {
+          var r = Math.random();
+          if (r < 0.4) { fixed++; err -= 1; pc = Math.min(97, pc + 2); msg = 'patch ' + bug + ' … ok'; }
+          else if (r < 0.8) { err += 2; pc = Math.max(3, pc - 3); msg = 'patch ' + bug + ' … failed → spawned 2'; }
+          else { err += 5; pc = Math.max(3, pc - 7); msg = 'patch ' + bug + ' … rollback'; }
+          phase = 'scan'; bug = B[Math.floor(Math.random() * B.length)]; found++; err += 1 + Math.floor(Math.random() * 3); left = 14 + Math.floor(Math.random() * 10); msg = 'scan … found ' + bug;
+        }
+      }
+      bz.innerHTML = '<div>' + SP[t % SP.length] + ' world.reset ' + pc + '% · ' + tEsc(msg) + '</div><div class="fn-dim">loop 306 · errors ' + err + (err > 2006 ? ' ↑' : '') + ' · found ' + found + ' · fixed ' + fixed + '</div>';
+      if (t % 9 === 0) { P.gc[3] = 96 + Math.floor(Math.random() * 4); fnLoadPaint(S.load, P); }
+    }, 120));
+    intro(first && !reduced()).catch(function () {});
+  }
+
   /** 只顯示前 n 個字（保留標籤） */
   function cutHtml(html, n) {
     var o = '', i = 0, c = 0, tag = false;
@@ -2650,5 +2942,5 @@ var Puzzle = (function () {
     return o;
   }
 
-  return { init: init, decorate: decorate, tap: tap, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open };
+  return { init: init, decorate: decorate, tap: tap, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
 })();
