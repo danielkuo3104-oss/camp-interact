@@ -154,6 +154,7 @@ var Puzzle = (function () {
   /* ---------------- 大廳 ---------------- */
   var onShut = null;   // 大廳關掉時要做的事（從假登出進工業：關掉就回到 App）
   function close() {
+    purgeStop();
     if (med && med.cleanup) med.cleanup(); med = null;
     if (ind && ind.cleanup) ind.cleanup(); ind = null;
     if (tch && tch.cleanup) tch.cleanup(); tch = null;
@@ -193,8 +194,16 @@ var Puzzle = (function () {
     if (ind && ind.cleanup) ind.cleanup(); ind = null;
     if (tch && tch.cleanup) tch.cleanup(); tch = null;
     if (v.stage < 7) lsSet('tech', '');
+    purgeStop();
     [].slice.call(box.children).forEach(function (c) { if (!c.classList.contains('pz-close')) c.remove(); });
-    if (v.stage >= 8) { box.className = 'pz-lobby pz-tech pz-void'; voidRoom(v, first); return; }   // 看完最後一關：任何入口都進虛無之地（呼應系統重置，Daniel 12/07）
+    if (v.stage === 7 && lsGet('fin') === 'pending' && v.tech) { v.stage = 8; v.tech.fin = true; fnSend(); }   // 看完了但後端還沒記到：一樣算第 8 關
+    if (v.stage < 7) lsSet('fin', '');
+    if (v.stage >= 8 && mode === 'void') { box.className = 'pz-lobby pz-tech pz-void'; voidRoom(v, first); return; }
+    if (v.stage >= 8 && !purging) {   // 看完最後一關：任何入口都先進原本的世界，看著它被重置，再被丟到虛無之地（Daniel 12/07）
+      var wm = mode || 'rural';
+      purging = true; try { draw(v, first, wm); } finally { purging = false; }
+      purge(v, wm); return;
+    }
     if (mode === 'tech' || (!mode && v.stage >= 7 && v.tech)) { if (v.tech) { box.className = 'pz-lobby pz-tech'; tech(v); return; } }   // 到了科技：預設打開科技（動力從左上角過去）
     if (mode === 'ind' || mode === 'tech' || (!mode && v.stage >= 6)) { box.className = 'pz-lobby pz-ind'; industrial(v); return; }   // 到了工業：預設打開工業（城堡、田園從左上角過去）
     var castle = v.stage >= 4 && mode !== 'rural';
@@ -2643,6 +2652,23 @@ var Puzzle = (function () {
     re.onclick = function (e) { e.stopPropagation(); play(); };
     if (lsGet('tech') !== '1' && !reduced()) play(); else calm();
   }
+
+  /** 第 8 關之後進任何世界：世界照常出現一下 → NULL_SKY 重置它 → 掃到你沒有編號 → 傳送到虛無之地（Daniel 12/07） */
+  var purging = false, purgeT = [];
+  function purgeStop() { purgeT.forEach(clearTimeout); purgeT = []; if (box) { box.classList.remove('pz-purging', 'pz-purge-go'); [].forEach.call(box.querySelectorAll('.pz-purge-log, .pz-purge-fx, .pz-purge-flash'), function (x) { x.remove(); }); } }
+  function purge(v, wm) {
+    var era = { rural: 'STAR', castle: 'RUNE', ind: 'GEAR', tech: 'CITY' }[wm] || 'STAR', R = reduced(), b = box;
+    var at = function (ms, fn) { purgeT.push(setTimeout(function () { if (box === b) fn(); }, ms)); };
+    b.classList.add('pz-purging');
+    var log = el('pre', 'pz-purge-log'), fx = el('i', 'pz-purge-fx');
+    var add = function (cls, t) { var s = el('span', cls, t); log.appendChild(s); };
+    at(R ? 300 : 1300, function () { b.appendChild(log); add('t-rd', '[NULL_SKY] world.reset running · era.' + era); buzz(30); });
+    at(R ? 500 : 1900, function () { add('', '[RESET] purge era.' + era + ' … ' + (30 + Math.floor(Math.random() * 40)) + '%'); });
+    at(R ? 700 : 2500, function () { b.appendChild(fx); b.classList.add('pz-purge-go'); add('t-or', '[SCAN] object YOU · system.id = (none)  # 沒有編號'); tone(70, 1600, 'sawtooth', 0.03, 30); buzz([60, 40, 120]); });
+    at(R ? 900 : 3300, function () { add('t-rd', '[SYS] cannot reset → relocate /void  # 丟去虛無之地'); });
+    at(R ? 1200 : 4300, function () { var f = el('i', 'pz-purge-flash'); b.appendChild(f); });
+    at(R ? 1500 : 4900, function () { draw(v, false, 'void'); });
+  }
   /* ---------------- 最後一關「訊號」與虛無之地（Daniel 12/07，見 design/tech-flow.md 最後一段） ----------------
    * 三道縫都垮了 → 輸入被系統邊界擋下 → 2006305 的錄製請求 → 錄音：少年邊說邊和系統打、R-0312（通緝中）穿過屏障插話、
    * 系統力不從心 → 玩家被管制通緝 → 終極程序 NULL_SKY（提前發動寂滅之夜，第 306 次循環）→ 少年留下提示 → 掃描玩家的真名、拆給他看
@@ -2803,6 +2829,12 @@ var Puzzle = (function () {
   }
   function fnLine(out, c, t) { var p = el('p', 'fn-' + c); p.textContent = t; out.appendChild(p); out.scrollTop = out.scrollHeight; return p; }
 
+  /** 告訴後端看完了（第 8 關）。還沒確定記到之前，手機記著 'fin'=pending：再進來也停在虛無之地、再送一次（Daniel 12/07：後端沒記到時不該重播） */
+  function fnSend(k) {
+    lsSet('fin', 'pending');
+    call('tech', { act: 'finale' }).then(function (r) { if (r && r.view && r.view.stage >= 8) lsSet('fin', ''); else throw 0; })
+      .catch(function () { if ((k || 0) < 3) setTimeout(function () { fnSend((k || 0) + 1); }, 3000); });
+  }
   /** 最後一關（現場播）。看完 → 後端第 8 關 → 虛無之地 */
   function finale(v) {
     if (tch && tch.cleanup) tch.cleanup();
@@ -2861,8 +2893,8 @@ var Puzzle = (function () {
         S.w.classList.remove('fn-white'); S.w.classList.add('fn-dark'); await sleep(1800);
       } catch (e) { if (e === FN_STOP) return; throw e; }
       v.stage = 8; v.tech.fin = true; setStage(8);
-      (function send(k) { call('tech', { act: 'finale' }).catch(function () { if (k < 3) setTimeout(function () { send(k + 1); }, 3000); }); })(0);
-      if (alive && tch === cur && box) draw(v, true);
+      fnSend();
+      if (alive && tch === cur && box) draw(v, true, 'void');
     }
     /* 進來時：三道縫垮掉的那一刻 */
     (async function () {

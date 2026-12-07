@@ -1986,3 +1986,32 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-fn.fn-dark { background: #000; } .pz-fn.fn-dark > * { opacity: 0; }
 .pz-lobby:has(.pz-fn) .pz-thops, .pz-lobby:has(.pz-fn) .pz-tech-re { display: none; }
 .pz-fn .fn-load { padding-right: 58px; }
+
+/* 第 8 關之後進任何世界：被重置、傳送到虛無之地（Daniel 12/07） */
+.pz-purging > :not(.pz-close) { pointer-events: none; }
+.pz-purging .pz-ihops, .pz-purging > .pz-hop, .pz-purging .pz-tech-re, .pz-purging .pz-thops { opacity: 0; transition: opacity .4s; }
+.pz-purge-log { position: absolute; left: 12px; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 7; margin: 0; padding: 10px 12px; border: 1px solid rgba(255, 93, 108, .55); border-radius: 8px; background: rgba(4, 6, 11, .88); color: #b6e3e1; font: 400 12px / 1.6 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; box-shadow: 0 0 24px rgba(255, 43, 43, .25); }
+.pz-purge-log span { display: block; animation: pzPurgeIn .25s ease-out; }
+@keyframes pzPurgeIn { from { opacity: 0; transform: translateY(4px); } }
+.pz-purge-go > :not(.pz-close):not(.pz-purge-log):not(.pz-purge-fx):not(.pz-purge-flash) { animation: pzPurge 2.3s cubic-bezier(.6, 0, .9, .4) forwards; transform-origin: 50% 50%; }
+@keyframes pzPurge {
+  0% { filter: none; transform: none; }
+  15% { filter: hue-rotate(80deg) saturate(2) contrast(1.4); transform: translateX(6px) skewX(3deg); }
+  25% { filter: hue-rotate(-60deg) contrast(1.6); transform: translateX(-8px) skewX(-4deg); }
+  40% { filter: saturate(0) contrast(1.8) brightness(.8); transform: translateX(3px); }
+  60% { filter: saturate(0) brightness(1.2); transform: none; }
+  80% { filter: saturate(0) brightness(3); transform: scaleY(.015); }
+  100% { filter: brightness(4); transform: scale(0, .004); opacity: 0; }
+}
+.pz-purge-fx { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .35) 0 2px, transparent 2px 4px); animation: pzPurgeFx .18s steps(2) infinite; mix-blend-mode: multiply; }
+.pz-purge-fx::before, .pz-purge-fx::after { content: ""; position: absolute; left: 0; right: 0; height: 9%; background: rgba(255, 61, 242, .35); animation: pzPurgeBar .9s steps(6) infinite; mix-blend-mode: screen; }
+.pz-purge-fx::after { background: rgba(63, 224, 208, .35); animation-duration: .7s; animation-direction: reverse; }
+@keyframes pzPurgeFx { 50% { transform: translateY(2px); } }
+@keyframes pzPurgeBar { 0% { top: 10%; } 20% { top: 62%; } 40% { top: 33%; } 60% { top: 84%; } 80% { top: 47%; } 100% { top: 5%; } }
+.pz-purge-flash { position: absolute; inset: 0; z-index: 8; background: #fff; animation: pzPurgeFlash .6s ease-out forwards; pointer-events: none; }
+@keyframes pzPurgeFlash { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 1; background: #000; } }
+@media (prefers-reduced-motion: reduce) {
+  .pz-purge-go > :not(.pz-close):not(.pz-purge-log):not(.pz-purge-fx):not(.pz-purge-flash) { animation: pzPurgeFade .6s forwards; }
+  .pz-purge-fx { display: none; }
+}
+@keyframes pzPurgeFade { to { opacity: 0; filter: saturate(0); } }
