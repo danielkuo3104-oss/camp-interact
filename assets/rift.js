@@ -844,13 +844,13 @@ var Rift = (function () {
     /* ---- 開場（Daniel 12/08 重畫）：直接在巨木裡開場 ----
      * 鏡頭貼著 Puzzle.gs 那一枝上的一節（sandbox.aetheria）：過載、四個世界（線框地球）都在重置、少年 2006305 在裡面遊蕩、
      * 下面一個線框籠子關著紫色碎片。鏡頭慢慢繞、然後一路往後拉，看出它只是整棵巨木上的一小節，再潛到樹底下接原本的短片——一個鏡頭到底，不切畫面。 */
-    var PRO = RED ? 0 : 18, PZB = BR.filter(function (b) { return b.pk && b.pk.n === 'Puzzle.gs'; })[0];
+    var PRO = RED ? 0 : 22, PZB = BR.filter(function (b) { return b.pk && b.pk.n === 'Puzzle.gs'; })[0];
     var HP = PZB.pts[2], ND = nrm([HP[0], 0, HP[2]]), NP = [HP[0] + ND[0] * 2.4, HP[1] + 0.9, HP[2] + ND[2] * 2.4], NU = [0, 1, 0], NT = nrm(crs(NU, ND));
     function NL(a, b, c) { return [NP[0] + ND[0] * a + NT[0] * c, NP[1] + b, NP[2] + ND[2] * a + NT[2] * c]; }
     // 鏡頭：用時間算切線的 Hermite（速度連續，不會一頓一頓）；最後接上原本短片 t=5 的位置
     var PKEY = [
-      [-18, NL(4.1, 0.3, 1.2), NL(0, -0.35, 0)], [-13, NL(4.3, 0.65, -0.7), NL(0, -0.35, 0)], [-9.5, NL(4.9, 1.0, -1.5), NL(0, -0.3, 0)],
-      [-6.5, NL(12, 4, -4.5), NL(-4, -1, 0)], [-3.4, [ND[0] * 34, 30, ND[2] * 34], [0, 26, 0]],
+      [-22, NL(4.1, 0.3, 1.2), NL(0, -0.35, 0)], [-16, NL(4.3, 0.65, -0.7), NL(0, -0.35, 0)], [-11.2, NL(4.6, 0.9, -1.3), NL(0, -0.3, 0)], [-9, NL(5.6, 1.2, -1.8), NL(-0.2, -0.35, 0)],
+      [-6.2, NL(12, 4, -4.5), NL(-4, -1, 0)], [-3.4, [ND[0] * 34, 30, ND[2] * 34], [0, 26, 0]],
       [-0.4, [ND[0] * 18 + NT[0] * 6, -12, ND[2] * 18 + NT[2] * 6], [0, 24, 0]], [2.8, KEY[0][1], KEY[0][2]], [7, KEY[1][1], KEY[1][2]], [12, KEY[2][1], KEY[2][2]]
     ];
     function herm(t, j) {
@@ -865,7 +865,16 @@ var Rift = (function () {
       var f = nrm(sub(tg, p)), up = lv([0, 1, 0], [0, 0, -1], ss(cl((Math.abs(f[1]) - 0.75) / 0.23, 0, 1)));
       var r = nrm(crs(f, up)); cam = { p: p, f: f, r: r, u: crs(r, f) };
     }
-    var WDS = [['星辰', '#8fb7ff', 0.7, -1.25], ['符文', '#9fe07a', 0.7, 1.25], ['動力', '#ffb454', -0.75, 1.2], ['科技', '#3fe0d0', -0.75, -1.2]];
+    var WDS = [['星辰', '#8fb7ff', 0.7, -1.25, 5], ['符文', '#9fe07a', 0.7, 1.25, 6], ['動力', '#ffb454', -0.75, 1.2, 5], ['科技', '#3fe0d0', -0.75, -1.2, 3]];
+    function hsh(a, b) { var x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
+    // 被摧殘過的世界：線框有缺口、有幾段在抖（都是被你們戳破的漏洞）
+    function ringB(c, e1, e2, r, col, w, al, n, sd, t) {
+      n = n || 18; var prev = null;
+      for (var i = 0; i <= n; i++) {
+        var a = i / n * Math.PI * 2, h = hsh(sd, i), j = h > 0.86 ? 1 + 0.12 * Math.sin(t * 31 + i) : 1, p = [c[0] + (e1[0] * Math.cos(a) + e2[0] * Math.sin(a)) * r * j, c[1] + (e1[1] * Math.cos(a) + e2[1] * Math.sin(a)) * r * j, c[2] + (e1[2] * Math.cos(a) + e2[2] * Math.sin(a)) * r * j];
+        if (prev && h > 0.24) seg(prev, p, h > 0.86 ? '#ff6d7c' : col, w, al * (h > 0.86 ? 0.9 : 1)); prev = p;
+      }
+    }
     var SHD = []; for (var si = 0; si < 8; si++) SHD.push([Math.random() * 6.3, Math.random(), 0.5 + Math.random()]);
     var CRK = []; for (si = 0; si < 9; si++) { var ca = Math.random() * 6.3, ce = (Math.random() - 0.5) * 1.6; CRK.push([Math.cos(ca) * Math.cos(ce), Math.sin(ce), Math.sin(ca) * Math.cos(ce), 0.25 + Math.random() * 0.35]); }
     function ring(c, e1, e2, r, col, w, al, n) {
@@ -874,10 +883,10 @@ var Rift = (function () {
     }
     function mix(a, b, ka, kb) { return [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb]; }
     // 主機的狀態：心跳越來越快、越來越大（快撐裂）→ 四個世界一個一個熄燈 → 主機安靜下來
-    var HALT = -12.2, CALM = -9.2;
+    var HALT = -15.5, CALM = -12.4;
     function hostState(t) {
-      var over = 1 - ss(cl((t - HALT) / (CALM - HALT), 0, 1)), build = cl((t + 18) / 5.5, 0, 1);
-      var rate = 3.2 + 4.2 * build * over, ph = (t + 18) * rate, beat = Math.pow(Math.max(0, Math.sin(ph)), 8) * over;
+      var over = 1 - ss(cl((t - HALT) / (CALM - HALT), 0, 1)), build = cl((t + 22) / 7, 0, 1);
+      var rate = 3.2 + 4.2 * build * over, ph = (t + 22) * rate, beat = Math.pow(Math.max(0, Math.sin(ph)), 8) * over;
       var amp = (0.08 + 0.2 * build) * over, calm = 1 - over;
       return { over: over, beat: beat, sc: 1 + amp * beat + 0.03 * calm * Math.sin(t * 1.2), calm: calm, build: build };
     }
@@ -889,17 +898,18 @@ var Rift = (function () {
       // 拉遠之後只剩一個亮點（眾多後端裡的一個）
       bb(NP, { dot: 1, col: '#ffe08a', r: 0.12 + 0.22 * (1 - near), glow: 1, pro: 1, a: 0.5 + 0.5 * (1 - near) });
       if (near <= 0.02) return;
-      var R = 0.5 * H.sc, hot = H.beat * H.over, nc = hot > 0.35 ? '#ff6d6c' : H.calm > 0.6 ? '#e6c879' : '#ffd76a', al = near * (0.55 + 0.45 * Math.max(hot, 1 - H.calm * 0.5));
+      var R = 0.5 * H.sc * (1 - 0.25 * H.calm), hot = H.beat * H.over, nc = hot > 0.35 ? '#ff6d6c' : H.calm > 0.6 ? '#8a7a50' : '#ffd76a', al = near * (0.4 + 0.6 * Math.max(hot, 1 - H.calm * 0.75));
+      var sd = (t - CALM + 0.9) / 0.9; if (sd > 0 && sd < 1) { ring(NP, NT, ND, 0.9 * (1 - sd), '#fff', 2, near * (1 - sd)); ring(NP, NT, NU, 0.9 * (1 - sd), '#fff', 1.5, near * (1 - sd)); }   // 關機：一圈光往內收
       // 主機：實心的核＋三層經緯殼＋外圈散熱環
-      bb(NP, { dot: 1, col: hot > 0.35 ? '#ff9a7a' : '#ffd98a', r: (0.2 + 0.08 * hot) * H.sc, glow: 1, pro: 1, a: near });
+      bb(NP, { dot: 1, col: hot > 0.35 ? '#ff9a7a' : H.calm > 0.6 ? '#a89060' : '#ffd98a', r: (0.2 + 0.08 * hot) * H.sc * (1 - 0.5 * H.calm), glow: 1, pro: 1, a: near * (1 - 0.5 * H.calm * (0.6 + 0.4 * Math.sin(t * 1.3))) });
       for (var i = 0; i < 4; i++) { var ph = t * (0.5 + 0.6 * H.over) + i * Math.PI / 4; ring(NP, mix(NT, ND, Math.cos(ph), Math.sin(ph)), NU, R, nc, 1.5, al, 22); }
       for (i = -1; i <= 1; i++) { var ly = i * R * 0.55; ring([NP[0], NP[1] + ly, NP[2]], NT, ND, Math.sqrt(R * R - ly * ly), nc, 1.3, al, 22); }
       ring(NP, NT, ND, R * 1.45, '#7ff', 1, near * (0.25 + 0.3 * H.calm), 30);
       for (i = 0; i < 2; i++) { var pr = ((t * (0.6 + H.over) + i * 0.5) % 1); ring(NP, NT, ND, R * (1.1 + pr * 1.2), hot > 0.2 ? '#ff6d6c' : '#ffd76a', 1, near * (1 - pr) * 0.6 * H.over, 30); }   // 每一下心跳往外擴的波
       // 裂紋：過載時從核往外裂開、閃紅
       if (H.over > 0.05) CRK.forEach(function (c, k) { var a0 = [NP[0] + c[0] * R * 0.95, NP[1] + c[1] * R * 0.95, NP[2] + c[2] * R * 0.95], a1 = [NP[0] + c[0] * R * (1 + c[3] * H.build), NP[1] + c[1] * R * (1 + c[3] * H.build), NP[2] + c[2] * R * (1 + c[3] * H.build)]; seg(a0, a1, '#ff5d6c', 1.3, near * H.over * (0.35 + 0.65 * hot) * (k < 3 + 6 * H.build ? 1 : 0)); });
-      bb(NL(0, 1.0, 0), { txt: 'HOST · sandbox.aetheria', sub: H.calm > 0.6 ? 'Puzzle.gs · idle' : 'Puzzle.gs · egg', col: '#ffd76a', sz: 0.2, box: 1, gold: 1, pro: 1, a: near });
-      var lt = H.calm > 0.6 ? 'LOAD 12% · IDLE' : H.over < 0.95 ? 'LOAD ' + Math.round(12 + 87 * H.over) + '%' : 'LOAD 99% · OVERLOAD';
+      bb(NL(0, 1.0, 0), { txt: 'HOST · sandbox.aetheria', sub: H.calm > 0.6 ? 'Puzzle.gs · OFFLINE' : 'Puzzle.gs · egg', col: '#ffd76a', sz: 0.2, box: 1, gold: 1, pro: 1, a: near });
+      var lt = H.calm > 0.6 ? 'POWER OFF' : H.over < 0.95 ? 'LOAD ' + Math.round(12 + 87 * H.over) + '%' : 'LOAD 99% · OVERLOAD';
       if (H.calm > 0.6 || Math.sin(t * 3) > -0.2 || hot > 0.1) bb(NL(0, -0.75, 0), { txt: lt, col: H.calm > 0.6 ? '#8ef' : '#ff6d6c', sz: 0.13, pro: 1, a: near });
       if (t > -13.8 && goneK(t) < 0.9) bb(NL(0.1, 0.35, 0.68), { txt: '2006305', col: '#ffe9a0', sz: 0.11, al: 'l', pro: 1, a: near });
       WDS.forEach(function (w, n) {
@@ -908,14 +918,26 @@ var Rift = (function () {
         var prev = NP; for (var k = 1; k <= 8; k++) { var q = k / 8, p = lv(NP, c, q); p[1] -= Math.sin(q * Math.PI) * 0.18; seg(prev, p, off > 0.5 ? '#245' : '#3fe', 1, near * (0.2 + 0.35 * on)); prev = p; }
         if (on > 0.05) for (k = 0; k < 2; k++) { var q2 = ((t * 0.45 + k / 2 + n * 0.17) % 1 + 1) % 1, pp = lv(NP, c, q2); pp[1] -= Math.sin(q2 * Math.PI) * 0.18; bb(pp, { dot: 1, col: Math.sin(t * 7 + k * 2 + n) > 0.7 ? '#ff6d6c' : '#bff', r: 0.035, pro: 1, a: near * on }); }
         var wa = near * (0.3 + 0.7 * on);
-        ring(c, NT, NU, Rw, col, 1.3, wa);
+        ringB(c, NT, NU, Rw, col, 1.3, wa, 18, n * 7 + 1, t);
         var nm = on > 0.5 ? Math.round(1 + 3 * life) : 2;
-        for (k = 0; k < nm; k++) { var ph2 = t * 0.6 * on + k * Math.PI / 4 + n; ring(c, mix(NT, ND, Math.cos(ph2), Math.sin(ph2)), NU, Rw, col, 1, wa * 0.65, 16); }
-        for (k = -1; k <= 1; k += 2) { var ly2 = k * Rw * 0.55 * life; ring([c[0], c[1] + ly2, c[2]], NT, ND, Math.sqrt(Rw * Rw - ly2 * ly2), col, 1, wa * 0.55 * life, 16); }
+        for (k = 0; k < nm; k++) { var ph2 = t * 0.6 * on + k * Math.PI / 4 + n; ringB(c, mix(NT, ND, Math.cos(ph2), Math.sin(ph2)), NU, Rw, col, 1, wa * 0.65, 16, n * 7 + k + 2, t); }
+        for (k = -1; k <= 1; k += 2) { var ly2 = k * Rw * 0.55 * life; ringB([c[0], c[1] + ly2, c[2]], NT, ND, Math.sqrt(Rw * Rw - ly2 * ly2), col, 1, wa * 0.55 * life, 16, n * 7 + k + 5, t); }
         if (on > 0.5 && life < 0.98) { var sy = (((t * 1.6 + n) % 1) * 2 - 1) * Rw; ring([c[0], c[1] + sy, c[2]], NT, ND, Math.sqrt(Math.max(0, Rw * Rw - sy * sy)), '#ff5d6c', 1.2, near * 0.9, 16); }
+        for (k = 0; k < w[4]; k++) {   // 漏洞：表面上一個個紅色破洞（閃）
+          var hu = hsh(n, k + 20) * 6.283, hv = (hsh(n, k + 40) - 0.5) * 2.4, hd = [Math.cos(hu) * Math.cos(hv), Math.sin(hv), Math.sin(hu) * Math.cos(hv)];
+          bb([c[0] + (NT[0] * hd[0] + ND[0] * hd[2]) * Rw, c[1] + hd[1] * Rw, c[2] + (NT[2] * hd[0] + ND[2] * hd[2]) * Rw], { dot: 1, col: '#ff4d5e', r: 0.028, pro: 1, a: near * (0.4 + 0.6 * (Math.sin(t * 5 + k * 1.7 + n) > 0 ? 1 : 0.3)) });
+        }
+        for (k = 0; k < 4; k++) {   // 逃出來的紫色碎片：在世界表面亂跑
+          var su = t * (0.9 + 0.5 * hsh(n, k)) + hsh(k, n) * 6.28 + Math.sin(t * 2.3 + k) * 0.6, sv = Math.sin(t * (1.1 + 0.4 * hsh(n, k + 9)) + k * 2) * 1.1, sdv = [Math.cos(su) * Math.cos(sv), Math.sin(sv), Math.sin(su) * Math.cos(sv)];
+          bb([c[0] + (NT[0] * sdv[0] + ND[0] * sdv[2]) * Rw * 1.06, c[1] + sdv[1] * Rw * 1.06, c[2] + (NT[2] * sdv[0] + ND[2] * sdv[2]) * Rw * 1.06], { dot: 1, col: '#c58bff', r: 0.035, glow: 1, pro: 1, a: near });
+        }
         if (off > 0 && off < 1) bb(c, { dot: 1, col: '#fff', r: 0.25 * (1 - off), glow: 1, pro: 1, a: near * (1 - off) });   // 熄燈前最後一閃
-        bb([c[0], c[1] - Rw - 0.22, c[2]], { txt: w[0], sub: off > 0.5 ? 'HALTED' : life < 0.98 ? 'RESET ' + Math.round(cyc * 100) + '%' : 'running', col: off > 0.5 ? '#6f8a90' : '#e8ffff', sz: 0.13, box: 1, pro: 1, a: near });
+        bb([c[0], c[1] - Rw - 0.22, c[2]], { txt: w[0], sub: (off > 0.5 ? 'HALTED' : life < 0.98 ? 'RESET ' + Math.round(cyc * 100) + '%' : 'running') + ' · bug ×' + w[4], col: off > 0.5 ? '#6f8a90' : '#e8ffff', sz: 0.13, box: 1, pro: 1, a: near });
       });
+      for (var e = 0; e < 3; e++) {   // 有幾顆碎片沿著線在世界之間跳
+        var eu = ((t * 0.35 + e * 0.37) % 1 + 1) % 1, fl = Math.floor(t * 0.35 + e * 0.37), ea = WDS[((e + fl) % 4 + 4) % 4], eb = WDS[((e + 1 + fl) % 4 + 4) % 4], A = NL(0.15, ea[2], ea[3]), B = NL(0.15, eb[2], eb[3]), M = lv(A, B, eu);
+        M[1] += Math.sin(eu * Math.PI) * 0.5; bb(M, { dot: 1, col: '#d6a4ff', r: 0.04, glow: 1, pro: 1, a: near * 0.9 });
+      }
       var gc = NL(0.1, -1.55, 0), gr = 0.26, gh = 0.5;
       for (var b2 = 0; b2 < 8; b2++) { var aa = b2 / 8 * Math.PI * 2 + 0.2, bx = [gc[0] + (NT[0] * Math.cos(aa) + ND[0] * Math.sin(aa)) * gr, gc[1], gc[2] + (NT[2] * Math.cos(aa) + ND[2] * Math.sin(aa)) * gr]; seg([bx[0], gc[1] - gh / 2, bx[2]], [bx[0], gc[1] + gh / 2, bx[2]], '#8a9bb0', 1.1, near); seg([bx[0], gc[1] + gh / 2, bx[2]], [gc[0], gc[1] + gh / 2 + 0.18, gc[2]], '#8a9bb0', 1, near * 0.8); }
       ring([gc[0], gc[1] - gh / 2, gc[2]], NT, ND, gr, '#8a9bb0', 1.1, near); ring([gc[0], gc[1] + gh / 2, gc[2]], NT, ND, gr, '#8a9bb0', 1.1, near);
@@ -1237,16 +1259,18 @@ var Rift = (function () {
     // 時間軸
     var T0 = 0, run = false, SP = RED ? 2 : 1, cueI = 0, flipped = false, CR0 = 44, CR1 = 55.5, lastTick = 0, hidAt = 0, skyOn = false;
     var CUE = [
-      [-17.4, function () { LAYER = 'SANDBOX · Puzzle.gs'; log('e', '[HOST] sandbox.aetheria · load 99% · OVERLOAD', '撐著這個世界的主機'); }],
-      [-16.2, function () { cap('SANDBOX', '一個快撐不住的沙盒', 'sandbox.aetheria · loop 306'); }],
-      [-15, function () { log('w', '[HOST] world.reset ×4 · loop 306', '四個世界都在重置'); }],
-      [-13.8, function () { log('e', '[WARN] process 2006305 · not terminated', '他卡在這裡'); }],
-      [-12.8, function () { log('s', '[QUAR] cell_07 · residue ??? · class=unknown', '關著什麼'); }],
-      [-12.2, function () { log('e', '[HOST] world.halt · 星辰 → 符文 → 動力 → 科技', '一個一個熄燈'); }],
-      [-9.4, function () { log('c', '[HOST] load 12% · idle', '安靜下來了'); }],
-      [-8.6, function () { log('d', '[HOST] process 2006305 · gone · cell_07 · empty', '他不見了，碎片也是'); }],
-      [-7.6, function () { log('w', '[SYS] object YOU · detaching …', '你被抽離'); sfx('whoosh'); }],
-      [-4.6, function () { LAYER = 'TREE'; log('s', '[SCAN] zoom out · sandbox = 1 node of the tree', '它只是巨木上的一個亮點'); }],
+      [-21.4, function () { LAYER = 'SANDBOX · Puzzle.gs'; log('e', '[HOST] sandbox.aetheria · load 99% · OVERLOAD', '撐著這個世界的主機'); }],
+      [-20.2, function () { cap('SANDBOX', '一個快撐不住的沙盒', 'sandbox.aetheria · loop 306'); }],
+      [-19, function () { log('w', '[HOST] world.reset ×4 · loop 306', '四個世界都在重置'); }],
+      [-17.9, function () { log('e', '[SCAN] integrity · 星辰 bug×5 · 符文 bug×6 · 動力 bug×5 · 科技 bug×3', '都被你們戳破過'); }],
+      [-16.9, function () { log('d', '[WARN] residue.escaped · roaming ×19', '紫色碎片跑出來了'); }],
+      [-16.2, function () { log('e', '[WARN] process 2006305 · not terminated', '他卡在這裡'); }],
+      [-15.5, function () { log('e', '[HOST] world.halt · 星辰 → 符文 → 動力 → 科技', '一個一個熄燈'); }],
+      [-13.4, function () { log('s', '[QUAR] cell_07 · residue ??? · class=unknown', '關著什麼'); }],
+      [-12.3, function () { log('c', '[HOST] shutdown · power off', '主機關機了'); }],
+      [-11.4, function () { log('d', '[HOST] process 2006305 · gone · cell_07 · empty', '他不見了，籠子裡的也是'); }],
+      [-9.2, function () { log('w', '[SYS] object YOU · detaching …', '你被抽離'); sfx('whoosh'); }],
+      [-5.4, function () { LAYER = 'TREE'; log('s', '[SCAN] zoom out · sandbox = 1 node of the tree', '它只是巨木上的一個亮點'); }],
       [0.3, function () { LAYER = 'OUTSIDE'; log('w', '[SYS] object YOU outside boundary', '你在屏障外面'); }],
       [2.2, function () { cap('SURFACE ABOVE', '上面就是你們的世界', 'app.html · 首頁 · 從下面看'); }],
       [4.5, function () { q('paper').classList.add('on'); log('c', '[LOG] devlog.feed · running', '一直在印的那張紙'); }],
