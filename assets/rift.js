@@ -137,8 +137,9 @@ var Rift = (function () {
     '.rf-dock-pulse{animation:rf-dock 1.1s ease-out 2;border-radius:10px}',
     '.rf-hnote{position:absolute;z-index:7;pointer-events:none;left:0;right:0;top:40px;text-align:center;font:11px ui-monospace,Menlo,monospace;color:#5a8f86;transition:opacity 1.5s}',
     '.rf-rp .acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}',
+    '.rf-aw{margin-top:14px;border-top:1px solid rgba(80,255,230,.15);padding-top:2px}',
     '.rf-aw .aw-r{display:grid;grid-template-columns:64px 44px 1fr;gap:6px;align-items:baseline;font-size:12px;padding:3px 0;border-bottom:1px solid rgba(80,255,230,.08)}.rf-aw .aw-r span{color:#9cc}.rf-aw .aw-r b{font:600 14px ui-monospace,Menlo,monospace;color:#ffd76a}.rf-aw .aw-r em{font-style:normal;color:#8aa;font-size:11px}',
-    '.rf-aw .aw-w{font-size:10.5px;color:#7aa;margin:4px 0 0}.rf-aw .aw-h{font-size:13px;line-height:1.7;color:#e8f4f0;text-align:center;margin:12px 0 8px}.rf-aw .aw-b{display:flex;justify-content:center}.rf-aw .aw-n{text-align:center;color:#ffd76a;font-size:13px;margin-top:8px;min-height:1em}',
+    '.rf-aw .aw-w{font-size:10.5px;color:#7aa;margin:4px 0 0}.rf-aw .aw-h{font-size:13px;line-height:1.7;color:#e8f4f0;text-align:center;margin:12px 0 8px}.rf-aw .aw-b{display:flex;justify-content:center}.rf-aw .aw-n{text-align:center;color:#ffd76a;font-size:13px;margin-top:8px;min-height:1em}.rf-aw .aw-n b{display:block;font-weight:600}.rf-aw .aw-n span{display:block;margin-top:8px;color:#e8d3a0;line-height:1.7;font-size:12.5px}',
     '.rf-board{width:94%;max-width:1200px;margin:auto;padding:24px 4px 30px;color:#dfe;font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif}',
     '.rf-board .t{font:12px ui-monospace,Menlo,monospace;color:#5fd;letter-spacing:.24em}',
     '.rf-board .who{font-size:clamp(20px,3vw,34px);color:#eff;margin:4px 0 14px}',
@@ -1228,28 +1229,24 @@ var Rift = (function () {
         requestAnimationFrame(grow);
       })(T1);
     }
-    /** 領獎（Daniel 12/08）：一般獎、名次加給、神秘獎；找到 GUO、讓他掃這顆球 → 球變成金球 */
+    /** 找到開發者（Daniel 12/08）：提示＋球；讓他掃這顆球 → 球變成金球。分數一個字都不提（先統計，之後才公布） */
     function guoSec(rp, r) {
-      var G = r.guo, team = G.team === '' || G.team == null ? '' : '第 ' + G.team + ' 小隊', got = !!G.at;
-      var who = G.preview ? '預覽不計分' : team ? '分數加到' + team + '的團隊計分' : '工作人員沒有小隊，不加分（還是可以去找他）';
-      var row = function (k, v, d) { return '<div class="aw-r"><span>' + k + '</span><b>' + v + '</b><em>' + d + '</em></div>'; };
+      var G = r.guo, got = !!G.at;
       var sec = el('div', 'rf-aw');
-      sec.innerHTML = '<h4>領獎</h4>' +
-        row('一般獎', '+' + (G.base || 0), '浮上地面') +
-        (G.bonus ? row('名次加給', '+' + G.bonus, '第 ' + r.rank + ' 位') : '') +
-        '<div class="aw-g">' + row('神秘獎', '+' + (G.guo || 0), got ? '已領' : '還沒領') + '</div>' +
-        '<div class="aw-w">' + esc(who) + '</div>' +
-        '<div class="aw-h">' + (got ? '' : '搭建這個世界的人，其實就在你身邊。<br>找到他，讓他看看這顆球——會有一點什麼發生。') + '</div><div class="aw-b"></div><div class="aw-n"></div>';
+      sec.innerHTML = '<div class="aw-h">' + (got ? '' : '搭建這個世界的人，其實就在你身邊。<br>找到他，讓他看看這顆球——會有一點什麼發生。') + '</div><div class="aw-b"></div><div class="aw-n"></div>';
       rp.appendChild(sec);
       var size = Math.min(230, Math.max(170, (rp.clientWidth || 300) - 90)), ball = qrcode(G.code, { n: G.n, size: size, done: got });
       sec.querySelector('.aw-b').appendChild(ball.el);
       function mark(res) {
         got = true; G.at = res.at; G.gn = res.gn || G.gn;
-        sec.querySelector('.aw-g').innerHTML = row('神秘獎', '+' + (G.guo || 0), '已領');
         sec.querySelector('.aw-h').innerHTML = '';
-        sec.querySelector('.aw-n').textContent = G.gn ? '你是第 ' + G.gn + ' 位找到造物者的人' : '你找到造物者了';
+        found();
       }
-      if (got) { if (G.gn) sec.querySelector('.aw-n').textContent = '你是第 ' + G.gn + ' 位找到造物者的人'; return; }
+      // 找到之後：第幾位＋開發者留下的彩蛋（首頁的少年；Daniel 12/08）
+      function found() {
+        sec.querySelector('.aw-n').innerHTML = '<b>' + (G.gn ? '你是第 ' + G.gn + ' 位找到開發者的人' : '你找到開發者了') + '</b><span>開發者還留了一個彩蛋給你。<br>他？它？也許是你一路上的朋友——回到首頁，跟他互動看看吧。</span>';
+      }
+      if (got) { found(); return; }
       if (!o.guo) return;
       var busyQ = false, iv = setInterval(function () {
         if (!alive || !sec.isConnected) { clearInterval(iv); return; }
