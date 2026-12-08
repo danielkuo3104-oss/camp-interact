@@ -136,7 +136,7 @@ var OPK = {
   'front.action': ['front', 'create'],
   'egg.found': ['front', 'create'], 'egg.settings': ['camp', 'update'],
   'puzzle.knock': ['front', 'create'], 'puzzle.view': ['front', 'create'], 'puzzle.typo': ['front', 'create'], 'puzzle.star': ['front', 'create'], 'puzzle.gate': ['front', 'create'], 'puzzle.seek': ['front', 'create'], 'puzzle.wheel': ['front', 'create'], 'puzzle.later': ['front', 'create'], 'puzzle.code': ['front', 'create'], 'puzzle.ring': ['front', 'create'], 'puzzle.assemble': ['front', 'create'], 'puzzle.dial': ['front', 'create'], 'puzzle.chip': ['front', 'create'], 'puzzle.tech': ['front', 'create'], 'puzzle.seam': ['front', 'create'],
-  'puzzle.reset': ['camp', 'delete'], 'puzzle.setstep': ['camp', 'update']
+  'puzzle.reset': ['camp', 'delete'], 'puzzle.setstep': ['camp', 'update'], 'puzzle.guo': ['camp', 'update'], 'puzzle.award': ['camp', 'update']
 };
 
 function rid(prefix, n) {

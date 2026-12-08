@@ -3050,7 +3050,7 @@ var Puzzle = (function () {
     var rep = replay ? call('seam', { act: 'report' }).then(function (r) { return r && r.report; }) : rpP;
     if (replay && lsGet('surf') === 'pending') rep = surfaceSend();
     return Rift.surface({
-      report: rep, side: E.side, replay: replay, restart: E.state.off ? null : restart, dock: dockTo,
+      report: rep, side: E.side, replay: replay, restart: E.state.off ? null : restart, dock: dockTo, guo: guoAsk,
       prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
       ground: function () { return document.getElementById('root'); },
       gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
@@ -3062,7 +3062,7 @@ var Puzzle = (function () {
     return Rift.surface({
       only: true, replay: true, side: E.side,
       report: call('seam', { act: 'report' }).then(function (r) { return r && r.report; }),
-      restart: E.state.off ? null : restart, dock: dockTo,
+      restart: E.state.off ? null : restart, dock: dockTo, guo: guoAsk,
       prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
       ground: function () { return document.getElementById('root'); },
       gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
@@ -3090,8 +3090,20 @@ var Puzzle = (function () {
       return lp.then(function () { location.reload(); return new Promise(function () {}); });
     });
   }
+  /** RUN REPORT 開著時問：神秘獎領了沒（Daniel 掃到球 → 球變金色；首頁開始有少年出沒） */
+  function guoAsk() {
+    return call('seam', { act: 'guo' }).then(function (r) { if (r && r.at && E && E.state && !E.state.guo) E.state.guo = true; return r; });
+  }
+  /** 首頁的少年（Rift.cameo）：找到 GUO 的人才有；只在首頁（app.js 每次畫完呼叫）。系統終端預覽可以用 egg=buddy 看 */
+  var bud = null;
+  function buddy(home) {
+    var want = !!(home && E && E.state && window.Rift && Rift.cameo && (E.state.guo || (E.preview && /[?&]egg=buddy\b/.test(location.search))));
+    if (want && !bud) bud = Rift.cameo({ key: 'ia_buddy_' + E.camp });   // 不用 ia_pz_ 開頭：重新啟動時不會被清掉
+    else if (!want && bud) { bud.stop(); bud = null; }
+    return bud;
+  }
   /** 頁尾版權：要不要是金色（浮上來的人） */
   function golden() { return !!(E && E.state && ((on() && stage() >= 9) || E.state.fin)); }
 
-  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, reportCard: reportCard, _seam: seamOpen, _film: film, _overview: overview, _restart: restart, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
+  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, reportCard: reportCard, buddy: buddy, _guo: guoAsk, _seam: seamOpen, _film: film, _overview: overview, _restart: restart, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
 })();

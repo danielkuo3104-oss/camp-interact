@@ -525,7 +525,8 @@
     if (window.Puzzle && Puzzle.isGatePage(S.env.blocks, S.cur)) body.appendChild(Puzzle.abyss());   // 滑到底再往下沉：石門
     if (window.CrashFx) body.appendChild(CrashFx.footer(side, { crash: eggOn('crash'), first: S.first, found: eggFound,   // 版權聲明（學員端點了有彩蛋）
       puzzle: window.Puzzle && Puzzle.copyMode && Puzzle.copyMode() ? Puzzle.copyright : null, gold: !!(window.Puzzle && Puzzle.golden && Puzzle.golden()) }));   // 解謎第 8 關以後：點版權進邊界夾層／看短片（兩端都可以）
-    if (window.Puzzle && Puzzle.isChipPage && Puzzle.isChipPage(S.env.blocks, S.cur)) body.appendChild(Puzzle.chip());   // 活動列表最下面：三片水晶拿齊才有的晶片
+    if (window.Puzzle && Puzzle.isChipPage && Puzzle.isChipPage(S.env.blocks, S.cur)) body.appendChild(Puzzle.chip());
+    if (window.Puzzle && Puzzle.buddy) Puzzle.buddy(!!(rs[0] && S.cur === rs[0].id));   // 找到 GUO 的人：首頁偶爾有少年出沒（Daniel 12/08）   // 活動列表最下面：三片水晶拿齊才有的晶片
     // 緊急聯絡維持不動；其他頁背景有慢慢飄的光暈，夜間模式是星空和流星
     var hasEm = calmMark(content);
     var F = fx();
