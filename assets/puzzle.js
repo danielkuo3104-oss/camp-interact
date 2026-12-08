@@ -41,6 +41,7 @@ var Puzzle = (function () {
   setInterval(function () {
     if (!curW || !E || document.hidden || Date.now() - lastAct > 120000) return;
     if (curW !== 'seam' && !box) return;
+    if (box && box.querySelector('.pz-pace')) return;   // 停在解題節奏的攔截畫面：不算遊玩時間
     bump('play', curW, 1);
   }, 1000);
   /** 環的名字跟打字機一樣（Daniel 12/03）：繁星之環→星辰之環、元素之環→符石之環。後端還是舊名，前端統一換 */
@@ -182,6 +183,35 @@ var Puzzle = (function () {
       send({ in: 'rural', x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
       reveal(k.src, e.clientX, e.clientY, box);
     });
+  }
+
+  /* ---------------- 解題節奏（Daniel 12/08）----------------
+   *   後端說這一區還沒到開放時間（v.ind.gate／v.tech.wait = { at, from, now[, day] }）：停住的時鐘＋「你超前你的時代。時間還沒走到這。」＋一條跟著營期走的時間線。
+   *   時間到就自己重新打開（reopen 問後端）。停在這裡的時間不算遊玩秒數。 */
+  function paceOff(g) { if (g._off == null) g._off = Date.parse(g.now) - Date.now(); return g._off; }
+  function paceLeft(g) { return Date.parse(g.at) - (Date.now() + paceOff(g)); }
+  function paceGate(g, parent) {
+    var w = el('div', 'pz-pace'), clk = el('div', 'pz-pace-clock');
+    ['h', 'm', 's'].forEach(function (k) { clk.appendChild(el('i', 'pz-pace-' + k)); });
+    clk.appendChild(el('b'));
+    w.appendChild(clk);
+    w.appendChild(el('div', 'pz-pace-t1', '你超前你的時代。'));
+    w.appendChild(el('div', 'pz-pace-t2', '時間還沒走到這。'));
+    var line = el('div', 'pz-pace-line'), fill = el('i'), dot = el('b'); line.appendChild(fill); line.appendChild(dot); w.appendChild(line);
+    if (g.day) w.appendChild(el('div', 'pz-pace-day', '第 ' + g.day + ' 天'));
+    parent.appendChild(w);
+    requestAnimationFrame(function () { w.classList.add('on'); });
+    if (!reduced()) tone(98, 2400, 'sine', 0.03);
+    var from = Date.parse(g.from), to = Date.parse(g.at);
+    function paint() {
+      if (!w.isConnected) { stop(); return; }
+      var now = Date.now() + paceOff(g), f = to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 0;
+      fill.style.width = dot.style.left = (f * 100).toFixed(2) + '%';
+      if (paceLeft(g) <= 0) { stop(); w.classList.add('pz-pace-go'); setTimeout(function () { if (w.isConnected) { busy = false; reopen(); } }, reduced() ? 0 : 1600); }
+    }
+    var iv = setInterval(paint, 1000); paint();
+    function stop() { clearInterval(iv); }
+    return { el: w, stop: stop };
   }
 
   /* ---------------- 大廳 ---------------- */
@@ -1400,6 +1430,14 @@ var Puzzle = (function () {
 
   function industrial(v) {
     var I = v.ind;
+    if (I && I.gate) {   // 解題節奏：工業還沒到開放時間
+      var gh = el('div', 'pz-ihops');
+      gh.appendChild(hop('🏰', '城堡', function () { draw(v, false, 'castle'); }));
+      var g2 = hop('🌙', '星辰', function () { draw(v, false, 'rural'); }); g2.classList.add('pz-hop2'); gh.appendChild(g2);
+      box.appendChild(gh);
+      paceGate(I.gate, box);
+      return;
+    }
     if (!I || !I.periods) { box.appendChild(el('div', 'pz-castle', '⚙')); return; }
     TT0 = 0;   // 每次打開重讀（別的分頁可能改過）
     var hops = el('div', 'pz-ihops');   // 左上角：回城堡、回田園（一組）
@@ -2921,6 +2959,8 @@ var Puzzle = (function () {
   /** 最後一關（現場播）。看完 → 後端第 8 關 → 虛無之地 */
   function finale(v) {
     if (tch && tch.cleanup) tch.cleanup();
+    var wg = v.tech && v.tech.wait;
+    if (wg && paceLeft(wg) > 0) { var pg = paceGate(wg, box); tch = { cleanup: function () { pg.stop(); } }; return; }   // 解題節奏：最後一關還沒到開放時間
     var name = fnName(v), alive = true, ivs = [], P = fnLoadInit();
     var S = fnShell('pz-fn-live', 'ch-07'), out = S.out, last = null, recT0 = 0;
     var form = el('form', 'fn-in'), inp = document.createElement('input');

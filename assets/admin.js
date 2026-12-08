@@ -455,6 +455,7 @@ A.views.eggs = function (m) {
         sw('film', '營期結束後：浮上地面短片', '營隊結束（回憶模式）後，所有學員、工作人員點頁尾版權都能看隱藏解謎的結尾短片＋自己的 RUN REPORT（沒走完的也可以）；首頁也會出現一張提示卡「點一下版權看看」'),
         estCard(r.est || {})));
       box.appendChild(puzzleCard(r.puzzle || [], pv, load));
+      box.appendChild(paceCard(r.pace, r.paceAt || {}, r.start || '', load));
       box.appendChild(awardCard(r.award, r.awards || [], load));
       box.appendChild(campRunCard(r.rr));
       box.appendChild(h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
@@ -491,6 +492,31 @@ function campRunCard(rr) {
 }
 
 /** 領獎（Daniel 12/08）：一般獎、名次加給、神秘獎的分數；誰拿到了；掃 GUO 的球 */
+/** 隱藏解謎：解題節奏（Daniel 12/08，預設關）。營期前兩天進工業只看到攔截畫面，最後一關「訊號」第 4 天才開 */
+function paceCard(cfg, at, start, reload) {
+  cfg = cfg || { on: false, staff: false, show: false, ind: { day: 3, at: '00:00' }, sig: { day: 4, at: '00:00' } };
+  var chk = function (v, lab) { var c = h('input', { type: 'checkbox' }); c.checked = !!v; return h('label', { class: 'row', style: { gap: '8px', alignItems: 'center' } }, c, h('span', null, lab)); };
+  var on = chk(cfg.on, '開啟解題節奏'), staff = chk(cfg.staff, '工作人員也適用（預設不適用）'), show = chk(cfg.show, '攔截畫面寫出「第 N 天」（預設只有時間線）');
+  var row = function (k, lab, desc) {
+    var d = h('input', { class: 'input sm', type: 'number', min: 1, max: 30, step: 1, value: cfg[k].day, style: { width: '64px' }, 'aria-label': lab + '：第幾天' });
+    var t = h('input', { class: 'input sm', type: 'time', value: cfg[k].at, style: { width: '110px' }, 'aria-label': lab + '：幾點' });
+    var when = at[k] ? fmt(at[k]) : '';
+    return { d: d, t: t, el: h('div', { class: 'col', style: { gap: '4px' } },
+      h('div', { class: 'row wrap', style: { gap: '8px', alignItems: 'center' } }, h('b', { style: { minWidth: '7em' } }, lab), h('span', null, '營期第'), d, h('span', null, '天'), t, h('span', null, '開放')),
+      h('div', { class: 'small muted' }, desc + (when ? '（目前算起來是 ' + when + '）' : ''))) };
+  };
+  var ri = row('ind', '工業', '星辰、中世紀不受限；這之前輸入暗號進到工業，只看到攔截畫面'), rs = row('sig', '最後一關「訊號」', '三個世界的 bug 都能找，找齊後要等到這個時間才播最後一關');
+  var save = h('button', { class: 'btn sm primary', onclick: function () {
+    var g = function (r) { return { day: Number(r.d.value), at: r.t.value || '00:00' }; };
+    var d = { on: on.firstChild.checked, staff: staff.firstChild.checked, show: show.firstChild.checked, ind: g(ri), sig: g(rs) };
+    save.disabled = true;
+    A.op('egg.settings', { data: { pace: d } }).then(function () { save.disabled = false; toast('已儲存'); reload(); }, function (e) { save.disabled = false; fail(e); });
+  } }, '儲存');
+  return h('div', { class: 'card col', style: { gap: '12px', padding: '18px 20px' } },
+    h('b', null, '⏳ 解題節奏'),
+    h('div', { class: 'small muted' }, '怕玩家解太快、沒有體驗：還沒到開放時間的人只看到停住的時鐘「你超前你的時代。時間還沒走到這。」和一條跟著營期走的時間線，時間到自動打開。進度照樣保留，停在這裡的時間不算遊玩時間；你（系統終端、預覽）不受限。' + (start ? '天數從營期開始日 ' + start + ' 算。' : '營隊設定還沒填營期開始日：不會擋。')),
+    on, staff, show, ri.el, rs.el, h('div', null, save));
+}
 function awardCard(cfg, list, reload) {
   cfg = cfg || { base: 10, rank: [10, 8, 6, 4, 2], guo: 20 };
   var num = function (v, w, lab) { return h('input', { class: 'input sm', type: 'number', min: 0, max: 1000, step: 1, value: v, style: { width: (w || 70) + 'px' }, 'aria-label': lab }); };
