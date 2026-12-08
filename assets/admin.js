@@ -508,32 +508,41 @@ function awardCard(cfg, list, reload) {
     save.disabled = true;
     A.op('egg.settings', { data: { award: d } }).then(function () { save.disabled = false; toast('已儲存，團隊計分跟著更新'); reload(); }, function (e) { save.disabled = false; fail(e); });
   } }, '儲存分數');
+  var pub = !!cfg.pub;
+  var pubBtn = h('button', { class: 'btn sm' + (pub ? '' : ' primary'), onclick: function () {
+    confirmBox(pub ? '收回公布' : '公布並加分', pub ? '把隱藏解謎的分數從團隊計分拿掉（統計還留著，之後可以再公布）？' : '把目前統計的分數加進各小隊的團隊計分？公布後，大家在團隊計分的細項就看得到（之後浮上來、找到開發者的也會自動加上）。', pub ? '收回' : '公布', pub).then(function (ok) {
+      if (!ok) return;
+      pubBtn.disabled = true;
+      A.op('puzzle.award', { data: { pub: !pub } }).then(function (r) { pubBtn.disabled = false; toast(!pub ? (r && r.scoreboard === false ? '已公布，但團隊計分沒有啟用' : '已公布，加進團隊計分') : '已收回'); reload(); }, function (e) { pubBtn.disabled = false; fail(e); });
+    });
+  } }, pub ? '收回公布' : '📣 公布並加到團隊計分');
   var sync = h('button', { class: 'btn sm', onclick: function () {
     sync.disabled = true;
     A.op('puzzle.award', {}).then(function (r) { sync.disabled = false; toast(r && r.scoreboard === false ? '團隊計分沒有啟用：獎項只記在這裡' : '已同步（改了 ' + ((r && r.changed) || 0) + ' 筆）'); reload(); }, function (e) { sync.disabled = false; fail(e); });
   } }, '重新同步計分');
   var tbl = list.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 't' },
-    h('thead', null, h('tr', null, ['名次', '誰', '小隊', '浮上地面', '神秘獎'].map(function (x) { return h('th', null, x); }))),
+    h('thead', null, h('tr', null, ['名次', '誰', '小隊', '浮上地面', '找到開發者', '統計分數'].map(function (x) { return h('th', null, x); }))),
     h('tbody', null, list.map(function (x) {
       return h('tr', null, h('td', null, h('b', null, '#' + x.rank)), h('td', null, x.name + (x.kind === 'worker' ? '（工作人員）' : '')),
         h('td', null, x.team === '' || x.team == null ? h('span', { class: 'muted small' }, x.kind === 'worker' ? '不加分' : '沒有小隊') : '第 ' + x.team + ' 小隊'),
-        h('td', { class: 'small' }, fmt(x.at)), h('td', { class: 'small' }, x.guo ? '✨ ' + fmt(x.guo) : h('span', { class: 'muted' }, '—')));
+        h('td', { class: 'small' }, fmt(x.at)), h('td', { class: 'small' }, x.guo ? '✨ ' + fmt(x.guo) : h('span', { class: 'muted' }, '—')), h('td', null, h('b', null, x.pts || 0)));
     })))) : h('div', { class: 'muted small' }, '還沒有人浮上地面');
   return h('div', { class: 'card col', style: { gap: '12px', padding: '18px 20px' } },
-    h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { class: 'grow' }, '🏅 領獎'), h('button', { class: 'btn primary guo-btn', onclick: function () { guoScan(reload); } }, '📷 掃 GUO 的球')),
-    h('div', { class: 'small muted' }, '浮上地面的學員：自動加到他小隊的團隊計分，備註寫是誰拿到的（工作人員、預覽不加分）。神秘獎：玩家找到你、出示 RUN REPORT 裡那顆球，你按「掃 GUO 的球」掃到就自動加分，他手機上的球會變成金球。改分數或換小隊後，按「重新同步計分」。'),
+    h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { class: 'grow' }, '🏅 領獎'), h('button', { class: 'btn primary guo-btn', onclick: function () { guoScan(reload); } }, '📷 掃開發者的球')),
+    h('div', { class: 'small muted' }, '分數先只在這裡統計，玩家看不到、也不會出現在團隊計分（避免為了分數趕快通關）。你按「公布並加到團隊計分」才會加進各小隊，備註寫是誰拿到的（工作人員、預覽不加分）。找到開發者：玩家出示 RUN REPORT 裡那顆球，你按「掃開發者的球」掃到就記下來，他手機上的球會變成金球。'),
+    h('div', { class: 'row wrap', style: { gap: '8px', alignItems: 'center' } }, h('span', { class: 'pill', style: { background: pub ? '#dcfce7' : '#fef3c7', color: pub ? '#166534' : '#92400e', padding: '3px 10px', borderRadius: '999px', fontSize: '13px' } }, pub ? '已公布：分數在團隊計分裡' : '還沒公布：只統計，大家看不到'), pubBtn),
     h('div', { class: 'row wrap', style: { gap: '14px', alignItems: 'flex-end' } },
       h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, '一般獎（每人）'), base),
-      h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, '神秘獎'), guo),
+      h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, '神秘獎（找到開發者）'), guo),
       h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, '名次加給：前幾名'), cnt)),
     rk,
-    h('div', { class: 'row wrap', style: { gap: '8px' } }, save, sync),
+    h('div', { class: 'row wrap', style: { gap: '8px' } }, save, pub ? sync : null),
     tbl);
 }
 
-/** 掃 GUO 的球：開相機讀球（Rift.qrdecode），或手動輸入 GUO-XXXX；讀到 → puzzle.guo → 全螢幕慶祝 */
+/** 掃開發者的球：開相機讀球（Rift.qrdecode），或手動輸入 GUO-XXXX；讀到 → puzzle.guo → 全螢幕慶祝 */
 function guoScan(reload) {
-  var ov = h('div', { class: 'guo-scan', role: 'dialog', 'aria-label': '掃 GUO 的球' });
+  var ov = h('div', { class: 'guo-scan', role: 'dialog', 'aria-label': '掃開發者的球' });
   ov.style.cssText = 'position:fixed;inset:0;z-index:2000;background:#000;color:#eff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:system-ui,-apple-system,"PingFang TC",sans-serif';
   var vid = h('video', { playsinline: 'true', muted: 'true', autoplay: 'true' }); vid.muted = true; vid.setAttribute('playsinline', '');
   vid.style.cssText = 'width:100%;height:100%;object-fit:cover;position:absolute;inset:0';
@@ -573,17 +582,16 @@ function guoScan(reload) {
   } else { msg.textContent = '這個瀏覽器不能用相機：請輸入 GUO-XXXX'; ring.style.display = 'none'; }
 }
 
-/** 掃到之後：全螢幕慶祝（煙火、名字、第幾位、加幾分），可以直接秀給他看 */
+/** 掃到之後：全螢幕慶祝（煙火、名字、第幾位找到開發者），可以直接秀給他看；不提分數 */
 function guoCelebrate(res, again, done) {
-  var ov = h('div', { class: 'guo-cele', role: 'dialog', 'aria-label': '神秘獎' });
+  var ov = h('div', { class: 'guo-cele', role: 'dialog', 'aria-label': '找到開發者' });
   ov.style.cssText = 'position:fixed;inset:0;z-index:2100;background:radial-gradient(circle at 50% 40%,#3a2a08,#0a0600 70%);color:#fff3cf;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:20px;font-family:system-ui,-apple-system,"PingFang TC",sans-serif';
   var cv = h('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
   ov.appendChild(cv);
   var big = function (t, fs, col) { var d = h('div', null, t); d.style.cssText = 'position:relative;font-size:' + fs + ';color:' + (col || '#fff3cf') + ';line-height:1.3'; ov.appendChild(d); return d; };
-  big(res.already ? '已經領過了' : '找到造物者了！', 'clamp(18px,3.5vw,30px)', '#ffd76a');
+  big(res.already ? '已經找到過了' : '找到開發者了！', 'clamp(18px,3.5vw,30px)', '#ffd76a');
   big(res.name || (res.preview ? '你自己（預覽）' : ''), 'clamp(40px,10vw,96px)').style.fontWeight = '700';
-  if (res.gn) big('第 ' + res.gn + ' 位找到 GUO 的人', 'clamp(16px,3vw,26px)');
-  big(res.preview ? '（預覽：不計分）' : res.guo ? '神秘獎 +' + res.guo + ' 分 → ' + res.team : '（' + (res.kind === 'worker' ? '工作人員' : '沒有小隊') + '：不加分）', 'clamp(15px,2.6vw,22px)', '#e8d3a0');
+  if (res.gn) big('第 ' + res.gn + ' 位找到開發者的人', 'clamp(16px,3vw,26px)');   // 不顯示分數（Daniel 12/08：這個畫面會秀給玩家看）
   if (res.already) big('第一次是 ' + fmt(res.at), '14px', '#b9a477');
   var row = h('div', { class: 'row', style: { gap: '10px', marginTop: '18px', position: 'relative' } },
     h('button', { class: 'btn primary', onclick: function () { end(); again(); } }, '繼續掃描'),
