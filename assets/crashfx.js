@@ -4,6 +4,7 @@
  *   學員端點下去會「壞掉」約 3 秒（每次隨機一種），之後自動恢復原狀；工作人員端只是文字。
  *   雜訊閃爍、頁面一張張被清空、錯誤視窗一直跳、藍色當機畫面。
  *   冷卻 1 分鐘（存在手機上，重新整理也算），避免活動中被一直點。
+ *   隱藏解謎第 8 關以後（12/08）：學員、工作人員點下去是保護程式，跑完不恢復，掉進邊界夾層（puzzle.js、rift.js）。
  *   手機設定「減少動態效果」時只用不閃爍的兩種。
  * 全部只動畫面上的樣式，不碰資料；跑完把加上去的東西拿掉。
  *
@@ -104,6 +105,12 @@ var CrashFx = (function () {
     o = o || {};
     var f = el('footer', 'app-copy');
     var txt = '© 2026 Daniel GUO';
+    if (o.gold) f.classList.add('rf-gold');   // 浮上地面之後：版權變金色
+    if (o.puzzle) {   // 隱藏解謎第 8 關以後（學員、工作人員都可以）：保護程式 → 邊界夾層；浮上來以後再點＝再看一次短片（puzzle.js）
+      var pb = el('button', 'app-copy-btn', txt); pb.type = 'button';
+      pb.addEventListener('click', function () { if (!running) o.puzzle(); });
+      f.appendChild(pb); return f;
+    }
     if (side !== 'student' || !(o.crash || o.first)) { f.textContent = txt; return f; }
     var b = el('button', 'app-copy-btn', txt);
     b.type = 'button';

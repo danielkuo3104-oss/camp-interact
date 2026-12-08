@@ -21,13 +21,28 @@ var Puzzle = (function () {
      IMG = 'assets/puzzle/';
 
   function init(o) { E = o; }
-  function on() { return !!(E && E.state); }
+  function on() { return !!(E && E.state && !E.state.off); }   // off：解謎關了、只開營期結束後的短片（只有版權能點）
   function stage() { return on() ? E.state.stage || 0 : 0; }
   function setStage(s) { if (on() && s > E.state.stage) { E.state.stage = s; if (E.changed) E.changed(); } }
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function call(kind, data) {
-    return op('puzzle.' + kind, { camp: E.camp, data: Object.assign({ side: E.side }, data || {}) }).then(rn);
+    return op('puzzle.' + kind, { camp: E.camp, data: Object.assign({ side: E.side }, track(), data || {}) }).then(rn);
   }
+
+  /* ---------------- 紀錄（12/08，RUN REPORT 用）----------------
+   *   play：各世界實際遊玩秒數（解謎畫面開著、頁面看得到、2 分鐘內有碰畫面才算）；miss：點錯（中世紀找鑰匙、科技找 bug）；seam：邊界夾層統計。
+   *   都是這支手機的累計值，跟著每次 puzzle.* 一起送，後端取較大的。 */
+  var curW = '', lastAct = 0;
+  function jget(k) { try { return JSON.parse(lsGet(k) || '{}') || {}; } catch (e) { return {}; } }
+  function bump(k, w, n) { if (!E || !E.camp) return; var o = jget(k); o[w] = (o[w] || 0) + (n == null ? 1 : n); lsSet(k, JSON.stringify(o)); }
+  function track() { var o = {}, p = jget('play'), m = jget('miss'), sm = jget('seam'); if (Object.keys(p).length) o.play = p; if (Object.keys(m).length) o.miss = m; if (Object.keys(sm).length) o.seam = sm; return o; }
+  function miss(w) { bump('miss', w); }
+  ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { lastAct = Date.now(); }, true); });
+  setInterval(function () {
+    if (!curW || !E || document.hidden || Date.now() - lastAct > 120000) return;
+    if (curW !== 'seam' && !box) return;
+    bump('play', curW, 1);
+  }, 1000);
   /** 環的名字跟打字機一樣（Daniel 12/03）：繁星之環→星辰之環、元素之環→符石之環。後端還是舊名，前端統一換 */
   function rn(o) {
     if (typeof o === 'string') return o.replace(/繁星之環/g, '星辰之環').replace(/元素之環/g, '符石之環');
@@ -159,6 +174,7 @@ var Puzzle = (function () {
     if (ind && ind.cleanup) ind.cleanup(); ind = null;
     if (tch && tch.cleanup) tch.cleanup(); tch = null;
     if (box) { box.remove(); box = null; document.documentElement.classList.remove('pz-open'); }
+    if (curW !== 'seam') curW = '';
     var f = onShut; onShut = null; if (f) f();
   }
   /** 右上 ✕：先問一下（誤點就得重新進來，Daniel 12/03） */
@@ -198,6 +214,7 @@ var Puzzle = (function () {
     [].slice.call(box.children).forEach(function (c) { if (!c.classList.contains('pz-close')) c.remove(); });
     if (v.stage === 7 && lsGet('fin') === 'pending' && v.tech) { v.stage = 8; v.tech.fin = true; fnSend(); }   // 看完了但後端還沒記到：一樣算第 8 關
     if (v.stage < 7) lsSet('fin', '');
+    curW = v.stage >= 8 ? '' : v.stage === 7 ? 'tech' : v.stage === 6 ? 'gear' : v.stage >= 4 ? 'rune' : 'star';   // 遊玩秒數記在「正在破的那個世界」（回去看舊世界也算這一關的時間；虛無之地不算）
     if (v.stage >= 8 && mode === 'void') { box.className = 'pz-lobby pz-tech pz-void'; voidRoom(v, first); return; }
     if (v.stage >= 8 && !purging) {   // 看完最後一關：任何入口都先進原本的世界，看著它被重置，再被丟到虛無之地（Daniel 12/07）
       var wm = mode || 'rural';
@@ -279,6 +296,7 @@ var Puzzle = (function () {
       var px = x * L.w, py = y * L.h, pad = 14, hit = null;
       spots.forEach(function (r) { if (!hit && px >= r[0] - pad && px <= r[0] + r[2] + pad && py >= r[1] - pad && py <= r[1] + r[3] + pad) hit = r; });
       if (!hit) {   // 沒中：淡淡的鉛筆圈一下就消失
+        miss('star');
         var m = el('i', 'pz-mark pz-erase'); m.style.left = (x * 100) + '%'; m.style.top = (y * 100) + '%';
         wrap.appendChild(m); setTimeout(function () { m.remove(); }, 650);
         return;
@@ -620,7 +638,7 @@ var Puzzle = (function () {
     var r = med.stg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
     var tp = el('i', 'pz-seek'); tp.style.left = pct(x); tp.style.top = pct(y); med.stg.appendChild(tp); setTimeout(function () { tp.remove(); }, 800);
-    var k = findAt(med.v, 'scene', x, y); if (!k) return;
+    var k = findAt(med.v, 'scene', x, y); if (!k) { miss('rune'); return; }
     takeKey(med.v, k);
     send({ in: 'scene', x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
     found(k, x, y);
@@ -2615,7 +2633,7 @@ var Puzzle = (function () {
           tone(1320, 160, 'sine', 0.03);
           say([[ol(S.bonus[bx].say, bx, true), 200, '', 45], [tCol('{dm:> [INFO]  anomaly.extra  (not counted)}'), 150]]);
           if ((T.bonus || []).indexOf(bx) < 0) { T.bonus = (T.bonus || []).concat([bx]); tsend({ act: 'bug', w: w, id: bx }); }
-        }
+        } else if (!hit.length) miss('tech');   // 什麼都沒點到：點錯（RUN REPORT）
       };
       function found(id) {
         have.push(id); var n = have.length, now = performance.now();
@@ -2974,5 +2992,65 @@ var Puzzle = (function () {
     return o;
   }
 
-  return { init: init, decorate: decorate, tap: tap, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
+  /* ---------------- 邊界夾層 → 浮上地面（12/08） ----------------
+   *   頁尾「© 2026 Daniel GUO」：第 8 關（虛無之地）點下去 → 保護程式（假當機）→ 這次沒有恢復，掉進邊界夾層（Rift.seam）
+   *   → DANIEL 六個字母都亮、推開門 → puzzle.seam act=surface（第 9 關）→ 浮上地面（Rift.surface）→ RUN REPORT。
+   *   第 9 關以後、或營期結束後的短片彩蛋（eggs.film）：點版權直接看短片＋報告。 */
+  function copyMode() {
+    if (!E || !E.state || !window.Rift) return '';
+    var st = E.state.stage || 0;
+    if (!E.state.off && st === 8) return lsGet('surf') === 'pending' ? 'film' : 'seam';   // 走出去了但後端還沒記到：直接看短片（會再送一次）
+    if ((!E.state.off && st >= 9) || E.state.film) return 'film';
+    return '';
+  }
+  function copyright() {
+    var m = copyMode(); if (!m || busy) return false;
+    if (m === 'film') { film(true); return true; }
+    busy = true;
+    var go = function () { busy = false; seamOpen(); };
+    if (window.CrashFx && CrashFx.run(null, true, go)) return true;
+    go(); return true;
+  }
+  function seamOpen() {
+    close(); curW = 'seam'; lastAct = Date.now();
+    var sm = jget('seam'); sm.runs = (sm.runs || 0) + 1; lsSet('seam', JSON.stringify(sm));
+    var flushT = null;
+    function save() { clearTimeout(flushT); flushT = setTimeout(function () { call('seam', { act: 'log' }).catch(function () {}); }, 4000); }
+    var r = Rift.seam({
+      stat: function (k, n) { bump('seam', k, n); if (k === 'trips') save(); },
+      best: function (n) { var o = jget('seam'); if (n > (o.best || 0)) { o.best = n; lsSet('seam', JSON.stringify(o)); } },
+      leave: function () { curW = ''; clearTimeout(flushT); call('seam', { act: 'log' }).catch(function () {}); },
+      done: function () { clearTimeout(flushT); curW = ''; surfaceSend(); film(false); setTimeout(function () { r.close(); }, 60); }
+    });
+    return r;
+  }
+  var rpP = null;
+  /** 第 9 關送到後端（失敗重試，跟最後一關一樣先記在手機上） */
+  function surfaceSend() {
+    lsSet('surf', 'pending');
+    function once(k) {
+      var sm = jget('seam'); sm.best = 6;   // 六個字母都亮了才會走到這裡（手機不能存東西時也要送得出去）
+      return call('seam', { act: 'surface', seam: sm }).then(function (res) {
+        lsSet('surf', ''); if (res && res.view) setStage(res.view.stage);
+        return res && res.report;
+      }, function (e) { if (k < 3) return new Promise(function (r) { setTimeout(r, 3000); }).then(function () { return once(k + 1); }); throw e; });
+    }
+    return (rpP = once(0));
+  }
+  /** 浮上地面的短片＋RUN REPORT；replay＝從版權再看一次（可以略過） */
+  function film(replay) {
+    close();
+    var rep = replay ? call('seam', { act: 'report' }).then(function (r) { return r && r.report; }) : rpP;
+    if (replay && lsGet('surf') === 'pending') rep = surfaceSend();
+    return Rift.surface({
+      report: rep, side: E.side, replay: replay,
+      prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
+      ground: function () { return document.getElementById('root'); },
+      gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
+    });
+  }
+  /** 頁尾版權：要不要是金色（浮上來的人） */
+  function golden() { return !!(on() && stage() >= 9); }
+
+  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, _seam: seamOpen, _film: film, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
 })();
