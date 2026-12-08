@@ -107,6 +107,7 @@ var Rift = (function () {
     '.rf-roll .big{font:18px ui-monospace,Menlo,monospace;letter-spacing:.14em;margin-top:30px}',
     '.rf-roll .w{margin:16px auto 0;max-width:80%}',
     '.rf-roll .w b{display:block;font-size:15px;letter-spacing:.1em;font-weight:500}',
+    '.rf-roll .w.warn{margin-top:6px}.rf-roll .w.warn b{color:#ff7b7b;font:12px ui-monospace,Menlo,monospace;letter-spacing:.12em}.rf-roll .w.warn span{color:#f9a}',
     '.rf-roll .w span{display:block;font-size:12px;color:#9cc;line-height:1.6}',
     '.rf-roll .w i{display:block;font:normal 10.5px ui-monospace,Menlo,monospace;color:#5fd}',
     '.rf-roll .tot{font:12px ui-monospace,Menlo,monospace;color:#bff;line-height:1.8;margin-top:8px}',
@@ -357,12 +358,26 @@ var Rift = (function () {
       if (S.lap.push > 0) { var pu = Math.min(1, S.lap.push / PUSH); quad([[-0.5 * pu, FL, dz + 0.01], [0.5 * pu, FL, dz + 0.01], [0.5 * pu, 1.1, dz + 0.01], [-0.5 * pu, 1.1, dz + 0.01]], open ? '#fff3c4' : '#dff', 0.25 + 0.6 * pu); }
       // 門上的三顆星連成一線：少年走到邊界看到的「三星連線之門」（Daniel 12/08）
       var STC = open ? '#ffd76a' : '#9ff', stw = 0.55 + 0.45 * Math.sin(t * 2.2);
-      [[-0.27, 0.36], [0, 0.58], [0.27, 0.8]].forEach(function (q, i) {
+      [[0, 0.3], [0, 0.56], [0, 0.82]].forEach(function (q, i) {   // 鉛直一線
         var r = 0.11, al = open ? 0.95 : 0.45 + 0.35 * (RED ? 1 : Math.max(0, Math.sin(t * 1.6 + i * 1.1)));
         seg([q[0] - r, q[1], dz - 0.01], [q[0] + r, q[1], dz - 0.01], STC, 2, al); seg([q[0], q[1] - r, dz - 0.01], [q[0], q[1] + r, dz - 0.01], STC, 2, al);
         seg([q[0] - r * 0.45, q[1] - r * 0.45, dz - 0.01], [q[0] + r * 0.45, q[1] + r * 0.45, dz - 0.01], STC, 1, al * 0.7); seg([q[0] - r * 0.45, q[1] + r * 0.45, dz - 0.01], [q[0] + r * 0.45, q[1] - r * 0.45, dz - 0.01], STC, 1, al * 0.7);
       });
-      seg([-0.4, 0.26, dz - 0.012], [0.4, 0.9, dz - 0.012], STC, 1, open ? 0.6 : 0.18 * stw);
+      seg([0, 0.14, dz - 0.012], [0, 0.98, dz - 0.012], STC, 1, open ? 0.6 : 0.18 * stw);
+      // 六個字母都亮、快到門口：一個人形的光走在前面，帶你穿過去（那是少年 2006305；Daniel 12/08）
+      if (open && !RED) {
+        var gk = cl((S.p - (L - 16)) / 4, 0, 1) * (1 - cl((S.p - (L - 2.2)) / 1.2, 0, 1)), gz = Math.min(L - 0.25, S.p + 3.2 + (S.exit ? (performance.now() - S.exit) / 500 : 0));
+        if (gk > 0.02) {
+          if (!S.guide) { S.guide = 1; log('w', '[SYS] unindexed light · peer=2006305?', '是他。走在前面'); }
+          var gc = '#fff3d0', gb = 0.03 * Math.sin(t * 2.4), ga = gk * (0.75 + 0.25 * Math.sin(t * 3.1));
+          quad([[-0.22, -1, gz + 0.05], [0.22, -1, gz + 0.05], [0.22, 0.62, gz + 0.05], [-0.22, 0.62, gz + 0.05]], gc, 0.08 * gk);
+          var hd = []; for (var hi = 0; hi < 10; hi++) { var ha = hi / 10 * Math.PI * 2; hd.push([Math.cos(ha) * 0.1, 0.5 + gb + Math.sin(ha) * 0.11, gz]); }
+          hd.forEach(function (p0, i3) { seg(p0, hd[(i3 + 1) % hd.length], gc, 2, ga); });
+          [[[0, 0.38 + gb, gz], [0, -0.25, gz]], [[0, -0.25, gz], [-0.1, -1, gz]], [[0, -0.25, gz], [0.1, -1, gz]],
+           [[0, 0.28 + gb, gz], [-0.26, -0.05 + gb, gz]], [[0, 0.28 + gb, gz], [0.24, 0.1 + gb * 2, gz]]
+          ].forEach(function (s2) { seg(s2[0], s2[1], gc, 2.5, ga); seg(s2[0], s2[1], '#ffd76a', 6, ga * 0.25); });
+        }
+      }
       var plate = open ? '© 2026 Daniel GUO' : a === 'door' ? 'OBJ-2006305' : 'OBJ-0000000';
       label(0, 1.35, dz - 0.05, plate, open ? '#ffd76a' : '#bff', 0.12);
       var ez = -1;
@@ -940,6 +955,7 @@ var Rift = (function () {
         '}',
         K('system.id') + '   <span class="r">(none)</span>',
         K('status   ') + '   <span class="r">CONTROLLED · guest</span>',
+        K('origin   ') + '   <span class="r">external  ⚠ 疑似外來入侵 · first contact ' + esc(fmt(T.t1) || '…') + '</span>',
         '<span class="c">// 不在名單裡的人。重置不掉，也刪不掉。</span>',
         '<span class="c">// 所以系統只能在你旁邊，留一行注記。</span>'
       ], box = q('rec'), i = 0;
@@ -982,7 +998,7 @@ var Rift = (function () {
       var play = r.play || {}, tot = 0; Object.keys(play).forEach(function (k) { tot += play[k] || 0; });
       var worlds = { '星辰': 4, '中世紀': 6, '工業': 7, '科技': 8 }, nw = 0; Object.keys(worlds).forEach(function (k) { if ((r.stage || 0) >= worlds[k]) nw++; });
       q('roll').innerHTML = '<div class="big">YOUR RUN</div><div class="h">' + esc(who.name) + ' · ' + esc(who.role) + '</div>' +
-        rows.map(function (x) { return '<div class="w"><i>' + fmt(x[0]) + '</i><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></div>'; }).join('') +
+        rows.map(function (x) { return '<div class="w"><i>' + fmt(x[0]) + '</i><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></div>' + (x[0] === T.t1 && x[2] === '敲開「營」，讀到歡迎信' ? '<div class="w warn"><b>⚠ WARN · 疑似外來入侵</b><span>第一次進入世界 · origin=external · system.id (none)</span></div>' : ''); }).join('') +
         '<div class="h">TOTAL</div><div class="tot">' + (tot ? hm(tot) + '<br>' : '') + nw + ' 個世界 · ' + (r.bugs || 0) + ' 個 bug · ' + ((r.stage || 0) >= 9 ? '1 道屏障' : '走到 ' + esc(r.at || '')) + '<br>system.id (none)</div>';
     }
     buildRun();
@@ -1214,8 +1230,8 @@ var Rift = (function () {
     [187, [['w', '[GC] residue lighthouse.gear … failed'], ['d', '  # 燈塔裡的齒輪，是那一輪留下來的']]],
     [240, [['e', '[HUNT] R-0312 fragments scattered · hunt.load 40%'], ['d', '  # 大部分的力氣，都拿去追她了']]],
     [302, [['y', '[GEN] 2006305 → role=少年'], ['w', '[EVENT] 雙魚之夜 · fragment R-0312 found'], ['d', '  # 他們不是在逃。他們在找門']]],
-    [303, [['e', '[EVENT] subject 少年 reached 三星連線之門 → recycled, memory cleared'], ['d', '  # 他碰到了，所以被回收']]],
-    [304, [['w', '[PATCH] seams ×3 left in STAR / RUNE / GEAR · unresolved'], ['d', '  # 每一輪他都會忘記，可是縫留下來了']]]
+    [303, [['y', '[EVENT] subject 少年 passed 三星連線之門 → seam exit'], ['e', '[DENY] exit blocked · class=generated → recycled, memory clear … partial'], ['d', '  # 他走過去了，可是他是代碼，出不去。從那之後，他開始記得']]],
+    [304, [['w', '[PATCH] seams ×3 left in STAR / RUNE / GEAR · unresolved'], ['d', '  # 縫是他留的。他記得的，一輪比一輪多']]]
   ];
   var ERAS = ['星辰', '符文', '動力', '科技'];
   function loops(o) {

@@ -2251,7 +2251,7 @@ var Puzzle = (function () {
   var TSAY = [
     ['...通了？訊號好差。', '別問我是誰。系統裡我只剩一個編號：2006305。', '這個世界是搭出來的。搭出來的東西，一定有 bug。', '我留了三道縫。座標給你，進去，把不對勁的地方找出來。', '找到一個，系統就鬆一點。找齊，屏障就擋不住你了。', '快。他們很快就會把我刪掉。'],
     ['……收到。那道縫垮了。', '訊號好一點了。我還在。', '再一道。'],
-    ['兩道了。我聽得到自己的聲音了。', '2006305 不是名字，是系統給我的編號。', '每一輪重置我都會忘記，可是縫留下來了。這一次，終於有人走進來。', '最後一道。快。'],
+    ['兩道了。我聽得到自己的聲音了。', '2006305 不是名字，是系統給我的編號。', '以前每一輪重置，我都會忘記。穿過那道門之後，有些東西開始留下來了。這一次，終於有人走進來。', '最後一道。快。'],
     ['三道縫都垮了。', '聽得清楚嗎？我終於可以好好說話了。謝謝你，旅人。', '屏障撐不了多久，系統很快就會發現。', '接下來的事……等我。']
   ];
   var TV_G = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&@▒░▓亂碼斷訊錯空無'.split('');
@@ -2398,9 +2398,13 @@ var Puzzle = (function () {
         '{dm:system.status}', '  loop_count = ' + TT_N.loops + '        {dm:# 迴圈已執行次數}', '@err', '@load', '@mem', '  uptime     = ∞', '  {dm:# TODO: 再這樣下去撐不到下一次重置}', '',
         '{dm:player.monitor}', '@name', '  watching  = ' + tSince(T.since), '  last_seen = just now', ''
       ];
-      (T.rows || []).forEach(function (r) { L.push('  [' + tTime(r[0]) + '] ' + r[1] + '  ✔'); });
-      L.push('  flag      = ABOVE_EXPECTED   {dm:# 比預期走得更近，持續觀察}', '', '{dm:log/incident_2006305}', '  subject   = 少年', '  event     = 抵達「三星連線之門」，碰到系統邊界', '  action    = 回收，記憶清除',
-        '  note      = 他在燈塔看到的齒輪，是上一輪動力時代的殘留', '              重置沒有清掉。原因不明', '  status    = unresolved       {dm:# TODO: 查}', '  {dm:# FIXME: debug 輸出忘了關}');
+      (T.rows || []).forEach(function (r) {
+        if (r[1] === '星辰 enter') {   // 第一次進入世界：底下是入侵警告（玩家是外部的人；Daniel 12/08）
+          L.push('  [' + tTime(r[0]) + '] world.enter  first contact  ✔', '  {rd:  ⚠ WARN  origin=external · system.id=(none)}  {dm:# 疑似外來入侵}');
+        } else L.push('  [' + tTime(r[0]) + '] ' + r[1] + '  ✔');
+      });
+      L.push('  flag      = ABOVE_EXPECTED   {dm:# 比預期走得更近，持續觀察}', '', '{dm:log/incident_2006305}', '  subject   = 少年', '  event     = 穿過「三星連線之門」，走出邊界夾層', '  result    = 出不去（class=generated，沙盒外沒有他的位置）', '  action    = 回收，記憶清除 … partial   {dm:# 沒洗乾淨}',
+        '  note      = 他在燈塔看到的齒輪，是上一輪動力時代的殘留', '              重置沒有清掉。原因不明', '  status    = 變異中：記憶殘留逐輪累積   {dm:# 他開始記得了}', '  todo      = unresolved       {dm:# TODO: 查}', '  {dm:# FIXME: debug 輸出忘了關}');
       var nums = {};
       L.forEach(function (s, k) {
         put(s === '@err' ? '  errors     = <b class="t-num" data-n="err">3</b>        ' + tCol('{dm:# 累積錯誤，還在增加}') :
@@ -2777,7 +2781,9 @@ var Puzzle = (function () {
     await talk('ali', '他打開了門。我一走出去，就碎了。');
     await talk('ali', '雙魚那一晚，我們不是在逃。他找到了我的一小片。我們在找門。');
     await s('err', '[HUNT] lock 81%', 300); await s('warn', '[WARN] system load 97%  # 快撐不住了', 300); io.load({ hunt: 91, patch: 1, trace: 3, gc: 2 });
-    await talk('ali', '三顆星連成一線的地方，有一道門。他碰到了，所以被回收。');
+    await talk('ali', '三顆星連成一線的地方，有一道門。他走過去了。');
+    await talk('ali', '可是他是被寫出來的。外面沒有他的位置，他又被拉了回來。');
+    await talk('ali', '從那之後，他一輪一輪地變了。開始記得。'); 
     await talk('ali', '你看，光是追我，他們就快用光了。');
     await s('err', '[HUNT] lock 94%', 200);
     await talk('ali', '記住：重置的那一刻，邊界不會檢查。', 300);
