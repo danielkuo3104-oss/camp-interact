@@ -953,7 +953,7 @@ var Rift = (function () {
       if (!r) { rp.innerHTML = '<div class="t">RUN REPORT</div><div class="wait">連線不穩，報告晚點再看<br>（之後點頁尾的版權就能再打開）</div>' + acts; bindActs(rp); return; }
       var play = r.play || {}, tot = 0; Object.keys(play).forEach(function (k) { tot += play[k] || 0; });
       var hTime = tot ? (tot >= 3600 ? Math.floor(tot / 3600) + 'h ' + Math.round(tot % 3600 / 60) + 'm' : Math.round(tot / 60) + 'm') : '—';
-      var rk = r.kind === 'worker' ? '工作人員' : r.kind === 'root' ? '預覽' : '學員';
+      var rk = r.kind === 'root' ? '預覽' : '全營';   // 學員、工作人員合併算
       var mid = r.stage >= 9 && r.rank ? '<div><b>#' + r.rank + '</b><span>' + rk + '第 ' + r.rank + ' 位浮上來</span></div>' : '<div><b>' + (r.prog || 0) + '%</b><span>走到' + esc(r.at || '') + (r.stage >= 9 ? '' : ' · 還沒浮上來') + '</span></div>';
       var note = r.replaying ? '<div class="who" style="color:#ffd76a">重玩中（第 ' + (r.replays || 1) + ' 次）· 這份報告是第一次的紀錄，重玩不列入結算</div>' : r.replays ? '<div class="who" style="color:#9bb">重新啟動過 ' + r.replays + ' 次 · 報告以第一次為準</div>' : '';
       rp.innerHTML = '<div class="t">RUN REPORT</div><div class="who">' + esc(r.name) + ' · ' + esc(r.role) + '</div>' + note +

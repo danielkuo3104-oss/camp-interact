@@ -473,7 +473,7 @@ A.views.eggs = function (m) {
   load();
 };
 
-/** RUN REPORT 的預估時間（分鐘）：同身分不到 3 人時，用這個當標準 */
+/** RUN REPORT 的預估時間（分鐘）：全營不到 3 人時，用這個當標準 */
 function estCard(est) {
   var W = [['star', '星辰'], ['rune', '中世紀'], ['gear', '工業'], ['tech', '科技'], ['seam', '邊界夾層']], ins = {};
   var row = h('div', { class: 'row wrap', style: { gap: '10px' } }, W.map(function (w) {
@@ -487,7 +487,7 @@ function estCard(est) {
   } }, '儲存');
   return h('div', { class: 'col', style: { gap: '6px', borderTop: '1px solid var(--line, #eee)', paddingTop: '12px' } },
     h('b', null, 'RUN REPORT 預估時間（分鐘）'),
-    h('div', { class: 'small muted' }, '同一身分（學員／工作人員）浮上來的不到 3 人時，報告的「速度」用這裡當標準；人多了就改跟大家比。1～1440 分鐘。'),
+    h('div', { class: 'small muted' }, '全營（學員＋工作人員合併）浮上來的不到 3 人時，報告的「速度」用這裡當標準；人多了就改跟大家比。1～1440 分鐘。'),
     h('div', { class: 'row wrap', style: { gap: '10px', alignItems: 'flex-end' } }, row, save));
 }
 
