@@ -483,7 +483,7 @@ function campRunCard(rr) {
   return h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
     h('b', null, '📽 全營 RUN REPORT'),
     h('div', { class: 'small muted' }, '學員＋工作人員合併：浮上來的順序、全營平均五角圖、各世界平均時間、走到哪裡的人數。營隊最後一晚可以投影（按「全螢幕」）。'),
-    h('div', null, '走進隱藏世界 ', h('b', null, n), ' 人，浮上地面 ', h('b', null, fin), ' 人'),
+    rr ? h('div', null, '走進隱藏世界 ', h('b', null, n), ' 人，浮上地面 ', h('b', null, fin), ' 人') : h('div', { class: 'small', style: { color: '#b45309' } }, '⚠️ 後端還沒更新：請把最新的 Eggs.gs、Puzzle.gs 貼到 Apps Script，再「管理部署作業 → 新版本」，這裡才會有全營統計。'),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn primary', onclick: function () { if (window.Rift && Rift.campBoard) Rift.campBoard(rr); else toast('rift.js 沒有載入'); } }, '📽 打開全營 RUN REPORT')),
     h('details', null, h('summary', { class: 'small' }, 'qrcode() 預覽（GUO 最後一步的碼，設計中）'),
       h('div', { class: 'col', style: { gap: '8px', marginTop: '8px' } }, h('div', { class: 'small muted' }, '黑底綠色的粒子球，像 QR code 但其實不是；同一個碼長得一樣。掃描／驗證等 GUO 設計好再接。'), qin, qbox)));
