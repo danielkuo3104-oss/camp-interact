@@ -355,6 +355,14 @@ var Rift = (function () {
       [[[-0.5, FL, dz], [-0.5, 1.1, dz]], [[0.5, FL, dz], [0.5, 1.1, dz]], [[-0.5, 1.1, dz], [0.5, 1.1, dz]]].forEach(function (s) { seg(s[0], s[1], dc, 2); });
       quad([[-0.5, FL, dz + 0.02], [0.5, FL, dz + 0.02], [0.5, 1.1, dz + 0.02], [-0.5, 1.1, dz + 0.02]], open ? '#fff' : '#012', open ? 0.5 + 0.3 * Math.sin(t * 3) : 0.8);
       if (S.lap.push > 0) { var pu = Math.min(1, S.lap.push / PUSH); quad([[-0.5 * pu, FL, dz + 0.01], [0.5 * pu, FL, dz + 0.01], [0.5 * pu, 1.1, dz + 0.01], [-0.5 * pu, 1.1, dz + 0.01]], open ? '#fff3c4' : '#dff', 0.25 + 0.6 * pu); }
+      // 門上的三顆星連成一線：少年走到邊界看到的「三星連線之門」（Daniel 12/08）
+      var STC = open ? '#ffd76a' : '#9ff', stw = 0.55 + 0.45 * Math.sin(t * 2.2);
+      [[-0.27, 0.36], [0, 0.58], [0.27, 0.8]].forEach(function (q, i) {
+        var r = 0.11, al = open ? 0.95 : 0.45 + 0.35 * (RED ? 1 : Math.max(0, Math.sin(t * 1.6 + i * 1.1)));
+        seg([q[0] - r, q[1], dz - 0.01], [q[0] + r, q[1], dz - 0.01], STC, 2, al); seg([q[0], q[1] - r, dz - 0.01], [q[0], q[1] + r, dz - 0.01], STC, 2, al);
+        seg([q[0] - r * 0.45, q[1] - r * 0.45, dz - 0.01], [q[0] + r * 0.45, q[1] + r * 0.45, dz - 0.01], STC, 1, al * 0.7); seg([q[0] - r * 0.45, q[1] + r * 0.45, dz - 0.01], [q[0] + r * 0.45, q[1] - r * 0.45, dz - 0.01], STC, 1, al * 0.7);
+      });
+      seg([-0.4, 0.26, dz - 0.012], [0.4, 0.9, dz - 0.012], STC, 1, open ? 0.6 : 0.18 * stw);
       var plate = open ? '© 2026 Daniel GUO' : a === 'door' ? 'OBJ-2006305' : 'OBJ-0000000';
       label(0, 1.35, dz - 0.05, plate, open ? '#ffd76a' : '#bff', 0.12);
       var ez = -1;
