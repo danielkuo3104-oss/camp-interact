@@ -12,7 +12,7 @@
  *   中世紀後半（Daniel 11/27）：轉盤分裂吐提示、浮石飛走、出現影子 → 暗 → 翻面＝光 → 光束照山 3 秒＝地 → 水鑰匙滴在巨木 3 秒＝木；
  *         每把鑰匙都有英文藝術字（要取的字母淡淡發光），集齊八把打開捲軸，字母飄出來排成暗號。
  *   工業入口：過關後按登出是假登出（app.js 倒數 30 秒），姓名欄輸入暗號按登入 → Puzzle.code（後端判斷）。
- *   工業（12/02）：小鎮一天 10 分鐘、打字機歡迎紙 → 三枚環（田園雙魚印記、中世紀河面金光、工業午夜的齒輪招牌）→ 照拿到的順序組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶（見下面「工業」那段）。
+ *   工業（12/02）：小鎮一天 10 分鐘、打字機歡迎紙 → 三枚環（田園雙魚印記、中世紀河面金光、工業午夜的齒輪招牌）→ 照大中小組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶（見下面「工業」那段）。
  */
 var Puzzle = (function () {
   var E = null;            // { camp, side, preview, state: {stage, page}, changed() }
@@ -20,7 +20,7 @@ var Puzzle = (function () {
   var GAP = 1000, NEED = 7, LOCK = 5,   // LOCK：解開中世紀（第 5 關）以後才有假登出。敲「營」回田園一直都可以（Daniel 11/30：入口都要保留）
      IMG = 'assets/puzzle/';
 
-  function init(o) { E = o; }
+  function init(o) { E = o; if (on()) flushOut(); }
   function on() { return !!(E && E.state && !E.state.off); }   // off：解謎關了、只開營期結束後的短片（只有版權能點）
   function stage() { return on() ? E.state.stage || 0 : 0; }
   function setStage(s) { if (on() && s > E.state.stage) { E.state.stage = s; if (E.changed) E.changed(); } }
@@ -76,7 +76,7 @@ var Puzzle = (function () {
     if (n > NEED) { if (!quiet) toast('也沒要你敲那麼多下……剛剛好就好。'); return; }   // 瘋狂點的人：提醒不是越多越好（Daniel 12/01）
     busy = true;
     if (mark) mark.classList.add('pz-break');
-    call('knock').then(function (v) {
+    after(function () { return call('knock'); }).then(function (v) {   // 排在還沒送出的鑰匙後面
       busy = false;
       if (mark) mark.classList.remove('pz-crack', 'pz-break');
       setStage(v.stage);
@@ -88,7 +88,25 @@ var Puzzle = (function () {
    * 手機上直接判斷、鑰匙馬上浮出來；puzzle.seek 排隊在背景送（機關輪、重新整理畫面都排在它後面，進度才不會亂） */
   var sq = Promise.resolve(), asking = {};
   function after(fn) { var p = sq.then(fn); sq = p.catch(function () {}); return p; }
-  function send(data) { return after(function () { return call('seek', data); }).catch(function (e) { if (!/沒有反應/.test(e.message)) toast(e.message, true); }); }
+  function send(data) { return outbox('seek', data).catch(function (e) { if (!/沒有反應/.test(e.message)) toast(e.message, true); }); }
+  /* 送出匣（Daniel 12/08：鑰匙浮出來沒點、就切換頁面，鑰匙不見）：
+   *   找到鑰匙的 seek／later 先記在手機上（ia_pz_out_<營隊>），後端收到（或明確說沒有反應）才刪；
+   *   沒送到（斷線、頁面被關掉、App 重新整理）的，下次 init 排在最前面補送，之後的 view 一定排在它後面 */
+  var outMem = {};
+  function outList() { try { return JSON.parse(lsGet('out') || '[]') || []; } catch (e) { return []; } }
+  function outDrop(id) { lsSet('out', JSON.stringify(outList().filter(function (q) { return q.id !== id; }))); }
+  function outRun(q) {
+    if (outMem[q.id]) return outMem[q.id];
+    var p = outMem[q.id] = after(function () { return call(q.kind, q.data); }).then(function (res) { outDrop(q.id); delete outMem[q.id]; if (q.kind === 'seek' && res && res.hit) gotKey(res.hit); return res; },
+      function (e) { delete outMem[q.id]; if (/沒有反應/.test(e.message)) outDrop(q.id); throw e; });
+    return p;
+  }
+  function outbox(kind, data) {
+    var q = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: kind, data: data };
+    lsSet('out', JSON.stringify(outList().concat([q]).slice(-20)));
+    return outRun(q);
+  }
+  function flushOut() { outList().forEach(function (q) { outRun(q).catch(function () {}); }); }
   function haveKey(id) { return on() && (E.state.keys || []).indexOf(id) >= 0; }
   function gotKey(id) { if (!on() || haveKey(id)) return; E.state.keys = (E.state.keys || []).concat([id]); }
   /** 在 where 點了 (x, y)（那張圖的 0～1）：有沒有點到還沒找到的鑰匙（距離換成以寬為單位，和後端 pzMedFind_ 一樣） */
@@ -789,7 +807,7 @@ var Puzzle = (function () {
   function gain(c, x, y, noReveal) {
     var cur = med, M = cur.M;
     if ((M.later || []).indexOf(c.id) < 0) M.later = (M.later || []).concat([c.id]);
-    after(function () { return call('later', { k: c.id }); }).then(function (res) {
+    outbox('later', { k: c.id }).then(function (res) {
       var nm = res && res.view && res.view.med; if (nm && nm.spell) cur.M.spell = nm.spell;   // 集齊八把：排序答案
     }, function (e) { if (!/沒有反應/.test(e.message)) toast(e.message, true); });
     drawTray(noReveal ? null : c.id);
@@ -1362,7 +1380,7 @@ var Puzzle = (function () {
    *   小鎮：六個時段的底圖疊著、照每個人自己的鐘（一天 10 分鐘，存在手機）淡入淡出；鐘樓的指針跟著走，點鐘樓會報時；火車每 24 秒過橋（午夜沒有）
    *   打字機歡迎紙：第一次進來打字（一個字一個字、微微頓點，一行滿了回到前面、紙往上），打到「只是……」停下；
    *         剩下的要自己往下拉，每經過一個環的提示阻力變大，拉到底再拉會彈回；收起來是角落的小打字機，之後點開直接看整張
-   *   三枚環：上方三格依拿到的順序放；集齊後飛出來四散漂浮，要照拿到的順序拖回轉盤（錯了就漂回原位，不說對錯）
+   *   三枚環：上方三格依拿到的順序放；集齊後飛出來四散漂浮，要照大、中、小拖回轉盤（錯了就彈回原位，不說對錯；Daniel 12/08）
    *   組好：轉盤變暗、浮出背景故事 → 銅雕地圖浮在轉盤中央（地圖開著不能轉）→ 點地標看傳說（浮雕穿插）
    *   轉盤：點一層飛到中間放大，沿圓周拖曳轉動（每 45 度一格、喀一聲）→ 中間「確認」送後端判斷（密碼只在後端）
    *   → 解開一則：地標變彩色、轉盤升起一片水晶；按住水晶播摩斯（震動＋閃光＋嗶聲） */
@@ -1708,7 +1726,7 @@ var Puzzle = (function () {
     }
   }
 
-  /* 組環（Daniel 12/03 重做）：先把兩半元素輪合起來，再照拿到的順序把三枚環放回轉盤。
+  /* 組環（Daniel 12/03 重做）：先把兩半元素輪合起來，再照大、中、小把三枚環放回轉盤（12/08 改）。
      轉盤的位置和大小跟之後的轉盤一樣，底下先浮出暗暗的轉盤輪廓；三枚環排在下方的托盤上 */
   var LAYER = { star: 0.98, rune: 0.571, rust: 0.333 }, LIDX = { star: 0, rune: 1, rust: 2 };
   function dialSize() { return Math.min(window.innerWidth * 0.9, window.innerHeight * 0.6, 560); }
@@ -1716,7 +1734,7 @@ var Puzzle = (function () {
   function assemble(cur) {
     if (cur.asm || cur.I.done) return;
     if (cur.tw) { cur.tw.timers.forEach(clearTimeout); cur.tw.lay.remove(); cur.tw = null; lsSet('tw', '1'); }
-    var I = cur.I, order = (I.rings || []).map(function (r) { return r.id; });
+    var I = cur.I, order = ['star', 'rune', 'rust'];   // 照大中小放（Daniel 12/08；原本是拿到的順序）
     var W = window.innerWidth, H = window.innerHeight, D = dialSize(), C = dialCenter();
     var lay = el('div', 'pz-asm'), base = el('div', 'pz-asm-base'), cap = el('div', 'pz-asm-cap');
     base.style.width = base.style.height = D + 'px'; base.style.left = C.x + 'px'; base.style.top = C.y + 'px';
