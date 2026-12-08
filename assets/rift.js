@@ -1756,7 +1756,7 @@ var Rift = (function () {
   function cameo(opt) {
     opt = opt || {};
     var KEY = opt.key || 'rf-buddy', cv = el('canvas', 'rf-cameo'), g = cv.getContext('2d'), DPR = Math.min(2, window.devicePixelRatio || 1), W = 1, H = 1, on = true, act = null, timer = 0, raf = 0;
-    cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;filter:drop-shadow(0 0 1.5px rgba(0,50,55,.6)) drop-shadow(0 2px 4px rgba(0,40,45,.25))';   // 淺色首頁上也看得清楚
+    cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;filter:drop-shadow(0 0 1.5px rgba(90,55,0,.55)) drop-shadow(0 2px 4px rgba(60,40,0,.25))';   // 淺色首頁上也看得清楚
     cv.setAttribute('aria-hidden', 'true');
     var hit = el('button', 'rf-cameo-hit'); hit.type = 'button'; hit.setAttribute('aria-label', '少年');
     hit.style.cssText = 'position:fixed;z-index:61;display:none;background:transparent;border:0;padding:0;margin:0;border-radius:40%;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation';
@@ -1859,14 +1859,14 @@ var Rift = (function () {
       if (k >= 1 || fleeK >= 1) { act = null; g.clearRect(0, 0, W, H); hit.style.display = 'none'; var gp = gap(); later(gp[0] + Math.random() * (gp[1] - gp[0])); return; }
       var p = a.f(a, k, t), h = a.h * (p.sc || 1), al = (p.al == null ? 1 : p.al) * (1 - fleeK);
       var hop = a.tap && !a.flee ? Math.max(0, Math.sin(cl((now - a.tap) / 450, 0, 1) * Math.PI)) * a.h * 0.3 : 0;
-      if (p.tr) { a.tr.push([p.x, p.y - h * 0.5, now]); a.tr = a.tr.filter(function (q) { return now - q[2] < 450; }); a.tr.forEach(function (q) { var x = 1 - (now - q[2]) / 450; g.fillStyle = 'rgba(120,255,225,' + (x * 0.35).toFixed(3) + ')'; g.beginPath(); g.arc(q[0], q[1], h * 0.08 * x + 1, 0, 7); g.fill(); }); }
+      if (p.tr) { a.tr.push([p.x, p.y - h * 0.5, now]); a.tr = a.tr.filter(function (q) { return now - q[2] < 450; }); a.tr.forEach(function (q) { var x = 1 - (now - q[2]) / 450; g.fillStyle = 'rgba(255,210,120,' + (x * 0.35).toFixed(3) + ')'; g.beginPath(); g.arc(q[0], q[1], h * 0.08 * x + 1, 0, 7); g.fill(); }); }
       g.save();
       g.translate(p.x, p.y - hop);
       if (p.pv === 'mid') { g.translate(0, -h / 2); g.rotate(p.r || 0); g.translate(0, h / 2); } else g.rotate(p.r || 0);
       if (p.sx != null) g.scale(Math.abs(p.sx) < 0.08 ? 0.08 : p.sx, 1);
       if (p.q) g.scale(1 + p.q, 1 - p.q);
       var wv = Math.max(p.wv || 0, a.tap && !a.flee ? cl((now - a.tap) / 200, 0, 1) * (1 - cl((now - a.tap - 1600) / 300, 0, 1)) : 0);
-      if (al > 0.01) ginger(g, 0, 0, h, al, false, p.sw == null ? null : p.sw, wv, t);
+      if (al > 0.01) ginger(g, 0, 0, h, al, true, p.sw == null ? null : p.sw, wv, t);
       var m = g.getTransform(), c0 = m.transformPoint(new DOMPoint(0, -h * 0.5)), hd = m.transformPoint(new DOMPoint(0, -h * 1.05));
       g.restore();
       // 可以點的那一塊跟著他（身體中間）
