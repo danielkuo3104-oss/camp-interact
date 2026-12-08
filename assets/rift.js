@@ -132,6 +132,20 @@ var Rift = (function () {
     '.rf-rp .sw button{background:transparent;border:1px solid rgba(80,255,230,.3);color:#8aa;font:10px ui-monospace,Menlo,monospace;padding:2px 6px;margin-left:4px;border-radius:3px}',
     '.rf-rp .sw button.on{color:#eff;border-color:rgba(80,255,230,.8);background:rgba(80,255,230,.12)}',
     '.rf-rp .acts{display:flex;gap:8px;justify-content:center;margin-top:12px}',
+    '.rf-loops{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 18px;box-sizing:border-box;background:#020406;color:#9fc}',
+    '.rf-loops .lp-k{font-size:11px;letter-spacing:.3em;color:#5a7}',
+    '.rf-loops .lp-n{font-size:56px;font-weight:700;color:#eff;letter-spacing:.06em;text-shadow:0 0 18px rgba(80,255,230,.35);font-variant-numeric:tabular-nums;line-height:1}',
+    '.rf-loops .lp-n.ev{color:#ffd76a;text-shadow:0 0 18px rgba(255,200,80,.45)}',
+    '.rf-loops .lp-era{display:flex;gap:6px}',
+    '.rf-loops .lp-era i{font-style:normal;font-size:12px;padding:3px 8px;border:1px solid #1d3a34;color:#3d6a60;border-radius:3px;transition:all .08s}',
+    '.rf-loops .lp-era i.on{border-color:#5fd;color:#eff;background:rgba(80,255,230,.14)}',
+    '.rf-loops .lp-era i.null{border-color:#f55;color:#fcc;background:rgba(255,60,60,.18)}',
+    '.rf-loops .lp-st{font-size:11.5px;color:#6a8;font-variant-numeric:tabular-nums}',
+    '.rf-loops .lp-log{width:100%;max-width:440px;height:42vh;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;font-size:12px;line-height:1.6;-webkit-mask-image:linear-gradient(transparent,#000 35%);mask-image:linear-gradient(transparent,#000 35%)}',
+    '.rf-loops .lp-log div{white-space:pre-wrap;word-break:break-all}',
+    '.rf-loops .lp-log .w{color:#ffd76a}.rf-loops .lp-log .e{color:#ff7b7b}.rf-loops .lp-log .d{color:#4f7a70}.rf-loops .lp-log .y{color:#9ff5e6}',
+    '.rf-loops .lp-skip{position:absolute;right:12px;bottom:16px;font-size:11px;color:#4f6f66}',
+    '.rf-loops .lp-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .9s}',
     '.rf-rp .wait{text-align:center;color:#7aa;padding:30px 0;font:12px ui-monospace,monospace}',
     '.rf-tip{position:absolute;z-index:12;pointer-events:none;background:#031015;border:1px solid rgba(80,255,230,.6);color:#eff;font:11px system-ui,"PingFang TC",sans-serif;padding:4px 7px;border-radius:3px;opacity:0;transition:opacity .15s;white-space:nowrap}'
   ].join('\n');
@@ -445,6 +459,7 @@ var Rift = (function () {
     }
     function exit() {
       S.done = true; S.exit = performance.now(); S.lap.push = PUSH;
+      unpush();
       log('w', '[ALERT] boundary breach · object YOU left seam_' + ('0' + S.depth).slice(-2), '你走出去了');
       q('bar').style.opacity = '0'; q('stats').style.opacity = '0'; q('timer').style.opacity = '0';
       swell();
@@ -509,7 +524,18 @@ var Rift = (function () {
       w.querySelector('.go').onclick = function (e) { e.stopPropagation(); close(); if (o.leave) o.leave(); };
     }
     q('x').onclick = function (e) { e.stopPropagation(); askLeave(); };
-    function close() { alive = false; X.kill(); if (cur === api) cur = null; }
+    // 手機返回鍵：先問要不要離開（Daniel 12/08）
+    var HS = { rfSeam: 1 }, popped = false;
+    try { history.pushState(HS, ''); } catch (e) {}
+    X.on(window, 'popstate', function () {
+      if (!alive) return;
+      popped = true;
+      if (S.exit) return;
+      try { history.pushState(HS, ''); popped = false; } catch (e) {}
+      askLeave();
+    });
+    function unpush() { if (popped) return; popped = true; try { if (history.state && history.state.rfSeam) history.back(); } catch (e) {} }
+    function close() { alive = false; X.kill(); if (cur === api) cur = null; unpush(); }
     var api = {
       close: close,
       _S: function () { return S; },
@@ -923,13 +949,14 @@ var Rift = (function () {
     function paint(rp, r) {
       var NS = 'http://www.w3.org/2000/svg';
       function sv(n, a, t) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; }
-      var acts = '<div class="acts">' + '<button type="button" class="rf-btn again">↺ 再看一次</button><button type="button" class="rf-btn pri done">回到首頁</button></div>';
+      var acts = '<div class="acts">' + '<button type="button" class="rf-btn again">' + (o.only ? '▶ 再看一次短片' : '↺ 再看一次') + '</button>' + (o.restart && r && r.stage >= 9 && !r.replaying ? '<button type="button" class="rf-btn restart">↻ 重新啟動</button>' : '') + '<button type="button" class="rf-btn pri done">' + (o.only ? '關閉' : '回到首頁') + '</button></div>';
       if (!r) { rp.innerHTML = '<div class="t">RUN REPORT</div><div class="wait">連線不穩，報告晚點再看<br>（之後點頁尾的版權就能再打開）</div>' + acts; bindActs(rp); return; }
       var play = r.play || {}, tot = 0; Object.keys(play).forEach(function (k) { tot += play[k] || 0; });
       var hTime = tot ? (tot >= 3600 ? Math.floor(tot / 3600) + 'h ' + Math.round(tot % 3600 / 60) + 'm' : Math.round(tot / 60) + 'm') : '—';
-      var rk = r.kind === 'worker' ? '工作人員' : r.kind === 'root' ? '預覽' : '學員';
+      var rk = r.kind === 'root' ? '預覽' : '全營';   // 學員、工作人員合併算
       var mid = r.stage >= 9 && r.rank ? '<div><b>#' + r.rank + '</b><span>' + rk + '第 ' + r.rank + ' 位浮上來</span></div>' : '<div><b>' + (r.prog || 0) + '%</b><span>走到' + esc(r.at || '') + (r.stage >= 9 ? '' : ' · 還沒浮上來') + '</span></div>';
-      rp.innerHTML = '<div class="t">RUN REPORT</div><div class="who">' + esc(r.name) + ' · ' + esc(r.role) + '</div>' +
+      var note = r.replaying ? '<div class="who" style="color:#ffd76a">重玩中（第 ' + (r.replays || 1) + ' 次）· 這份報告是第一次的紀錄，重玩不列入結算</div>' : r.replays ? '<div class="who" style="color:#9bb">重新啟動過 ' + r.replays + ' 次 · 報告以第一次為準</div>' : '';
+      rp.innerHTML = '<div class="t">RUN REPORT</div><div class="who">' + esc(r.name) + ' · ' + esc(r.role) + '</div>' + note +
         '<div class="hero"><div><b>' + hTime + '</b><span>實際遊玩時間</span></div>' + mid + '<div><b>' + (r.errTot || 0) + '</b><span>全部關卡出錯次數</span></div></div>' +
         '<h4>能力（0–100）</h4><div class="lg"><span><i style="border-color:' + CP + '"></i>' + esc(r.name || '你') + '</span><span><i style="border-color:' + CA + ';border-top-style:dashed"></i>全營平均</span></div>';
       var me = (r.ax || []).map(function (v) { return v == null ? null : v; }), av = (r.avg || []).map(function (v) { return v == null ? null : v; });
@@ -983,8 +1010,20 @@ var Rift = (function () {
     }
     function bindActs(rp) {
       var a = rp.querySelector('.again'), d = rp.querySelector('.done');
-      if (a) a.onclick = function () { close(); surface(Object.assign({}, o, { replay: true, report: RP || o.report })); };
+      if (a) a.onclick = function () { close(); surface(Object.assign({}, o, { replay: true, only: false, report: RP || o.report })); };
       if (d) d.onclick = function () { close(); };
+      var rs = rp.querySelector('.restart');
+      if (rs) rs.onclick = function () {
+        if (root.querySelector('.rf-leave')) return;
+        var w = el('div', 'rf-leave', '<div class="rf-card"><div>重新啟動？</div><div style="font-size:11.5px;color:#6a8">從第一關重新走一次。第一次的紀錄會留著，重玩不列入結算、不影響全營平均。</div><div class="msg" style="font-size:11.5px;color:#f99"></div><div class="row"><button type="button" class="rf-btn stay">取消</button><button type="button" class="rf-btn pri go">重新啟動</button></div></div>');
+        root.appendChild(w);
+        w.querySelector('.stay').onclick = function (e) { e.stopPropagation(); w.remove(); };
+        var go = w.querySelector('.go');
+        go.onclick = function (e) {
+          e.stopPropagation(); go.disabled = true; go.textContent = '重新啟動中…';
+          Promise.resolve(RP).then(o.restart).then(function () { close(); }, function (er) { go.disabled = false; go.textContent = '重新啟動'; w.querySelector('.msg').textContent = (er && er.message) || '沒有連上，再試一次'; });
+        };
+      };
     }
     // 時間軸
     var T0 = 0, run = false, SP = RED ? 2 : 1, cueI = 0, flipped = false, CR0 = 44, CR1 = 55.5, lastTick = 0, hidAt = 0, skyOn = false;
@@ -1070,6 +1109,10 @@ var Rift = (function () {
       if (AMB) { try { AMB.gn.gain.setTargetAtTime(0, AC.currentTime, 0.2); var os = AMB.oscs; setTimeout(function () { os.forEach(function (x) { try { x.stop(); } catch (e) {} }); }, 800); } catch (e) {} }
       X.kill(); if (o.close) o.close();
     }
+    var api = { close: close, _seek: function (s) { T0 = performance.now() - s * 1000 / SP; } };
+    Rift._surf = api;
+    // 只看報告（點版權、假當機之後）：不播短片，直接總覽（Daniel 12/08）
+    if (o.only) { stage.style.display = 'none'; root.style.background = '#02080b'; report(); return api; }
     // 開始：先在後面切到首頁，白光淡出
     if (o.prep) try { o.prep(); } catch (e) {}
     snd();
@@ -1077,10 +1120,99 @@ var Rift = (function () {
     setTimeout(function () { f0.style.transition = 'opacity 1.8s'; f0.style.opacity = '0'; }, 60);
     camAt(0);
     T0 = performance.now(); run = true; requestAnimationFrame(frame);
-    var api = { close: close, _seek: function (s) { T0 = performance.now() - s * 1000 / SP; } };
-    Rift._surf = api;
     return api;
   }
 
-  return { seam: seam, surface: surface, phone: PHONE, _cur: function () { return cur; }, _surf: null };
+
+  /* ================================================================ 重新啟動：快轉前面的 304 輪（Daniel 12/08） ================================================================ */
+  /**
+   * 系統把世界從 loop 0001 快轉到 0304：每一輪四個時代亮過去、寂滅之夜按下重來；
+   * 經過故事裡的事件會停一下（R-0312 進塔、老鐵匠打鑰匙、海邊那人變海豚、少年碰到三星之門被回收…），最後停在 loop 0305：你又進來了。
+   * o = { name }；回傳 Promise（播完或點一下略過）
+   */
+  var LOOP_EV = [
+    [1, [['y', '[SYS] world.init  Aetheria · eras=[星辰, 符文, 動力, 科技]'], ['d', '  on_end = reset   # 跑到科技結束就重來']]],
+    [2, [['e', '[RESET] 寂滅之夜 → loop 0002'], ['d', '  # 第一次按下重來。沒有人記得']]],
+    [13, [['w', '[WARN] residue R-0312 · class=era.star'], ['d', '  # 一行錯誤，把會發光的星空帶進了符文時代']]],
+    [29, [['e', '[QUARANTINE] R-0312 → tower'], ['d', '  # 刪不掉，就關進塔裡。窗外那個張開雙臂的女人，是她自己排的星星']]],
+    [71, [['w', '[WARN] reset leaves residue · errors 112'], ['d', '  # 重置開始清不乾淨']]],
+    [118, [['y', '[GEN] 2006305 → role=blacksmith（打鐵的老人）'], ['d', '  # 他替塔裡的女孩，打了一把鑰匙']]],
+    [119, [['e', '[ALERT] R-0312 escaped tower → shattered'], ['d', '  # 門開了。她一走出去，就碎了']]],
+    [186, [['w', '[EVENT] subject reached sea edge · saw world.boundary'], ['e', '[ACTION] convert subject → dolphin, drop into sea'], ['d', '  # 那時候系統還很強。沒有刪掉他，把他變成一隻海豚']]],
+    [187, [['w', '[GC] residue lighthouse.gear … failed'], ['d', '  # 燈塔裡的齒輪，是那一輪留下來的']]],
+    [240, [['e', '[HUNT] R-0312 fragments scattered · hunt.load 40%'], ['d', '  # 大部分的力氣，都拿去追她了']]],
+    [302, [['y', '[GEN] 2006305 → role=少年'], ['w', '[EVENT] 雙魚之夜 · fragment R-0312 found'], ['d', '  # 他們不是在逃。他們在找門']]],
+    [303, [['e', '[EVENT] subject 少年 reached 三星連線之門 → recycled, memory cleared'], ['d', '  # 他碰到了，所以被回收']]],
+    [304, [['w', '[PATCH] seams ×3 left in STAR / RUNE / GEAR · unresolved'], ['d', '  # 每一輪他都會忘記，可是縫留下來了']]]
+  ];
+  var ERAS = ['星辰', '符文', '動力', '科技'];
+  function loops(o) {
+    o = o || {};
+    var X = shell(), stage = X.stage, root = X.root;
+    stage.innerHTML = '<div class="rf-loops"><div class="lp-k">WORLD.RESET · REPLAY</div><div class="lp-n">0000</div>' +
+      '<div class="lp-era">' + ERAS.map(function (e) { return '<i>' + e + '</i>'; }).join('') + '<i>寂滅之夜</i></div><div class="lp-st"></div><div class="lp-log"></div>' +
+      '<div class="lp-skip">點一下略過</div><div class="lp-flash"></div></div>';
+    var box = stage.querySelector('.rf-loops'), num = box.querySelector('.lp-n'), eras = box.querySelectorAll('.lp-era i'), st = box.querySelector('.lp-st'), logEl = box.querySelector('.lp-log'), flash = box.querySelector('.lp-flash');
+    var K = RED ? 0.3 : 1, alive = true, resolve, P = new Promise(function (r) { resolve = r; });
+    // 時間表：每段（上一個事件 → 下一個事件）跑多久、事件停多久
+    var plan = [], t = 0, prev = 0;
+    LOOP_EV.forEach(function (ev) {
+      var gap = ev[0] - prev, d = gap <= 1 ? 160 : Math.min(2200, 260 + Math.sqrt(gap) * 170);
+      plan.push({ a: prev, b: ev[0], t0: t, t1: t + d * K }); t += d * K;
+      plan.push({ ev: ev, t0: t, t1: t + (ev[1].length > 2 ? 1500 : 1050) * K }); t += (ev[1].length > 2 ? 1500 : 1050) * K;
+      prev = ev[0];
+    });
+    var END = t, shown = {}, T0 = performance.now();
+    function pad(n) { n = String(n); while (n.length < 4) n = '0' + n; return n; }
+    function line(c, txt) { var d = el('div', c); d.textContent = txt; logEl.appendChild(d); while (logEl.children.length > 40) logEl.removeChild(logEl.firstChild); }
+    function paint(n, frac, evOn) {
+      num.textContent = pad(n); num.classList.toggle('ev', !!evOn);
+      var k = Math.floor(frac * 5) % 5;
+      [].forEach.call(eras, function (e, i) { e.className = i === k ? (i === 4 ? 'null' : 'on') : ''; });
+      st.textContent = 'errors ' + Math.round(3 + n * 6.6) + ' · residue ' + Math.floor(n / 37) + ' · uptime ∞';
+    }
+    var lastN = 0;
+    function frame(now) {
+      if (!alive) return;
+      var tt = now - T0;
+      for (var i = 0; i < plan.length; i++) {
+        var p = plan[i]; if (tt > p.t1 && i < plan.length - 1) continue;
+        if (p.ev) {
+          paint(p.ev[0], (tt - p.t0) / 300, true);
+          if (!shown[p.ev[0]]) { shown[p.ev[0]] = 1; p.ev[1].forEach(function (x) { line(x[0], x[1]); }); }
+        } else {
+          var k = Math.max(0, Math.min(1, (tt - p.t0) / (p.t1 - p.t0))), n = Math.max(1, Math.floor(p.a + (p.b - p.a) * k));
+          if (n !== lastN && n > p.a) {   // 一段只留一行，數字在原地跳（事件才看得清楚）
+            if (!p.ln) { p.ln = el('div', 'd'); logEl.appendChild(p.ln); }
+            p.ln.textContent = '[RESET] 寂滅之夜 ×' + (n - p.a) + ' → loop ' + pad(n);
+          }
+          lastN = n;
+          paint(n, (p.b - p.a) * k, false);
+        }
+        break;
+      }
+      if (tt >= END) { finish(); return; }
+      requestAnimationFrame(frame);
+    }
+    function finish() {
+      if (!alive) return;
+      alive = false;
+      LOOP_EV.forEach(function (ev) { if (!shown[ev[0]]) { shown[ev[0]] = 1; ev[1].forEach(function (x) { line(x[0], x[1]); }); } });
+      num.textContent = '0305'; num.classList.add('ev');
+      [].forEach.call(eras, function (e, i) { e.className = i === 0 ? 'on' : ''; });
+      line('e', '[RESET] 寂滅之夜 → loop 0305');
+      line('y', '[SYS] guest detected · ' + (o.name || 'YOU') + ' · system.id (none)');
+      line('d', '  # 你又進來了（重玩不列入結算）');
+      box.querySelector('.lp-skip').textContent = '';
+      setTimeout(function () { flash.style.opacity = '1'; }, RED ? 300 : 1400);
+      setTimeout(function () { resolve(); }, RED ? 900 : 2400);
+    }
+    X.on(root, 'click', function () { if (alive) finish(); });
+    requestAnimationFrame(frame);
+    var api = { close: function () { alive = false; X.kill(); }, done: P };
+    Rift._loops = api;
+    return api;
+  }
+
+  return { seam: seam, surface: surface, loops: loops, phone: PHONE, _cur: function () { return cur; }, _surf: null };
 })();

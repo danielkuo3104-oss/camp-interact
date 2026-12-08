@@ -452,7 +452,8 @@ A.views.eggs = function (m) {
         sw('crash', '版權聲明假當機', '學員端點頁尾「© 2026 Daniel GUO」，隨機 3 秒壞掉，冷卻 1 分鐘'),
         sw('first', '第一位報名', '只有第一位有效報名的學員：第一次登入感謝、發金光的「營」、版權聲明變金色彩帶、金色光點、金色流星'),
         sw('puzzle', '隱藏解謎', '學員、工作人員都能玩：「營」剛好敲 7 下進星辰。關掉時只有你的預覽能玩'),
-        sw('film', '營期結束後：浮上地面短片', '營隊結束（回憶模式）後，所有學員、工作人員點頁尾版權都能看隱藏解謎的結尾短片＋自己的 RUN REPORT（沒走完的也可以）')));
+        sw('film', '營期結束後：浮上地面短片', '營隊結束（回憶模式）後，所有學員、工作人員點頁尾版權都能看隱藏解謎的結尾短片＋自己的 RUN REPORT（沒走完的也可以）；首頁也會出現一張提示卡「點一下版權看看」'),
+        estCard(r.est || {})));
       box.appendChild(puzzleCard(r.puzzle || [], pv, load));
       box.appendChild(h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
         h('b', null, '第一位報名'),
@@ -471,6 +472,24 @@ A.views.eggs = function (m) {
   };
   load();
 };
+
+/** RUN REPORT 的預估時間（分鐘）：全營不到 3 人時，用這個當標準 */
+function estCard(est) {
+  var W = [['star', '星辰'], ['rune', '中世紀'], ['gear', '工業'], ['tech', '科技'], ['seam', '邊界夾層']], ins = {};
+  var row = h('div', { class: 'row wrap', style: { gap: '10px' } }, W.map(function (w) {
+    ins[w[0]] = h('input', { class: 'input sm', type: 'number', min: 1, max: 1440, step: 1, value: est[w[0]] || '', style: { width: '80px' }, 'aria-label': w[1] + '預估分鐘' });
+    return h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, w[1]), ins[w[0]]);
+  }));
+  var save = h('button', { class: 'btn sm', onclick: function () {
+    var d = {}; W.forEach(function (w) { d[w[0]] = Number(ins[w[0]].value); });
+    save.disabled = true;
+    A.op('egg.settings', { data: { est: d } }).then(function () { save.disabled = false; toast('已儲存，玩家重新打開報告就會用新的'); }, function (e) { save.disabled = false; fail(e); });
+  } }, '儲存');
+  return h('div', { class: 'col', style: { gap: '6px', borderTop: '1px solid var(--line, #eee)', paddingTop: '12px' } },
+    h('b', null, 'RUN REPORT 預估時間（分鐘）'),
+    h('div', { class: 'small muted' }, '全營（學員＋工作人員合併）浮上來的不到 3 人時，報告的「速度」用這裡當標準；人多了就改跟大家比。1～1440 分鐘。'),
+    h('div', { class: 'row wrap', style: { gap: '10px', alignItems: 'flex-end' } }, row, save));
+}
 
 /** 隱藏解謎：每個人到第幾關、重設 */
 function puzzleCard(list, pv, reload) {
@@ -495,11 +514,11 @@ function puzzleCard(list, pv, reload) {
   var wpv = h('a', { class: 'btn', href: 'app.html?c=' + encodeURIComponent(A.camp) + '&s=worker&preview=pub', target: '_blank', onclick: A.openTab }, '預覽工作人員端 ↗');
   return h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
     h('b', null, '🧩 隱藏解謎進度'),
-    h('div', { class: 'small muted' }, '目前做到：星辰（敲 7 下 → 歡迎信圈 4 個錯字 → 夜空點雙魚座 → 兩隻魚提示）→ 個人資訊／小隊資料滑到底的石門 → 中世紀（四顆浮石提示 → 找四把鑰匙 → 機關輪 → 後四把鑰匙）→ 過關後登出（30 秒內）在姓名欄輸入暗號 → 工業（打字機歡迎紙 → 找三枚環 → 照拿到的順序組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶）→ 活動列表最下面的晶片照 G、D、C 敲 → 科技（系統洩漏的歡迎畫面 → 點三下攻破屏障 → OUTLIER-2006305 給三組座標 → 星辰、中世紀、動力三個場景找 bug（星辰 5、中世紀 6、動力 5）→ 最後一關「訊號」→ 虛無之地）→ 頁尾版權 → 保護程式（假當機）→ 邊界夾層（看到異常就回頭，亮完 DANIEL）→ 浮上地面短片＋RUN REPORT。答案都在後端。'),
+    h('div', { class: 'small muted' }, '目前做到：星辰（敲 7 下 → 歡迎信圈 4 個錯字 → 夜空點雙魚座 → 兩隻魚提示）→ 個人資訊／小隊資料滑到底的石門 → 中世紀（四顆浮石提示 → 找四把鑰匙 → 機關輪 → 後四把鑰匙）→ 過關後登出（30 秒內）在姓名欄輸入暗號 → 工業（打字機歡迎紙 → 找三枚環 → 照拿到的順序組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶）→ 活動列表最下面的晶片照 G、D、C 敲 → 科技（系統洩漏的歡迎畫面 → 點三下攻破屏障 → OUTLIER-2006305 給三組座標 → 星辰、中世紀、動力三個場景找 bug（星辰 5、中世紀 6、動力 5）→ 最後一關「訊號」→ 虛無之地）→ 頁尾版權 → 保護程式（假當機）→ 邊界夾層（看到異常就回頭，亮完 DANIEL）→ 浮上地面短片＋RUN REPORT（之後點版權：假當機 → 報告總覽，可以再看短片或重新啟動；重玩不列入結算、不影響平均）。答案都在後端。'),
     list.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['誰', '到哪', '點錯／點擊次數', '進星辰', '最後', ''].map(function (x) { return h('th', null, x); }))),
       h('tbody', null, list.map(function (x) {
         var nm = x.kind === 'root' ? '你的預覽' : (x.name || x.who) + (x.kind === 'worker' ? '（工作人員）' : '');
-        return h('tr', null, h('td', null, nm), h('td', null, h('b', null, ST[x.stage] || ('第 ' + x.stage + ' 關')), x.stage === 4 || x.stage === 5 ? h('span', { class: 'small muted' }, '（鑰匙 ' + (x.keys || 0) + '/' + (x.stage === 4 ? 4 : 8) + '）') : x.stage === 6 ? h('span', { class: 'small muted' }, x.asm ? '（密碼 ' + (x.solved || 0) + '/3，轉了 ' + (x.dtries || 0) + ' 次）' : '（環 ' + (x.rings || 0) + '/3）') : x.stage === 7 ? h('span', { class: 'small muted' }, x.breach ? '（bug ' + (x.bugs || 0) + '/16）' : '（屏障還沒破）') : x.stage >= 8 && x.seam ? h('span', { class: 'small muted' }, '（夾層 ' + (x.seam.trips || 0) + ' 趟、最多亮到 ' + 'DANIEL'.slice(0, x.seam.best || 0) + (x.seam.best ? '' : '0') + '）') : null), h('td', null, x.tries || 0),
+        return h('tr', null, h('td', null, nm), h('td', null, h('b', null, ST[x.stage] || ('第 ' + x.stage + ' 關')), x.stage === 4 || x.stage === 5 ? h('span', { class: 'small muted' }, '（鑰匙 ' + (x.keys || 0) + '/' + (x.stage === 4 ? 4 : 8) + '）') : x.stage === 6 ? h('span', { class: 'small muted' }, x.asm ? '（密碼 ' + (x.solved || 0) + '/3，轉了 ' + (x.dtries || 0) + ' 次）' : '（環 ' + (x.rings || 0) + '/3）') : x.stage === 7 ? h('span', { class: 'small muted' }, x.breach ? '（bug ' + (x.bugs || 0) + '/16）' : '（屏障還沒破）') : x.stage >= 8 && x.seam ? h('span', { class: 'small muted' }, '（夾層 ' + (x.seam.trips || 0) + ' 趟、最多亮到 ' + 'DANIEL'.slice(0, x.seam.best || 0) + (x.seam.best ? '' : '0') + '）') : null, x.replays ? h('div', { class: 'small muted' }, '重新啟動 ' + x.replays + ' 次' + (x.fin9 ? '・第一次浮上 ' + fmt(x.fin9) : '') + '（重玩不列入結算）') : null), h('td', null, x.tries || 0),
           h('td', { class: 'small' }, x.t1 ? fmt(x.t1) : ''), h('td', { class: 'small' }, x.at ? fmt(x.at) : ''),
           h('td', null, h('div', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } }, restore(x.who, nm), h('button', { class: 'btn sm', onclick: function () { reset(x.who, nm); } }, '重設'))));
       })))) : h('div', { class: 'muted' }, '還沒有人進來。'),

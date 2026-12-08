@@ -638,7 +638,7 @@ var Puzzle = (function () {
     var r = med.stg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
     var tp = el('i', 'pz-seek'); tp.style.left = pct(x); tp.style.top = pct(y); med.stg.appendChild(tp); setTimeout(function () { tp.remove(); }, 800);
-    var k = findAt(med.v, 'scene', x, y); if (!k) { miss('rune'); return; }
+    var k = findAt(med.v, 'scene', x, y); if (!k) { if (Date.now() - (med.missT || 0) > 2000) { med.missT = Date.now(); miss('rune'); } return; }   // 胡亂點：2 秒內只算一次（Daniel 12/08）
     takeKey(med.v, k);
     send({ in: 'scene', x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
     found(k, x, y);
@@ -3000,14 +3000,15 @@ var Puzzle = (function () {
     if (!E || !E.state || !window.Rift) return '';
     var st = E.state.stage || 0;
     if (!E.state.off && st === 8) return lsGet('surf') === 'pending' ? 'film' : 'seam';   // 走出去了但後端還沒記到：直接看短片（會再送一次）
-    if ((!E.state.off && st >= 9) || E.state.film) return 'film';
+    if ((!E.state.off && st >= 9) || E.state.fin) return 'report';   // 浮上來過（重玩中也是）：假當機 → 總覽（Daniel 12/08）
+    if (E.state.film) return 'film';   // 營期結束後的短片彩蛋（沒走到底的人）
     return '';
   }
   function copyright() {
     var m = copyMode(); if (!m || busy) return false;
     if (m === 'film') { film(true); return true; }
     busy = true;
-    var go = function () { busy = false; seamOpen(); };
+    var go = function () { busy = false; if (m === 'report') overview(); else seamOpen(); };
     if (window.CrashFx && CrashFx.run(null, true, go)) return true;
     go(); return true;
   }
@@ -3043,14 +3044,38 @@ var Puzzle = (function () {
     var rep = replay ? call('seam', { act: 'report' }).then(function (r) { return r && r.report; }) : rpP;
     if (replay && lsGet('surf') === 'pending') rep = surfaceSend();
     return Rift.surface({
-      report: rep, side: E.side, replay: replay,
+      report: rep, side: E.side, replay: replay, restart: E.state.off ? null : restart,
       prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
       ground: function () { return document.getElementById('root'); },
       gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
     });
   }
+  /** 點版權看總覽（不播短片，可以自己選再看一次、重新啟動） */
+  function overview() {
+    close();
+    return Rift.surface({
+      only: true, replay: true, side: E.side,
+      report: call('seam', { act: 'report' }).then(function (r) { return r && r.report; }),
+      restart: E.state.off ? null : restart,
+      prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
+      ground: function () { return document.getElementById('root'); },
+      gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
+    });
+  }
+  /** 重新啟動：從第一關重玩（後端留著第一次的紀錄，重玩不列入結算、不影響平均） */
+  function restart(rp) {
+    return call('seam', { act: 'restart' }).then(function (r) {
+      if (!r || !r.ok) throw new Error('沒有連上，再試一次');
+      try { var pre = 'ia_pz_', suf = '_' + E.camp, ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(pre) === 0 && k.slice(-suf.length) === suf) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+      E.state.stage = (r.view && r.view.stage) || 0; E.state.fin = true;
+      if (E.home) E.home();
+      // 系統快轉前面的 304 輪（Daniel 12/08），停在 loop 305：你又進來了 → 重新整理（各世界留在記憶體的狀態全部重來）
+      var lp = Rift.loops ? Rift.loops({ name: (rp && rp.name) || '' }).done : Promise.resolve();
+      return lp.then(function () { location.reload(); return new Promise(function () {}); });
+    });
+  }
   /** 頁尾版權：要不要是金色（浮上來的人） */
-  function golden() { return !!(on() && stage() >= 9); }
+  function golden() { return !!(E && E.state && ((on() && stage() >= 9) || E.state.fin)); }
 
-  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, _seam: seamOpen, _film: film, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
+  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, _seam: seamOpen, _film: film, _overview: overview, _restart: restart, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
 })();

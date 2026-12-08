@@ -151,6 +151,7 @@ table.t th { color: var(--text-2); font-weight: 500; background: var(--surface-2
 .app-shell.night .night-banner { background: #23314d; }
 .night-banner { background: #23314d; color: #dce6f8; border-radius: var(--radius-md); padding: 12px 14px; display: flex; gap: 10px; align-items: center; }
 .recall-banner { background: var(--info-soft); color: var(--info); border-radius: var(--radius-md); padding: 10px 14px; }
+.recall-banner.film-hint { background: #fff6dc; color: #8a5a00; cursor: pointer; border: 1px solid #f0d58a; }
 .diff { font-size: 12px; color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 2px 8px; display: inline-block; margin-top: 2px; }
 
 /* 彈窗與提示 */
