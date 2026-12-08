@@ -1819,7 +1819,7 @@ var Rift = (function () {
       var x = Math.random() * tot; for (var i = 0; i < pool.length; i++) { x -= ACT[pool[i]][0] === l ? 3 : 1; if (x <= 0) return pool[i]; }
       return pool[0] || 'peek';
     }
-    function gap() { return [[45, 90], [38, 75], [32, 60], [26, 50], [18, 40]][lv()]; }
+    function gap() { return taps() === 0 ? [15, 30] : [30, 60]; }   // 還沒點到他：15～30 秒一次；之後 30～60 秒一次（Daniel 12/08）
     function later(sec) { clearTimeout(timer); timer = setTimeout(function () { if (!on) return; if (document.hidden || document.documentElement.classList.contains('rf-open')) { later(6); return; } play(pick()); }, sec * 1000); }   // 短片、報告開著的時候不出來
     var SAY = ['嗨', '你找到我了', '嘿嘿', '♥', '我們又見面了', '要不要再玩一次？', '噓——', '今天也辛苦了'];
     function play(name) {
