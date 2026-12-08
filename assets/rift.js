@@ -131,7 +131,26 @@ var Rift = (function () {
     '.rf-rp .lg i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}',
     '.rf-rp .sw button{background:transparent;border:1px solid rgba(80,255,230,.3);color:#8aa;font:10px ui-monospace,Menlo,monospace;padding:2px 6px;margin-left:4px;border-radius:3px}',
     '.rf-rp .sw button.on{color:#eff;border-color:rgba(80,255,230,.8);background:rgba(80,255,230,.12)}',
-    '.rf-rp .acts{display:flex;gap:8px;justify-content:center;margin-top:12px}',
+    '@keyframes rf-dock{0%{box-shadow:0 0 0 0 rgba(255,200,80,.0)}25%{box-shadow:0 0 0 4px rgba(255,200,80,.85),0 0 22px rgba(255,200,80,.7)}100%{box-shadow:0 0 0 0 rgba(255,200,80,0)}}',
+    '.rf-dock-pulse{animation:rf-dock 1.1s ease-out 2;border-radius:10px}',
+    '.rf-rp .acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}',
+    '.rf-board{width:94%;max-width:1200px;margin:auto;padding:24px 4px 30px;color:#dfe;font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif}',
+    '.rf-board .t{font:12px ui-monospace,Menlo,monospace;color:#5fd;letter-spacing:.24em}',
+    '.rf-board .who{font-size:clamp(20px,3vw,34px);color:#eff;margin:4px 0 14px}',
+    '.rf-board .hero{display:flex;gap:16px;margin-bottom:10px}.rf-board .hero div{flex:1;border-left:3px solid rgba(80,255,230,.45);padding-left:12px}',
+    '.rf-board .hero b{display:block;font:700 clamp(26px,4vw,52px) ui-monospace,Menlo,monospace;color:#eff}.rf-board .hero span{font-size:clamp(11px,1.3vw,15px);color:#8aa}',
+    '.rf-board .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px;margin-top:8px}',
+    '.rf-board h4{margin:14px 0 6px;font:500 12px ui-monospace,Menlo,monospace;color:#9cc;letter-spacing:.12em}',
+    '.rf-board .br{display:grid;grid-template-columns:72px 1fr 70px;align-items:center;gap:8px;margin:7px 0;font-size:clamp(12px,1.3vw,15px)}',
+    '.rf-board .br i{display:block;height:12px;border-radius:3px;background:#3fa8c0;min-width:2px}.rf-board .br i.g{background:#2a8f6e}.rf-board .br em{font:normal 12px ui-monospace,Menlo,monospace;color:#9bb;text-align:right}',
+    '.rf-board .rank{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto}',
+    '.rf-board .rank li{display:grid;grid-template-columns:48px 1fr auto;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px solid rgba(80,255,230,.1);font-size:clamp(13px,1.5vw,18px)}',
+    '.rf-board .rank li b{font-family:ui-monospace,Menlo,monospace;color:#5fd}.rf-board .rank li.top b{color:#ffd76a}.rf-board .rank li i{font-style:normal;font-size:11px;color:#8aa;margin-left:6px}.rf-board .rank li em{font:normal 12px ui-monospace,Menlo,monospace;color:#8aa}',
+    '.rf-board .rank li.none{display:block;color:#6a8}',
+    '.rf-board .acts{display:flex;gap:8px;justify-content:center;margin-top:20px}.rf-board .wait{color:#7aa;padding:40px 0;text-align:center}',
+    '.rf-share{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;max-width:92%;pointer-events:auto;user-select:auto;-webkit-user-select:auto;touch-action:auto}',
+    '.rf-share img{max-width:min(420px,100%);max-height:70vh;border:1px solid rgba(80,255,230,.4);-webkit-touch-callout:default}',
+    '.rf-share .hint{font-size:12px;color:#8aa;font-family:system-ui,"PingFang TC",sans-serif}.rf-share .acts{display:flex;gap:8px}.rf-share a.rf-btn{text-decoration:none}.rf-share .wait{color:#7aa;font:12px ui-monospace,monospace}',
     '.rf-loops{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 18px;box-sizing:border-box;background:#020406;color:#9fc}',
     '.rf-loops .lp-k{font-size:11px;letter-spacing:.3em;color:#5a7}',
     '.rf-loops .lp-n{font-size:56px;font-weight:700;color:#eff;letter-spacing:.06em;text-shadow:0 0 18px rgba(80,255,230,.35);font-variant-numeric:tabular-nums;line-height:1}',
@@ -653,8 +672,37 @@ var Rift = (function () {
     function P(x, y) { return [(x - 195) * PS, SURF, (y - 390) * PS]; }
     function rect(x0, y0, x1, y1, col, w, al) { var a = P(x0, y0), b = P(x1, y0), c = P(x1, y1), d = P(x0, y1); seg(a, b, col, w, al); seg(b, c, col, w, al); seg(c, d, col, w, al); seg(d, a, col, w, al); }
     function txt(x, y, len, hh, col, al) { rect(x, y, x + len, y + (hh || 8), col, 1, al); }
+    /** 依真的首頁版面量出線稿（學員端、工作人員端各自的樣子；Daniel 12/08）：390 寬的座標，最多 780 高 */
+    var HR = null;
+    function measureHome() {
+      var src = o.ground && o.ground(); if (!src) return;
+      var vw = window.innerWidth || 390, k = 390 / vw, out = [];
+      function box(r, kind) { if (r.width < 4 || r.height < 3) return; var y0 = r.top * k, y1 = r.bottom * k; if (y0 > 780 || y1 < 0) return; out.push([r.left * k, Math.max(0, y0), r.right * k, Math.min(780, y1), kind]); }
+      function add(el, kind) { if (el) box(el.getBoundingClientRect(), kind); }
+      function leaves(el, max) {
+        var n = 0;
+        [].forEach.call(el.querySelectorAll('h1,h2,h3,h4,p,li,b,strong,span,a,button,img,svg,input,.btn,.badge'), function (x) {
+          if (n >= max) return;
+          if (x.tagName === 'IMG' || x.tagName === 'svg' || x.tagName === 'INPUT' || x.tagName === 'BUTTON' || /\bbtn\b/.test(x.className)) { add(x, 'b'); n++; return; }
+          if (x.children.length || !x.textContent.trim()) return;
+          try { var rg = document.createRange(); rg.selectNodeContents(x); box(rg.getBoundingClientRect(), 't'); n++; } catch (e) {}
+        });
+      }
+      try {
+        var hd = src.querySelector('.app-head'); add(hd, 'c'); if (hd) leaves(hd, 6);
+        [].forEach.call(src.querySelectorAll('.app-body > *:not(.page-content), .page-content > *'), function (c) { add(c, 'c'); leaves(c, 14); });
+        var nav = src.querySelector('.app-tabs, .wk-menu'); add(nav, 'c'); if (nav) [].forEach.call(nav.querySelectorAll('button'), function (b) { add(b, 'b'); });
+        add(src.querySelector('.app-copy'), 'g');
+      } catch (e) {}
+      if (out.length > 4) HR = out.slice(0, 220);
+    }
     function homeWire(al, t) {
       var Cc = '#7ff', Dd = '#3cb';
+      if (HR) {
+        rect(0, 0, 390, 780, Cc, 1.4, al);
+        HR.forEach(function (r) { if (r[4] === 'c') rect(r[0], r[1], r[2], r[3], Cc, 1.3, al); else if (r[4] === 'g') rect(r[0], r[1], r[2], r[3], '#ffd76a', 1.2, al); else rect(r[0], r[1], r[2], r[3], Dd, 1, al); });
+        return;
+      }
       rect(0, 0, 390, 780, Cc, 1.4, al);
       rect(16, 22, 50, 56, Cc, 1.2, al); txt(60, 22, 165, 9, Dd, al); txt(60, 40, 38, 16, Cc, al);
       rect(287, 28, 307, 48, Dd, 1, al); rect(327, 25, 373, 52, Dd, 1, al);
@@ -949,7 +997,7 @@ var Rift = (function () {
     function paint(rp, r) {
       var NS = 'http://www.w3.org/2000/svg';
       function sv(n, a, t) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; }
-      var acts = '<div class="acts">' + '<button type="button" class="rf-btn again">' + (o.only ? '▶ 再看一次短片' : '↺ 再看一次') + '</button>' + (o.restart && r && r.stage >= 9 && !r.replaying ? '<button type="button" class="rf-btn restart">↻ 重新啟動</button>' : '') + '<button type="button" class="rf-btn pri done">' + (o.only ? '關閉' : '回到首頁') + '</button></div>';
+      var acts = '<div class="acts">' + '<button type="button" class="rf-btn again">' + (o.only ? '▶ 再看一次短片' : '↺ 再看一次') + '</button>' + (o.restart && r && r.stage >= 9 && !r.replaying ? '<button type="button" class="rf-btn restart">↻ 重新啟動</button>' : '') + (r && r.name != null ? '<button type="button" class="rf-btn share">⤓ 分享卡</button>' : '') + '<button type="button" class="rf-btn pri done">' + (o.only ? '關閉' : '回到首頁') + '</button></div>';
       if (!r) { rp.innerHTML = '<div class="t">RUN REPORT</div><div class="wait">連線不穩，報告晚點再看<br>（之後點頁尾的版權就能再打開）</div>' + acts; bindActs(rp); return; }
       var play = r.play || {}, tot = 0; Object.keys(play).forEach(function (k) { tot += play[k] || 0; });
       var hTime = tot ? (tot >= 3600 ? Math.floor(tot / 3600) + 'h ' + Math.round(tot % 3600 / 60) + 'm' : Math.round(tot / 60) + 'm') : '—';
@@ -1008,10 +1056,25 @@ var Rift = (function () {
         requestAnimationFrame(grow);
       })(T1);
     }
+    /** 關掉報告：縮小飛進「其他」分頁（Daniel 12/08 11:56），分頁亮一下 */
+    function dockClose(rp) {
+      var t = o.dock && o.dock();
+      function pulse() { if (!t) return; t.classList.remove('rf-dock-pulse'); void t.offsetWidth; t.classList.add('rf-dock-pulse'); setTimeout(function () { t.classList.remove('rf-dock-pulse'); }, 2200); if (window.toast) try { toast('RUN REPORT 收進「其他」了，隨時可以再打開'); } catch (e) {} }
+      if (!t || RED || !rp) { close(); pulse(); return; }
+      var a = rp.getBoundingClientRect(), b = t.getBoundingClientRect();
+      if (!b.width) { close(); return; }
+      var dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2), sc = Math.max(0.05, b.width / a.width * 0.7);
+      root.style.transition = 'background .6s'; root.style.background = 'transparent'; rpBox.style.transition = 'background .6s'; rpBox.style.background = 'transparent'; rpBox.style.overflow = 'visible';
+      rp.style.transition = 'transform .8s cubic-bezier(.55,0,.25,1), opacity .8s ease-in'; rp.style.transformOrigin = 'center center';
+      void rp.offsetWidth;
+      rp.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')'; rp.style.opacity = '0.15';
+      setTimeout(function () { close(); pulse(); }, 820);
+    }
     function bindActs(rp) {
       var a = rp.querySelector('.again'), d = rp.querySelector('.done');
       if (a) a.onclick = function () { close(); surface(Object.assign({}, o, { replay: true, only: false, report: RP || o.report })); };
-      if (d) d.onclick = function () { close(); };
+      if (d) d.onclick = function () { dockClose(rp); };
+      var shb = rp.querySelector('.share'); if (shb) shb.onclick = function () { if (RP) shareCard(RP); };
       var rs = rp.querySelector('.restart');
       if (rs) rs.onclick = function () {
         if (root.querySelector('.rf-leave')) return;
@@ -1109,12 +1172,13 @@ var Rift = (function () {
       if (AMB) { try { AMB.gn.gain.setTargetAtTime(0, AC.currentTime, 0.2); var os = AMB.oscs; setTimeout(function () { os.forEach(function (x) { try { x.stop(); } catch (e) {} }); }, 800); } catch (e) {} }
       X.kill(); if (o.close) o.close();
     }
-    var api = { close: close, _seek: function (s) { T0 = performance.now() - s * 1000 / SP; } };
+    var api = { close: close, _seek: function (s) { T0 = performance.now() - s * 1000 / SP; }, _hr: function () { return HR; } };
     Rift._surf = api;
     // 只看報告（點版權、假當機之後）：不播短片，直接總覽（Daniel 12/08）
     if (o.only) { stage.style.display = 'none'; root.style.background = '#02080b'; report(); return api; }
     // 開始：先在後面切到首頁，白光淡出
     if (o.prep) try { o.prep(); } catch (e) {}
+    measureHome(); setTimeout(function () { if (alive) measureHome(); }, 1500);   // 換頁動畫跑完再量一次
     snd();
     var f0 = q('sflash'); f0.style.transition = 'none'; f0.style.opacity = '1';
     setTimeout(function () { f0.style.transition = 'opacity 1.8s'; f0.style.opacity = '0'; }, 60);
@@ -1214,5 +1278,158 @@ var Rift = (function () {
     return api;
   }
 
-  return { seam: seam, surface: surface, loops: loops, phone: PHONE, _cur: function () { return cur; }, _surf: null };
+
+  /* ================================================================ 共用：五角圖、長條（SVG） ================================================================ */
+  var AX5 = ['速度', '觀察', '果斷', '完整', '堅持'], WN5 = [['星辰', 'star'], ['中世紀', 'rune'], ['工業', 'gear'], ['科技', 'tech'], ['夾層', 'seam']];
+  function svgEl(n, a, t) { var e = document.createElementNS('http://www.w3.org/2000/svg', n); for (var k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; }
+  function radarSvg(lines, size) {
+    var S5 = 230, cx = S5 / 2, cy = 112, R0 = 78, svg = svgEl('svg', { viewBox: '0 0 ' + S5 + ' 222', width: '100%', style: 'display:block;max-width:' + (size || 250) + 'px;margin:0 auto', role: 'img', 'aria-label': '五項能力雷達圖' });
+    function pt(i, v) { var a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [cx + Math.cos(a) * R0 * v / 100, cy + Math.sin(a) * R0 * v / 100]; }
+    [25, 50, 75, 100].forEach(function (v) { svg.appendChild(svgEl('polygon', { points: AX5.map(function (a, i) { return pt(i, v).join(','); }).join(' '), fill: 'none', stroke: 'rgba(150,200,200,' + (v === 100 ? 0.35 : 0.15) + ')', 'stroke-width': 1 })); });
+    AX5.forEach(function (a, i) { var p = pt(i, 100), p2 = pt(i, 118); svg.appendChild(svgEl('line', { x1: cx, y1: cy, x2: p[0], y2: p[1], stroke: 'rgba(150,200,200,.15)' })); svg.appendChild(svgEl('text', { x: p2[0], y: p2[1] + 4, 'text-anchor': 'middle', fill: '#cde', 'font-size': 11 }, a)); });
+    lines.forEach(function (L) {
+      if (!L.v || !L.v.some(function (x) { return x != null; })) return;
+      svg.appendChild(svgEl('polygon', { points: AX5.map(function (a, i) { return pt(i, L.v[i] || 0).join(','); }).join(' '), fill: L.fill ? L.col : 'none', 'fill-opacity': 0.22, stroke: L.col, 'stroke-width': 2, 'stroke-dasharray': L.dash ? '4 3' : '' }));
+      if (L.lab) AX5.forEach(function (a, i) { var v = L.v[i]; if (v == null) return; var lp = pt(i, Math.max(v - 18, 30)); svg.appendChild(svgEl('text', { x: lp[0], y: lp[1] + 4, 'text-anchor': 'middle', fill: '#eff', 'font-size': 10.5, 'font-family': 'ui-monospace,Menlo,monospace' }, v)); });
+    });
+    return svg;
+  }
+  function hmin(sec) { sec = sec || 0; return sec >= 3600 ? Math.floor(sec / 3600) + 'h ' + Math.round(sec % 3600 / 60) + 'm' : Math.round(sec / 60) + 'm'; }
+
+  /* ================================================================ 全營 RUN REPORT（彩蛋管理頁，可以投影；Daniel 12/08） ================================================================ */
+  /** rr：後端 eggStats().rr；回傳 { close } */
+  function campBoard(rr) {
+    css();
+    var X = shell(), root = X.root;
+    root.style.background = '#02080b'; root.style.overflow = 'auto'; root.style.touchAction = 'pan-y'; root.style.userSelect = 'text';
+    var b = el('div', 'rf-board'); root.appendChild(b);
+    if (!rr) { b.innerHTML = '<div class="t">ALL RUNS</div><div class="wait">還沒有資料</div>'; }
+    else {
+      var fin = rr.fin || [], tot = 0; WN5.forEach(function (w) { tot += (rr.play || {})[w[1]] || 0; });
+      b.innerHTML = '<div class="t">ALL RUNS · 全營 RUN REPORT</div><div class="who">' + esc(rr.camp || '') + '</div>' +
+        '<div class="hero"><div><b>' + (rr.n || 0) + '</b><span>走進隱藏世界的人</span></div><div><b>' + fin.length + '</b><span>浮上地面</span></div><div><b>' + (tot ? hmin(tot) : '—') + '</b><span>平均遊玩時間</span></div></div>' +
+        '<div class="cols"><div class="col1"><h4>全營平均（0–100）</h4></div><div class="col2"><h4>各世界平均時間</h4><div class="bars"></div><h4>走到哪裡</h4><div class="reach"></div></div><div class="col3"><h4>浮上來的順序</h4><ol class="rank"></ol></div></div>' +
+        '<div class="acts"><button type="button" class="rf-btn fs">⛶ 全螢幕</button><button type="button" class="rf-btn pri done">關閉</button></div>';
+      b.querySelector('.col1').appendChild(radarSvg([{ v: rr.avg || [], col: '#3fa8c0', fill: true, lab: true }], 330));
+      var mx = 1; WN5.forEach(function (w) { mx = Math.max(mx, (rr.play || {})[w[1]] || 0); });
+      b.querySelector('.bars').innerHTML = WN5.map(function (w) { var v = (rr.play || {})[w[1]] || 0; return '<div class="br"><span>' + w[0] + '</span><i style="width:' + Math.round(v / mx * 100) + '%"></i><em>' + (v ? hmin(v) : '—') + '</em></div>'; }).join('');
+      var RN = ['星辰', '中世紀', '工業', '科技', '虛無之地', '浮上地面'], r0 = (rr.reach || [])[0] || 1;
+      b.querySelector('.reach').innerHTML = RN.map(function (n, i) { var v = (rr.reach || [])[i] || 0; return '<div class="br"><span>' + n + '</span><i class="g" style="width:' + Math.round(v / r0 * 100) + '%"></i><em>' + v + ' 人</em></div>'; }).join('');
+      b.querySelector('.rank').innerHTML = fin.length ? fin.map(function (x) { return '<li' + (x.rank <= 3 ? ' class="top"' : '') + '><b>#' + x.rank + '</b><span>' + esc(x.name || '—') + (x.kind === 'worker' ? '<i>工作人員</i>' : '') + '</span><em>' + (x.play ? hmin(x.play) : '') + '</em></li>'; }).join('') : '<li class="none">還沒有人浮上來</li>';
+      b.querySelector('.fs').onclick = function () { try { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen(); } catch (e) {} };
+      b.querySelector('.done').onclick = function () { close(); };
+    }
+    function close() { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} X.kill(); }
+    X.on(window, 'keydown', function (e) { if (e.key === 'Escape' && !document.fullscreenElement) close(); });
+    return { close: close };
+  }
+
+  /* ================================================================ 分享卡：RUN REPORT 存成一張圖（Daniel 12/08） ================================================================ */
+  /** r：puzzle.seam 的 report；回傳 Promise<Blob>（1080×1350 PNG） */
+  function shareBlob(r) {
+    var W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d'), MONO = 'ui-monospace,Menlo,Consolas,monospace', SANS = 'system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif';
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#02141a'); bg.addColorStop(1, '#010507'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(80,255,230,.035)'; for (var y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+    g.strokeStyle = 'rgba(80,255,230,.5)'; g.lineWidth = 3; g.strokeRect(40, 40, W - 80, H - 80);
+    function tx(t, x, y, f, col, al) { g.font = f; g.fillStyle = col; g.textAlign = al || 'left'; g.textBaseline = 'alphabetic'; g.fillText(t, x, y); }
+    tx('RUN REPORT', 90, 140, '500 30px ' + MONO, '#5fd'); tx('HIDDEN WORLD', W - 90, 140, '500 26px ' + MONO, '#3a8', 'right');
+    tx((r.name || '') + ' · ' + (r.role || ''), 90, 210, '600 52px ' + SANS, '#eff');
+    var play = r.play || {}, tot = 0; Object.keys(play).forEach(function (k) { tot += play[k] || 0; });
+    var mid = r.stage >= 9 && r.rank ? ['#' + r.rank, (r.kind === 'root' ? '預覽' : '全營') + '第 ' + r.rank + ' 位浮上來'] : [(r.prog || 0) + '%', '走到' + (r.at || '')];
+    [[tot ? hmin(tot) : '—', '實際遊玩時間'], mid, [String(r.errTot || 0), '全部關卡出錯次數']].forEach(function (h, i) {
+      var x = 90 + i * 310; g.fillStyle = 'rgba(80,255,230,.5)'; g.fillRect(x, 260, 5, 120);
+      tx(h[0], x + 26, 335, '700 64px ' + MONO, '#eff'); tx(h[1], x + 26, 375, '28px ' + SANS, '#8aa');
+    });
+    // 五角圖
+    var cx = 330, cy = 720, R0 = 210, me = r.ax || [], av = r.avg || [];
+    function pt(i, v) { var a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [cx + Math.cos(a) * R0 * v / 100, cy + Math.sin(a) * R0 * v / 100]; }
+    function poly(vs, stroke, fill, dash) { g.beginPath(); AX5.forEach(function (a, i) { var p = pt(i, vs[i] || 0); if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } g.setLineDash(dash || []); g.strokeStyle = stroke; g.lineWidth = 4; g.stroke(); g.setLineDash([]); }
+    [25, 50, 75, 100].forEach(function (v) { g.beginPath(); AX5.forEach(function (a, i) { var p = pt(i, v); if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath(); g.strokeStyle = 'rgba(150,200,200,' + (v === 100 ? 0.35 : 0.14) + ')'; g.lineWidth = 2; g.stroke(); });
+    AX5.forEach(function (a, i) { var p = pt(i, 122); tx(a, p[0], p[1] + 12, '30px ' + SANS, '#cde', 'center'); });
+    if (av.some(function (v) { return v != null; })) poly(av, '#3fa8c0', null, [12, 9]);
+    poly(me, '#c4922a', 'rgba(196,146,42,.25)');
+    AX5.forEach(function (a, i) { if (me[i] == null) return; var p = pt(i, me[i]); g.beginPath(); g.arc(p[0], p[1], 9, 0, 7); g.fillStyle = '#c4922a'; g.fill(); });
+    g.fillStyle = '#c4922a'; g.fillRect(110, 1010, 40, 5); tx(r.name || '你', 162, 1022, '26px ' + SANS, '#cde');
+    g.strokeStyle = '#3fa8c0'; g.setLineDash([12, 9]); g.lineWidth = 5; g.beginPath(); g.moveTo(330, 1012); g.lineTo(370, 1012); g.stroke(); g.setLineDash([]); tx('全營平均', 382, 1022, '26px ' + SANS, '#cde');
+    // 各世界時間
+    tx('各世界花的時間', 640, 500, '30px ' + SANS, '#9cc');
+    var mx = 1; WN5.forEach(function (w) { mx = Math.max(mx, play[w[1]] || 0); });
+    WN5.forEach(function (w, i) {
+      var y = 560 + i * 92, v = play[w[1]] || 0;
+      tx(w[0], 640, y + 30, '30px ' + SANS, '#cde');
+      g.fillStyle = 'rgba(63,168,192,.2)'; g.fillRect(760, y + 6, 220, 32); g.fillStyle = '#3fa8c0'; g.fillRect(760, y + 6, 220 * v / mx, 32);
+      tx(v ? hmin(v) : '—', 980, y + 72, '24px ' + MONO, '#8aa', 'right');
+    });
+    tx(r.camp ? r.camp : '', 90, 1180, '30px ' + SANS, '#9bb');
+    tx('© 2026 Daniel GUO · 營隊互動系統', 90, 1240, '26px ' + MONO, '#d9b765');
+    tx('system.id (none)', W - 90, 1240, '24px ' + MONO, '#3a8', 'right');
+    return new Promise(function (res) { if (c.toBlob) c.toBlob(function (b) { res(b); }, 'image/png'); else res(null); });
+  }
+  /** 分享卡的畫面：先給看圖，再選分享（手機）或存下來 */
+  function shareCard(r) {
+    var X = shell(), root = X.root; root.style.background = 'rgba(0,0,0,.9)';
+    var b = el('div', 'rf-share', '<div class="wait">產生分享卡…</div>'); root.appendChild(b);
+    var url = null;
+    function close() { if (url) URL.revokeObjectURL(url); X.kill(); }
+    shareBlob(r).then(function (blob) {
+      if (!blob) { b.innerHTML = '<div class="wait">這台裝置不能產生圖片</div><div class="acts"><button type="button" class="rf-btn pri done">關閉</button></div>'; b.querySelector('.done').onclick = close; return; }
+      url = URL.createObjectURL(blob);
+      var file = null; try { file = new File([blob], 'run-report.png', { type: 'image/png' }); } catch (e) {}
+      var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+      b.innerHTML = '<img alt="RUN REPORT 分享卡" src="' + url + '"><div class="hint">' + (canShare ? '按「分享」傳給朋友，或長按圖片存下來' : '按「存成圖片」，或長按圖片存下來') + '</div><div class="acts">' +
+        (canShare ? '<button type="button" class="rf-btn pri sh">分享</button>' : '') + '<a class="rf-btn dl" download="run-report.png" href="' + url + '">存成圖片</a><button type="button" class="rf-btn done">關閉</button></div>';
+      var sh = b.querySelector('.sh'); if (sh) sh.onclick = function () { navigator.share({ files: [file], title: 'RUN REPORT' }).catch(function () {}); };
+      b.querySelector('.done').onclick = close;
+    });
+    return { close: close };
+  }
+
+  /* ================================================================ qrcode()：像 QR code、其實不是（Apple 換機那顆粒子球；Daniel 12/08） ================================================================ */
+  /**
+   * 黑底綠色的粒子球：點亮哪些點由 code 決定（同一個碼長得一樣、不同的碼看得出不一樣），外圈像條碼、三個角像 QR 的定位框。
+   * 掃描／驗證之後再設計（GUO 最後一步現場拿碼）；qrcode.bits(code) 先給出它的點陣。
+   * opt = { size（CSS px，預設 260）, label（下方文字，預設顯示 code；false 不顯示） }；回傳 { el, code, stop() }
+   */
+  function qrSeed(str) { var h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (var i = 0; i < str.length; i++) { var ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return [h1 >>> 0, h2 >>> 0]; }
+  function qrRand(code) { var s = qrSeed(String(code)), a = s[0] || 1, b = s[1] || 7; return function () { a ^= a << 13; a ^= a >>> 17; a ^= a << 5; b = (b + 0x6D2B79F5) | 0; return (((a >>> 0) ^ (b >>> 0)) >>> 0) / 4294967296; }; }
+  var QR_N = 640, QR_RING = 72;
+  function qrBits(code) { var rnd = qrRand(code), dots = [], ring = []; for (var i = 0; i < QR_N; i++) dots.push(rnd() < 0.42 ? 1 : 0); for (var j = 0; j < QR_RING; j++) ring.push(rnd() < 0.5 ? 1 : 0); return { dots: dots, ring: ring }; }
+  function qrcode(code, opt) {
+    opt = opt || {}; code = String(code == null ? '' : code);
+    var size = opt.size || 260, wrap = el('div', 'rf-qr'), cv = document.createElement('canvas'), g = cv.getContext('2d'), DPR = Math.min(2, window.devicePixelRatio || 1);
+    wrap.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;gap:8px;background:#000;padding:14px;border-radius:14px;border:1px solid #143a32';
+    cv.width = cv.height = size * DPR; cv.style.width = cv.style.height = size + 'px'; g.scale(DPR, DPR); wrap.appendChild(cv);
+    if (opt.label !== false) { var lb = el('div'); lb.style.cssText = 'font:12px ui-monospace,Menlo,monospace;color:#5fd;letter-spacing:.18em'; lb.textContent = opt.label || code; wrap.appendChild(lb); }
+    var B = qrBits(code), P = [], GA = Math.PI * (3 - Math.sqrt(5));
+    for (var i = 0; i < QR_N; i++) { var y = 1 - (i + 0.5) / QR_N * 2, r = Math.sqrt(1 - y * y), th = GA * i; P.push([Math.cos(th) * r, y, Math.sin(th) * r, B.dots[i]]); }
+    var on = true, t0 = performance.now(), C = size / 2, R = size * 0.3;
+    function corner(x, y, s, dx, dy) { g.beginPath(); g.moveTo(x + dx * s, y); g.lineTo(x, y); g.lineTo(x, y + dy * s); g.stroke(); }
+    function finder(x, y, s) { g.strokeRect(x, y, s, s); g.fillRect(x + s * 0.3, y + s * 0.3, s * 0.4, s * 0.4); }
+    function frame(now) {
+      if (!on || !wrap.isConnected && now - t0 > 1000) { on = false; return; }
+      var t = (now - t0) / 1000, ay = t * (RED ? 0.15 : 0.5), ax = 0.42, ca = Math.cos(ay), sa = Math.sin(ay), cb = Math.cos(ax), sb = Math.sin(ax);
+      g.fillStyle = '#000'; g.fillRect(0, 0, size, size);
+      var glow = g.createRadialGradient(C, C, R * 0.2, C, C, R * 1.5); glow.addColorStop(0, 'rgba(40,255,170,.12)'); glow.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = glow; g.fillRect(0, 0, size, size);
+      for (var i = 0; i < P.length; i++) {
+        var p = P[i], x = p[0] * ca + p[2] * sa, z = -p[0] * sa + p[2] * ca, y = p[1] * cb - z * sb; z = p[1] * sb + z * cb;
+        var d = (z + 1) / 2, px = C + x * R, py = C + y * R;
+        if (p[3]) { g.fillStyle = 'rgba(80,255,190,' + (0.25 + 0.75 * d).toFixed(3) + ')'; g.beginPath(); g.arc(px, py, 0.8 + 1.9 * d, 0, 7); g.fill(); }
+        else if (d > 0.45) { g.fillStyle = 'rgba(40,120,100,' + (0.12 + 0.25 * d).toFixed(3) + ')'; g.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); }
+      }
+      // 外圈：像條碼的一圈（慢慢反轉）
+      var RR = R * 1.32; g.lineWidth = size * 0.022; g.lineCap = 'butt';
+      for (var j = 0; j < QR_RING; j++) { if (!B.ring[j]) continue; var a0 = j / QR_RING * Math.PI * 2 - t * 0.12; g.strokeStyle = 'rgba(80,255,190,' + (0.55 + 0.35 * Math.sin(t * 2 + j)).toFixed(3) + ')'; g.beginPath(); g.arc(C, C, RR, a0, a0 + Math.PI * 2 / QR_RING * 0.72); g.stroke(); }
+      // 三個角：QR 的定位框（其實只是裝飾）
+      g.strokeStyle = '#5fd'; g.fillStyle = '#5fd'; g.lineWidth = 2; var fs = size * 0.09, m = size * 0.05;
+      finder(m, m, fs); finder(size - m - fs, m, fs); finder(m, size - m - fs, fs);
+      g.lineWidth = 1.5; g.strokeStyle = 'rgba(80,255,220,.5)'; corner(size - m, size - m, fs * 0.6, -1, -1);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    return { el: wrap, code: code, stop: function () { on = false; } };
+  }
+  qrcode.bits = qrBits;
+
+  return { seam: seam, surface: surface, loops: loops, campBoard: campBoard, shareCard: shareCard, shareBlob: shareBlob, qrcode: qrcode, phone: PHONE, _cur: function () { return cur; }, _surf: null };
 })();

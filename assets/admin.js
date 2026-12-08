@@ -455,6 +455,7 @@ A.views.eggs = function (m) {
         sw('film', '營期結束後：浮上地面短片', '營隊結束（回憶模式）後，所有學員、工作人員點頁尾版權都能看隱藏解謎的結尾短片＋自己的 RUN REPORT（沒走完的也可以）；首頁也會出現一張提示卡「點一下版權看看」'),
         estCard(r.est || {})));
       box.appendChild(puzzleCard(r.puzzle || [], pv, load));
+      box.appendChild(campRunCard(r.rr));
       box.appendChild(h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
         h('b', null, '第一位報名'),
         h('div', null, r.firstName ? '目前是「' + r.firstName + '」（報名後台名單裡第一位有效報名；取消或候補會由下一位遞補，每次同步更新）' : h('span', { class: 'muted' }, '還不知道是誰：到「人員與分隊」按「從報名後台同步」')),
@@ -472,6 +473,21 @@ A.views.eggs = function (m) {
   };
   load();
 };
+
+/** 全營 RUN REPORT（可以投影）＋ qrcode() 預覽（Daniel 12/08） */
+function campRunCard(rr) {
+  var n = rr ? rr.n : 0, fin = rr && rr.fin ? rr.fin.length : 0;
+  var qin = h('input', { class: 'input sm', value: 'GUO-0305', style: { width: '160px' }, 'aria-label': 'qrcode 預覽的碼' }), qbox = h('div');
+  var qdraw = function () { if (!window.Rift || !Rift.qrcode) return; if (qbox._q) qbox._q.stop(); clear(qbox); qbox._q = Rift.qrcode(qin.value.trim() || 'GUO', { size: 220 }); qbox.appendChild(qbox._q.el); };
+  qin.addEventListener('change', qdraw); setTimeout(qdraw, 0);
+  return h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
+    h('b', null, '📽 全營 RUN REPORT'),
+    h('div', { class: 'small muted' }, '學員＋工作人員合併：浮上來的順序、全營平均五角圖、各世界平均時間、走到哪裡的人數。營隊最後一晚可以投影（按「全螢幕」）。'),
+    h('div', null, '走進隱藏世界 ', h('b', null, n), ' 人，浮上地面 ', h('b', null, fin), ' 人'),
+    h('div', { class: 'row wrap' }, h('button', { class: 'btn primary', onclick: function () { if (window.Rift && Rift.campBoard) Rift.campBoard(rr); else toast('rift.js 沒有載入'); } }, '📽 打開全營 RUN REPORT')),
+    h('details', null, h('summary', { class: 'small' }, 'qrcode() 預覽（GUO 最後一步的碼，設計中）'),
+      h('div', { class: 'col', style: { gap: '8px', marginTop: '8px' } }, h('div', { class: 'small muted' }, '黑底綠色的粒子球，像 QR code 但其實不是；同一個碼長得一樣。掃描／驗證等 GUO 設計好再接。'), qin, qbox)));
+}
 
 /** RUN REPORT 的預估時間（分鐘）：全營不到 3 人時，用這個當標準 */
 function estCard(est) {
@@ -514,7 +530,7 @@ function puzzleCard(list, pv, reload) {
   var wpv = h('a', { class: 'btn', href: 'app.html?c=' + encodeURIComponent(A.camp) + '&s=worker&preview=pub', target: '_blank', onclick: A.openTab }, '預覽工作人員端 ↗');
   return h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
     h('b', null, '🧩 隱藏解謎進度'),
-    h('div', { class: 'small muted' }, '目前做到：星辰（敲 7 下 → 歡迎信圈 4 個錯字 → 夜空點雙魚座 → 兩隻魚提示）→ 個人資訊／小隊資料滑到底的石門 → 中世紀（四顆浮石提示 → 找四把鑰匙 → 機關輪 → 後四把鑰匙）→ 過關後登出（30 秒內）在姓名欄輸入暗號 → 工業（打字機歡迎紙 → 找三枚環 → 照拿到的順序組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶）→ 活動列表最下面的晶片照 G、D、C 敲 → 科技（系統洩漏的歡迎畫面 → 點三下攻破屏障 → OUTLIER-2006305 給三組座標 → 星辰、中世紀、動力三個場景找 bug（星辰 5、中世紀 6、動力 5）→ 最後一關「訊號」→ 虛無之地）→ 頁尾版權 → 保護程式（假當機）→ 邊界夾層（看到異常就回頭，亮完 DANIEL）→ 浮上地面短片＋RUN REPORT（之後點版權：假當機 → 報告總覽，可以再看短片或重新啟動；重玩不列入結算、不影響平均）。答案都在後端。'),
+    h('div', { class: 'small muted' }, '目前做到：星辰（敲 7 下 → 歡迎信圈 4 個錯字 → 夜空點雙魚座 → 兩隻魚提示）→ 個人資訊／小隊資料滑到底的石門 → 中世紀（四顆浮石提示 → 找四把鑰匙 → 機關輪 → 後四把鑰匙）→ 過關後登出（30 秒內）在姓名欄輸入暗號 → 工業（打字機歡迎紙 → 找三枚環 → 照拿到的順序組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶）→ 活動列表最下面的晶片照 G、D、C 敲 → 科技（系統洩漏的歡迎畫面 → 點三下攻破屏障 → OUTLIER-2006305 給三組座標 → 星辰、中世紀、動力三個場景找 bug（星辰 5、中世紀 6、動力 5）→ 最後一關「訊號」→ 虛無之地）→ 頁尾版權 → 保護程式（假當機）→ 邊界夾層（看到異常就回頭，亮完 DANIEL）→ 浮上地面短片＋RUN REPORT（報告關掉時收進「其他」頁，之後從那裡打開總覽：再看短片、分享卡、重新啟動；版權只留金邊；重玩不列入結算、不影響平均）。答案都在後端。'),
     list.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['誰', '到哪', '點錯／點擊次數', '進星辰', '最後', ''].map(function (x) { return h('th', null, x); }))),
       h('tbody', null, list.map(function (x) {
         var nm = x.kind === 'root' ? '你的預覽' : (x.name || x.who) + (x.kind === 'worker' ? '（工作人員）' : '');

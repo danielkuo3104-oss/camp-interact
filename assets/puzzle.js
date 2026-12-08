@@ -3000,7 +3000,7 @@ var Puzzle = (function () {
     if (!E || !E.state || !window.Rift) return '';
     var st = E.state.stage || 0;
     if (!E.state.off && st === 8) return lsGet('surf') === 'pending' ? 'film' : 'seam';   // 走出去了但後端還沒記到：直接看短片（會再送一次）
-    if ((!E.state.off && st >= 9) || E.state.fin) return 'report';   // 浮上來過（重玩中也是）：假當機 → 總覽（Daniel 12/08）
+    if ((!E.state.off && st >= 9) || E.state.fin) return '';   // 浮上來過（重玩中也是）：版權只留金邊，報告收在「其他」頁（Daniel 12/08 11:56）
     if (E.state.film) return 'film';   // 營期結束後的短片彩蛋（沒走到底的人）
     return '';
   }
@@ -3044,7 +3044,7 @@ var Puzzle = (function () {
     var rep = replay ? call('seam', { act: 'report' }).then(function (r) { return r && r.report; }) : rpP;
     if (replay && lsGet('surf') === 'pending') rep = surfaceSend();
     return Rift.surface({
-      report: rep, side: E.side, replay: replay, restart: E.state.off ? null : restart,
+      report: rep, side: E.side, replay: replay, restart: E.state.off ? null : restart, dock: dockTo,
       prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
       ground: function () { return document.getElementById('root'); },
       gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
@@ -3056,11 +3056,21 @@ var Puzzle = (function () {
     return Rift.surface({
       only: true, replay: true, side: E.side,
       report: call('seam', { act: 'report' }).then(function (r) { return r && r.report; }),
-      restart: E.state.off ? null : restart,
+      restart: E.state.off ? null : restart, dock: dockTo,
       prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
       ground: function () { return document.getElementById('root'); },
       gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
     });
+  }
+  /** 報告收進哪裡：「其他」分頁 */
+  function dockTo() { return golden() || lsGet('surf') === 'pending' ? document.querySelector('[data-fixed=more]') : null; }
+  /** 「其他」頁最上面的 RUN REPORT 入口（浮上來的人；重玩中也有） */
+  function reportCard() {
+    if (!golden() || !window.Rift) return null;
+    var c = el('button', 'pz-rrcard'); c.type = 'button';
+    c.innerHTML = '<span class="k">RUN REPORT</span><span class="t">你走出了邊界</span><span class="d">' + (E.state.fin && stage() < 9 ? '重玩中 · 報告是第一次的紀錄' : '報告總覽 · 再看一次短片 · 分享卡 · 重新啟動') + '</span><span class="go">打開 ›</span>';
+    c.onclick = function () { overview(); };
+    return c;
   }
   /** 重新啟動：從第一關重玩（後端留著第一次的紀錄，重玩不列入結算、不影響平均） */
   function restart(rp) {
@@ -3077,5 +3087,5 @@ var Puzzle = (function () {
   /** 頁尾版權：要不要是金色（浮上來的人） */
   function golden() { return !!(E && E.state && ((on() && stage() >= 9) || E.state.fin)); }
 
-  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, _seam: seamOpen, _film: film, _overview: overview, _restart: restart, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
+  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, reportCard: reportCard, _seam: seamOpen, _film: film, _overview: overview, _restart: restart, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
 })();

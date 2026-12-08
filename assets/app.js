@@ -508,7 +508,11 @@
     if (preview) banners.push(h('div', { class: 'recall-banner row wrap', style: { gap: '8px' } }, h('span', { class: 'grow' }, preview === 'draft' ? '預覽：目前的草稿（還沒發布）' : '預覽：目前發布的第 ' + b.snapshot.ver + ' 版'), simBox()));
     if (b.recall) banners.push(h('div', { class: 'recall-banner' }, '營隊已結束，這裡是回憶模式：內容保留，不會再更新。'));
     if (b.camp && b.camp.status === 'ended' && b.camp.eggs && b.camp.eggs.film && rs[0] && S.cur === rs[0].id && window.Puzzle && Puzzle.copyMode && Puzzle.copyMode())   // 營期結束後的短片彩蛋：首頁提示（和彩蛋頁的短片開關一起，Daniel 12/08）
-      banners.push(h('div', { class: 'recall-banner film-hint', role: 'button', tabindex: '0', onclick: function () { var f = document.querySelector('.app-copy'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, '🎬 營隊結束後的小彩蛋：滑到最下面，點一下版權 © 看看'));
+      banners.push(h('div', { class: 'film-hint' },   // 「隱藏的世界」卡片（Daniel 12/08）：沒玩過的人也知道短片在哪
+        h('div', { class: 'fh-k' }, 'HIDDEN WORLD · 隱藏的世界'),
+        h('div', { class: 'fh-t' }, '這個營隊底下，一直藏著另一個世界。'),
+        h('div', { class: 'fh-d' }, '營隊結束了，它的結尾現在對所有人打開。滑到最下面，點一下版權 ©。'),
+        h('button', { type: 'button', class: 'fh-go', onclick: function () { var f = document.querySelector('.app-copy'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, '帶我去 ↓')));
     if (S.offline) banners.push(h('div', { class: 'recall-banner' }, S.offWhy === 'slow' ? '正在連線，先顯示上次載入的內容…' : S.offWhy === 'server' ? '暫時連不上伺服器，先顯示上次載入的內容，稍後自動重試。' : '目前離線，顯示上次載入的內容。'));
     if (!preview && rs[0] && S.cur === rs[0].id && canInstall() && !store(IK)) banners.push(installBanner());
     if (S.night && side === 'worker') banners.push(h('div', { class: 'night-banner' }, icon('moon'), '夜間時段：學員端已切換為夜間模式'));
@@ -516,6 +520,7 @@
     var content = h('div', { class: 'col page-content', style: { gap: '12px' } });
     body.appendChild(content);
     Front.page(content, S.cur, S.env);
+    if (window.Puzzle && Puzzle.reportCard && cur && cur.fixed === 'more') { var rcd = Puzzle.reportCard(); if (rcd) content.insertBefore(rcd, content.firstChild); }   // 浮上來的人：RUN REPORT 收在「其他」（Daniel 12/08）
     if (window.Puzzle && Puzzle.isGatePage(S.env.blocks, S.cur)) body.appendChild(Puzzle.abyss());   // 滑到底再往下沉：石門
     if (window.CrashFx) body.appendChild(CrashFx.footer(side, { crash: eggOn('crash'), first: S.first, found: eggFound,   // 版權聲明（學員端點了有彩蛋）
       puzzle: window.Puzzle && Puzzle.copyMode && Puzzle.copyMode() ? Puzzle.copyright : null, gold: !!(window.Puzzle && Puzzle.golden && Puzzle.golden()) }));   // 解謎第 8 關以後：點版權進邊界夾層／看短片（兩端都可以）
@@ -553,14 +558,14 @@
     var navEl;
     if (side === 'student') {
       navEl = h('nav', { class: 'app-tabs', 'aria-label': '主選單' }, rs.map(function (p) {
-        return h('button', { class: rootOf && rootOf.id === p.id ? 'on' : '', onclick: function () { nav(p.id); } }, icon(p.icon || 'page'), p.title);
+        return h('button', { class: rootOf && rootOf.id === p.id ? 'on' : '', 'data-fixed': p.fixed, onclick: function () { nav(p.id); } }, icon(p.icon || 'page'), p.title);
       }));
       if (enter && rootOf && S.tabRoot !== rootOf.id) navEl.classList.add('moved');
       S.tabRoot = rootOf && rootOf.id;
       screen(h('div', { style: { display: 'contents' } }, deco, head, body, navEl));
     } else {
       navEl = h('nav', { class: 'wk-menu', 'aria-label': '主選單' }, rs.map(function (p) {
-        return h('button', { class: rootOf && rootOf.id === p.id ? 'on' : '', onclick: function () { nav(p.id); } }, p.title);
+        return h('button', { class: rootOf && rootOf.id === p.id ? 'on' : '', 'data-fixed': p.fixed, onclick: function () { nav(p.id); } }, p.title);
       }));
       screen(h('div', { style: { display: 'contents' } }, head, navEl, body));
     }
