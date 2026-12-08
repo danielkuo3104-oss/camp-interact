@@ -507,6 +507,8 @@
     var banners = [];
     if (preview) banners.push(h('div', { class: 'recall-banner row wrap', style: { gap: '8px' } }, h('span', { class: 'grow' }, preview === 'draft' ? '預覽：目前的草稿（還沒發布）' : '預覽：目前發布的第 ' + b.snapshot.ver + ' 版'), simBox()));
     if (b.recall) banners.push(h('div', { class: 'recall-banner' }, '營隊已結束，這裡是回憶模式：內容保留，不會再更新。'));
+    if (b.camp && b.camp.status === 'ended' && b.camp.eggs && b.camp.eggs.film && rs[0] && S.cur === rs[0].id && window.Puzzle && Puzzle.copyMode && Puzzle.copyMode())   // 營期結束後的短片彩蛋：首頁提示（和彩蛋頁的短片開關一起，Daniel 12/08）
+      banners.push(h('div', { class: 'recall-banner film-hint', role: 'button', tabindex: '0', onclick: function () { var f = document.querySelector('.app-copy'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, '🎬 營隊結束後的小彩蛋：滑到最下面，點一下版權 © 看看'));
     if (S.offline) banners.push(h('div', { class: 'recall-banner' }, S.offWhy === 'slow' ? '正在連線，先顯示上次載入的內容…' : S.offWhy === 'server' ? '暫時連不上伺服器，先顯示上次載入的內容，稍後自動重試。' : '目前離線，顯示上次載入的內容。'));
     if (!preview && rs[0] && S.cur === rs[0].id && canInstall() && !store(IK)) banners.push(installBanner());
     if (S.night && side === 'worker') banners.push(h('div', { class: 'night-banner' }, icon('moon'), '夜間時段：學員端已切換為夜間模式'));

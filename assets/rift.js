@@ -445,6 +445,7 @@ var Rift = (function () {
     }
     function exit() {
       S.done = true; S.exit = performance.now(); S.lap.push = PUSH;
+      unpush();
       log('w', '[ALERT] boundary breach · object YOU left seam_' + ('0' + S.depth).slice(-2), '你走出去了');
       q('bar').style.opacity = '0'; q('stats').style.opacity = '0'; q('timer').style.opacity = '0';
       swell();
@@ -509,7 +510,18 @@ var Rift = (function () {
       w.querySelector('.go').onclick = function (e) { e.stopPropagation(); close(); if (o.leave) o.leave(); };
     }
     q('x').onclick = function (e) { e.stopPropagation(); askLeave(); };
-    function close() { alive = false; X.kill(); if (cur === api) cur = null; }
+    // 手機返回鍵：先問要不要離開（Daniel 12/08）
+    var HS = { rfSeam: 1 }, popped = false;
+    try { history.pushState(HS, ''); } catch (e) {}
+    X.on(window, 'popstate', function () {
+      if (!alive) return;
+      popped = true;
+      if (S.exit) return;
+      try { history.pushState(HS, ''); popped = false; } catch (e) {}
+      askLeave();
+    });
+    function unpush() { if (popped) return; popped = true; try { if (history.state && history.state.rfSeam) history.back(); } catch (e) {} }
+    function close() { alive = false; X.kill(); if (cur === api) cur = null; unpush(); }
     var api = {
       close: close,
       _S: function () { return S; },
@@ -923,13 +935,14 @@ var Rift = (function () {
     function paint(rp, r) {
       var NS = 'http://www.w3.org/2000/svg';
       function sv(n, a, t) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; }
-      var acts = '<div class="acts">' + '<button type="button" class="rf-btn again">↺ 再看一次</button><button type="button" class="rf-btn pri done">回到首頁</button></div>';
+      var acts = '<div class="acts">' + '<button type="button" class="rf-btn again">' + (o.only ? '▶ 再看一次短片' : '↺ 再看一次') + '</button>' + (o.restart && r && r.stage >= 9 && !r.replaying ? '<button type="button" class="rf-btn restart">↻ 重新啟動</button>' : '') + '<button type="button" class="rf-btn pri done">' + (o.only ? '關閉' : '回到首頁') + '</button></div>';
       if (!r) { rp.innerHTML = '<div class="t">RUN REPORT</div><div class="wait">連線不穩，報告晚點再看<br>（之後點頁尾的版權就能再打開）</div>' + acts; bindActs(rp); return; }
       var play = r.play || {}, tot = 0; Object.keys(play).forEach(function (k) { tot += play[k] || 0; });
       var hTime = tot ? (tot >= 3600 ? Math.floor(tot / 3600) + 'h ' + Math.round(tot % 3600 / 60) + 'm' : Math.round(tot / 60) + 'm') : '—';
       var rk = r.kind === 'worker' ? '工作人員' : r.kind === 'root' ? '預覽' : '學員';
       var mid = r.stage >= 9 && r.rank ? '<div><b>#' + r.rank + '</b><span>' + rk + '第 ' + r.rank + ' 位浮上來</span></div>' : '<div><b>' + (r.prog || 0) + '%</b><span>走到' + esc(r.at || '') + (r.stage >= 9 ? '' : ' · 還沒浮上來') + '</span></div>';
-      rp.innerHTML = '<div class="t">RUN REPORT</div><div class="who">' + esc(r.name) + ' · ' + esc(r.role) + '</div>' +
+      var note = r.replaying ? '<div class="who" style="color:#ffd76a">重玩中（第 ' + (r.replays || 1) + ' 次）· 這份報告是第一次的紀錄，重玩不列入結算</div>' : r.replays ? '<div class="who" style="color:#9bb">重新啟動過 ' + r.replays + ' 次 · 報告以第一次為準</div>' : '';
+      rp.innerHTML = '<div class="t">RUN REPORT</div><div class="who">' + esc(r.name) + ' · ' + esc(r.role) + '</div>' + note +
         '<div class="hero"><div><b>' + hTime + '</b><span>實際遊玩時間</span></div>' + mid + '<div><b>' + (r.errTot || 0) + '</b><span>全部關卡出錯次數</span></div></div>' +
         '<h4>能力（0–100）</h4><div class="lg"><span><i style="border-color:' + CP + '"></i>' + esc(r.name || '你') + '</span><span><i style="border-color:' + CA + ';border-top-style:dashed"></i>全營平均</span></div>';
       var me = (r.ax || []).map(function (v) { return v == null ? null : v; }), av = (r.avg || []).map(function (v) { return v == null ? null : v; });
@@ -983,8 +996,20 @@ var Rift = (function () {
     }
     function bindActs(rp) {
       var a = rp.querySelector('.again'), d = rp.querySelector('.done');
-      if (a) a.onclick = function () { close(); surface(Object.assign({}, o, { replay: true, report: RP || o.report })); };
+      if (a) a.onclick = function () { close(); surface(Object.assign({}, o, { replay: true, only: false, report: RP || o.report })); };
       if (d) d.onclick = function () { close(); };
+      var rs = rp.querySelector('.restart');
+      if (rs) rs.onclick = function () {
+        if (root.querySelector('.rf-leave')) return;
+        var w = el('div', 'rf-leave', '<div class="rf-card"><div>重新啟動？</div><div style="font-size:11.5px;color:#6a8">從第一關重新走一次。第一次的紀錄會留著，重玩不列入結算、不影響全營平均。</div><div class="msg" style="font-size:11.5px;color:#f99"></div><div class="row"><button type="button" class="rf-btn stay">取消</button><button type="button" class="rf-btn pri go">重新啟動</button></div></div>');
+        root.appendChild(w);
+        w.querySelector('.stay').onclick = function (e) { e.stopPropagation(); w.remove(); };
+        var go = w.querySelector('.go');
+        go.onclick = function (e) {
+          e.stopPropagation(); go.disabled = true; go.textContent = '重新啟動中…';
+          Promise.resolve().then(o.restart).then(function () { close(); }, function (er) { go.disabled = false; go.textContent = '重新啟動'; w.querySelector('.msg').textContent = (er && er.message) || '沒有連上，再試一次'; });
+        };
+      };
     }
     // 時間軸
     var T0 = 0, run = false, SP = RED ? 2 : 1, cueI = 0, flipped = false, CR0 = 44, CR1 = 55.5, lastTick = 0, hidAt = 0, skyOn = false;
@@ -1070,6 +1095,10 @@ var Rift = (function () {
       if (AMB) { try { AMB.gn.gain.setTargetAtTime(0, AC.currentTime, 0.2); var os = AMB.oscs; setTimeout(function () { os.forEach(function (x) { try { x.stop(); } catch (e) {} }); }, 800); } catch (e) {} }
       X.kill(); if (o.close) o.close();
     }
+    var api = { close: close, _seek: function (s) { T0 = performance.now() - s * 1000 / SP; } };
+    Rift._surf = api;
+    // 只看報告（點版權、假當機之後）：不播短片，直接總覽（Daniel 12/08）
+    if (o.only) { stage.style.display = 'none'; root.style.background = '#02080b'; report(); return api; }
     // 開始：先在後面切到首頁，白光淡出
     if (o.prep) try { o.prep(); } catch (e) {}
     snd();
@@ -1077,8 +1106,6 @@ var Rift = (function () {
     setTimeout(function () { f0.style.transition = 'opacity 1.8s'; f0.style.opacity = '0'; }, 60);
     camAt(0);
     T0 = performance.now(); run = true; requestAnimationFrame(frame);
-    var api = { close: close, _seek: function (s) { T0 = performance.now() - s * 1000 / SP; } };
-    Rift._surf = api;
     return api;
   }
 
