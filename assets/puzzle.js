@@ -283,10 +283,21 @@ var Puzzle = (function () {
     wrap.appendChild(im);
     (v.found || []).forEach(function (r) { ring(wrap, L, r); });
     p.appendChild(wrap);
-    if (readOnly) { var x = el('button', 'pz-paper-x', '收起來'); x.type = 'button'; x.onclick = function () { p.remove(); }; p.appendChild(x); }
+    if (readOnly) { var x = el('button', 'pz-paper-x', '收起來'); x.type = 'button'; x.onclick = function () { p.remove(); }; p.appendChild(x); wrap.onclick = letterKey; }
     else wrap.onclick = pick;
     box.appendChild(p);
     [].slice.call(wrap.querySelectorAll('.pz-ring')).forEach(function (c, k) { if (v.found[k]) c.dataset.k = v.found[k].join(','); });
+    /** 中世紀找火鑰匙時：信裡的「營」也可以（Daniel 12/08 試玩反應；跟首頁的「營」一樣要先點過火的浮石） */
+    function letterKey(e) {
+      var b = E.state.brand;
+      if (!b || !b.letter || stage() !== 4 || haveKey(b.id) || !heard(b.lit)) return;
+      var r = wrap.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, c = b.letter;
+      var dx = x - c[0], dy = (y - c[1]) * L.h / L.w;
+      if (Math.sqrt(dx * dx + dy * dy) > c[2]) return;
+      gotKey(b.id); E.state.brand = null;
+      send({ in: 'letter', x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
+      reveal(b.src, e.clientX, e.clientY + 46, document.body);
+    }
     var spots = v.spots || [], need = v.need || 4, last = null, done = false;
     // 錯字位置在手機上直接判斷（Daniel 11/22：點到附近馬上出紅圈），每圈到一個在背景送後端記進度
     function pick(e) {
@@ -487,7 +498,7 @@ var Puzzle = (function () {
     (M.keys || []).forEach(function (k) { bloom(k, seen.indexOf(k.id) < 0 && !M.done); });   // 在別的地方找到、還沒回來看過的：慢慢擴散
     markSeen((M.keys || []).map(function (k) { return k.id; }));
     if (M.keys) M.keys.forEach(function (k) { gotKey(k.id); });
-    (M.hide || []).forEach(function (k) { if (k.find.in === 'brand' && on() && (!E.state.brand || !E.state.brand.lit)) E.state.brand = { id: k.id, src: k.src, lit: k.lit }; });   // 剛從石門進來的人：首頁的「營」也要知道
+    (M.hide || []).forEach(function (k) { if (k.find.in === 'brand' && on() && (!E.state.brand || !E.state.brand.lit)) E.state.brand = { id: k.id, src: k.src, lit: k.lit, letter: (k.find.also && k.find.also.in === 'letter' && k.find.also.at) || null }; });   // 剛從石門進來的人：首頁的「營」也要知道
     if (!M.done) M.stones.forEach(function (s, i) { stg.appendChild(stone(s, i)); });   // 解開中世紀後浮石已經飛走了
     stg.onclick = seek;
     if (v.stage >= 6) runeGlint(v, stg);   // 工業：河面的金光（元素之環的碎片）
