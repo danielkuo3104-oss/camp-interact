@@ -455,6 +455,7 @@ A.views.eggs = function (m) {
         sw('film', '營期結束後：浮上地面短片', '營隊結束（回憶模式）後，所有學員、工作人員點頁尾版權都能看隱藏解謎的結尾短片＋自己的 RUN REPORT（沒走完的也可以）；首頁也會出現一張提示卡「點一下版權看看」'),
         estCard(r.est || {})));
       box.appendChild(puzzleCard(r.puzzle || [], pv, load));
+      box.appendChild(awardCard(r.award, r.awards || [], load));
       box.appendChild(campRunCard(r.rr));
       box.appendChild(h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
         h('b', null, '第一位報名'),
@@ -485,8 +486,125 @@ function campRunCard(rr) {
     h('div', { class: 'small muted' }, '學員＋工作人員合併：浮上來的順序、全營平均五角圖、各世界平均時間、走到哪裡的人數。營隊最後一晚可以投影（按「全螢幕」）。'),
     rr ? h('div', null, '走進隱藏世界 ', h('b', null, n), ' 人，浮上地面 ', h('b', null, fin), ' 人') : h('div', { class: 'small', style: { color: '#b45309' } }, '⚠️ 後端還沒更新：請把最新的 Eggs.gs、Puzzle.gs 貼到 Apps Script，再「管理部署作業 → 新版本」，這裡才會有全營統計。'),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn primary', onclick: function () { if (window.Rift && Rift.campBoard) Rift.campBoard(rr); else toast('rift.js 沒有載入'); } }, '📽 打開全營 RUN REPORT')),
-    h('details', null, h('summary', { class: 'small' }, 'qrcode() 預覽（GUO 最後一步的碼，設計中）'),
-      h('div', { class: 'col', style: { gap: '8px', marginTop: '8px' } }, h('div', { class: 'small muted' }, '黑底綠色的粒子球，像 QR code 但其實不是；同一個碼長得一樣。掃描／驗證等 GUO 設計好再接。'), qin, qbox)));
+    h('details', null, h('summary', { class: 'small' }, '球的預覽（輸入任何文字看長相）'),
+      h('div', { class: 'col', style: { gap: '8px', marginTop: '8px' } }, h('div', { class: 'small muted' }, '黑底綠色的粒子球：外圈的弧就是碼，沒有定位角，轉到哪個角度都能掃。玩家的球在他的 RUN REPORT 最下面。'), qin, qbox)));
+}
+
+/** 領獎（Daniel 12/08）：一般獎、名次加給、神秘獎的分數；誰拿到了；掃 GUO 的球 */
+function awardCard(cfg, list, reload) {
+  cfg = cfg || { base: 10, rank: [10, 8, 6, 4, 2], guo: 20 };
+  var num = function (v, w, lab) { return h('input', { class: 'input sm', type: 'number', min: 0, max: 1000, step: 1, value: v, style: { width: (w || 70) + 'px' }, 'aria-label': lab }); };
+  var base = num(cfg.base, 70, '一般獎分數'), guo = num(cfg.guo, 70, '神秘獎分數'), cnt = num((cfg.rank || []).length, 60, '名次加給前幾名'), rk = h('div', { class: 'row wrap', style: { gap: '6px' } }), rIns = [];
+  cnt.max = 20;
+  var drawRk = function () {
+    var n = Math.max(0, Math.min(20, Math.round(Number(cnt.value) || 0))), old = rIns.map(function (x) { return x.value; });
+    clear(rk); rIns = [];
+    for (var i = 0; i < n; i++) { var x = num(old[i] != null ? old[i] : (cfg.rank || [])[i] != null ? cfg.rank[i] : Math.max(0, 10 - i * 2), 60, '第 ' + (i + 1) + ' 名加給'); rIns.push(x); rk.appendChild(h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, '第 ' + (i + 1) + ' 名'), x)); }
+    if (!n) rk.appendChild(h('span', { class: 'small muted' }, '沒有名次加給'));
+  };
+  cnt.addEventListener('change', drawRk); drawRk();
+  var save = h('button', { class: 'btn sm primary', onclick: function () {
+    var d = { base: Number(base.value), guo: Number(guo.value), rank: rIns.map(function (x) { return Number(x.value); }) };
+    save.disabled = true;
+    A.op('egg.settings', { data: { award: d } }).then(function () { save.disabled = false; toast('已儲存，團隊計分跟著更新'); reload(); }, function (e) { save.disabled = false; fail(e); });
+  } }, '儲存分數');
+  var sync = h('button', { class: 'btn sm', onclick: function () {
+    sync.disabled = true;
+    A.op('puzzle.award', {}).then(function (r) { sync.disabled = false; toast(r && r.scoreboard === false ? '團隊計分沒有啟用：獎項只記在這裡' : '已同步（改了 ' + ((r && r.changed) || 0) + ' 筆）'); reload(); }, function (e) { sync.disabled = false; fail(e); });
+  } }, '重新同步計分');
+  var tbl = list.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 't' },
+    h('thead', null, h('tr', null, ['名次', '誰', '小隊', '浮上地面', '神秘獎'].map(function (x) { return h('th', null, x); }))),
+    h('tbody', null, list.map(function (x) {
+      return h('tr', null, h('td', null, h('b', null, '#' + x.rank)), h('td', null, x.name + (x.kind === 'worker' ? '（工作人員）' : '')),
+        h('td', null, x.team === '' || x.team == null ? h('span', { class: 'muted small' }, x.kind === 'worker' ? '不加分' : '沒有小隊') : '第 ' + x.team + ' 小隊'),
+        h('td', { class: 'small' }, fmt(x.at)), h('td', { class: 'small' }, x.guo ? '✨ ' + fmt(x.guo) : h('span', { class: 'muted' }, '—')));
+    })))) : h('div', { class: 'muted small' }, '還沒有人浮上地面');
+  return h('div', { class: 'card col', style: { gap: '12px', padding: '18px 20px' } },
+    h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { class: 'grow' }, '🏅 領獎'), h('button', { class: 'btn primary guo-btn', onclick: function () { guoScan(reload); } }, '📷 掃 GUO 的球')),
+    h('div', { class: 'small muted' }, '浮上地面的學員：自動加到他小隊的團隊計分，備註寫是誰拿到的（工作人員、預覽不加分）。神秘獎：玩家找到你、出示 RUN REPORT 裡那顆球，你按「掃 GUO 的球」掃到就自動加分，他手機上的球會變成金球。改分數或換小隊後，按「重新同步計分」。'),
+    h('div', { class: 'row wrap', style: { gap: '14px', alignItems: 'flex-end' } },
+      h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, '一般獎（每人）'), base),
+      h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, '神秘獎'), guo),
+      h('label', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'small muted' }, '名次加給：前幾名'), cnt)),
+    rk,
+    h('div', { class: 'row wrap', style: { gap: '8px' } }, save, sync),
+    tbl);
+}
+
+/** 掃 GUO 的球：開相機讀球（Rift.qrdecode），或手動輸入 GUO-XXXX；讀到 → puzzle.guo → 全螢幕慶祝 */
+function guoScan(reload) {
+  var ov = h('div', { class: 'guo-scan', role: 'dialog', 'aria-label': '掃 GUO 的球' });
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2000;background:#000;color:#eff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:system-ui,-apple-system,"PingFang TC",sans-serif';
+  var vid = h('video', { playsinline: 'true', muted: 'true', autoplay: 'true' }); vid.muted = true; vid.setAttribute('playsinline', '');
+  vid.style.cssText = 'width:100%;height:100%;object-fit:cover;position:absolute;inset:0';
+  var ring = h('div'); ring.style.cssText = 'position:absolute;left:50%;top:46%;width:min(62vw,62vh);height:min(62vw,62vh);transform:translate(-50%,-50%);border:2px dashed rgba(120,255,225,.7);border-radius:50%;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.35)';
+  var msg = h('div', null, '把那顆球對準圓圈'); msg.style.cssText = 'position:absolute;top:calc(46% + min(31vw,31vh) + 14px);left:0;right:0;text-align:center;font-size:15px;text-shadow:0 1px 4px #000';
+  var code = h('input', { class: 'input', placeholder: '或輸入 GUO-XXXX', 'aria-label': 'GUO 碼', style: { width: '170px' } });
+  var go = h('button', { class: 'btn primary', onclick: function () { if (code.value.trim()) claim(code.value.trim()); } }, '送出');
+  var x = h('button', { class: 'btn', onclick: function () { stop(); } }, '關閉');
+  var bar = h('div', { class: 'row', style: { gap: '8px', position: 'absolute', bottom: '22px', left: '0', right: '0', justifyContent: 'center' } }, code, go, x);
+  ov.appendChild(vid); ov.appendChild(ring); ov.appendChild(msg); ov.appendChild(bar);
+  document.body.appendChild(ov);
+  var stream = null, on = true, busy = false, last = -1, cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), tm = 0;
+  function stop() { on = false; clearTimeout(tm); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); ov.remove(); if (reload) reload(); }
+  code.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
+  function tick() {
+    if (!on) return;
+    if (!busy && vid.readyState >= 2 && vid.videoWidth && window.Rift && Rift.qrdecode) {
+      var s = Math.min(1, 640 / Math.max(vid.videoWidth, vid.videoHeight)), w = Math.round(vid.videoWidth * s), hh = Math.round(vid.videoHeight * s);
+      cv.width = w; cv.height = hh; g.drawImage(vid, 0, 0, w, hh);
+      var r = null; try { r = Rift.qrdecode(g.getImageData(0, 0, w, hh)); } catch (e) {}
+      if (r && r.n === last) { claim(r.n); last = -1; }   // 連續兩次讀到同一個才算
+      else last = r ? r.n : -1;
+    }
+    tm = setTimeout(tick, 140);
+  }
+  function claim(c) {
+    if (busy) return; busy = true; msg.textContent = '找到了，確認中…';
+    A.op('puzzle.guo', { data: { code: c } }).then(function (res) {
+      guoCelebrate(res, function () { busy = false; last = -1; msg.textContent = '把那顆球對準圓圈'; code.value = ''; }, stop);
+    }, function (e) { busy = false; msg.textContent = (e && e.message) || '沒有成功，再試一次'; setTimeout(function () { if (!busy) msg.textContent = '把那顆球對準圓圈'; }, 2600); });
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
+      if (!on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      stream = s; vid.srcObject = s; vid.play().catch(function () {}); tick();
+    }, function () { msg.textContent = '打不開相機：可以直接輸入他球下面的 GUO-XXXX'; ring.style.display = 'none'; });
+  } else { msg.textContent = '這個瀏覽器不能用相機：請輸入 GUO-XXXX'; ring.style.display = 'none'; }
+}
+
+/** 掃到之後：全螢幕慶祝（煙火、名字、第幾位、加幾分），可以直接秀給他看 */
+function guoCelebrate(res, again, done) {
+  var ov = h('div', { class: 'guo-cele', role: 'dialog', 'aria-label': '神秘獎' });
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2100;background:radial-gradient(circle at 50% 40%,#3a2a08,#0a0600 70%);color:#fff3cf;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:20px;font-family:system-ui,-apple-system,"PingFang TC",sans-serif';
+  var cv = h('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  ov.appendChild(cv);
+  var big = function (t, fs, col) { var d = h('div', null, t); d.style.cssText = 'position:relative;font-size:' + fs + ';color:' + (col || '#fff3cf') + ';line-height:1.3'; ov.appendChild(d); return d; };
+  big(res.already ? '已經領過了' : '找到造物者了！', 'clamp(18px,3.5vw,30px)', '#ffd76a');
+  big(res.name || (res.preview ? '你自己（預覽）' : ''), 'clamp(40px,10vw,96px)').style.fontWeight = '700';
+  if (res.gn) big('第 ' + res.gn + ' 位找到 GUO 的人', 'clamp(16px,3vw,26px)');
+  big(res.preview ? '（預覽：不計分）' : res.guo ? '神秘獎 +' + res.guo + ' 分 → ' + res.team : '（' + (res.kind === 'worker' ? '工作人員' : '沒有小隊') + '：不加分）', 'clamp(15px,2.6vw,22px)', '#e8d3a0');
+  if (res.already) big('第一次是 ' + fmt(res.at), '14px', '#b9a477');
+  var row = h('div', { class: 'row', style: { gap: '10px', marginTop: '18px', position: 'relative' } },
+    h('button', { class: 'btn primary', onclick: function () { end(); again(); } }, '繼續掃描'),
+    h('button', { class: 'btn', onclick: function () { end(); done(); } }, '完成'));
+  ov.appendChild(row);
+  document.body.appendChild(ov);
+  var g = cv.getContext('2d'), DPR = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight, P = [], on = true, t0 = performance.now(), last = t0, nextB = 0;
+  cv.width = W * DPR; cv.height = H * DPR; g.scale(DPR, DPR);
+  function burst(x, y) { var n = 70, hue = 38 + Math.random() * 20; for (var i = 0; i < n; i++) { var a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 260; P.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 1.2 + Math.random(), age: 0, hue: hue + Math.random() * 12 }); } }
+  function frame(now) {
+    if (!on) return;
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!res.already && now - t0 < 6000 && now > nextB) { burst(W * (0.15 + Math.random() * 0.7), H * (0.15 + Math.random() * 0.4)); nextB = now + 380 + Math.random() * 420; }
+    g.clearRect(0, 0, W, H);
+    P = P.filter(function (p) { p.age += dt; return p.age < p.l; });
+    P.forEach(function (p) { p.vx *= 0.985; p.vy = p.vy * 0.985 + 160 * dt; p.x += p.vx * dt; p.y += p.vy * dt; var k = 1 - p.age / p.l; g.fillStyle = 'hsla(' + p.hue + ',100%,' + (60 + 25 * k) + '%,' + k.toFixed(3) + ')'; g.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  if (navigator.vibrate) try { navigator.vibrate([80, 50, 160]); } catch (e) {}
+  function end() { on = false; ov.remove(); }
 }
 
 /** RUN REPORT 的預估時間（分鐘）：全營不到 3 人時，用這個當標準 */

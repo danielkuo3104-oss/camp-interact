@@ -137,6 +137,8 @@ var Rift = (function () {
     '.rf-dock-pulse{animation:rf-dock 1.1s ease-out 2;border-radius:10px}',
     '.rf-hnote{position:absolute;z-index:7;pointer-events:none;left:0;right:0;top:40px;text-align:center;font:11px ui-monospace,Menlo,monospace;color:#5a8f86;transition:opacity 1.5s}',
     '.rf-rp .acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}',
+    '.rf-aw .aw-r{display:grid;grid-template-columns:64px 44px 1fr;gap:6px;align-items:baseline;font-size:12px;padding:3px 0;border-bottom:1px solid rgba(80,255,230,.08)}.rf-aw .aw-r span{color:#9cc}.rf-aw .aw-r b{font:600 14px ui-monospace,Menlo,monospace;color:#ffd76a}.rf-aw .aw-r em{font-style:normal;color:#8aa;font-size:11px}',
+    '.rf-aw .aw-w{font-size:10.5px;color:#7aa;margin:4px 0 0}.rf-aw .aw-h{font-size:13px;line-height:1.7;color:#e8f4f0;text-align:center;margin:12px 0 8px}.rf-aw .aw-b{display:flex;justify-content:center}.rf-aw .aw-n{text-align:center;color:#ffd76a;font-size:13px;margin-top:8px;min-height:1em}',
     '.rf-board{width:94%;max-width:1200px;margin:auto;padding:24px 4px 30px;color:#dfe;font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif}',
     '.rf-board .t{font:12px ui-monospace,Menlo,monospace;color:#5fd;letter-spacing:.24em}',
     '.rf-board .who{font-size:clamp(20px,3vw,34px);color:#eff;margin:4px 0 14px}',
@@ -172,7 +174,7 @@ var Rift = (function () {
     '.rf-tip{position:absolute;z-index:12;pointer-events:none;background:#031015;border:1px solid rgba(80,255,230,.6);color:#eff;font:11px system-ui,"PingFang TC",sans-serif;padding:4px 7px;border-radius:3px;opacity:0;transition:opacity .15s;white-space:nowrap}'
   ].join('\n');
   /** 薑餅人形狀的光（圓手圓腳；少年 2006305）：腳底在 (x, y)，高 h；t 給了就會輕輕晃（走路擺手、身體搖）（Daniel 12/08：不要太胖、要有晃動） */
-  function ginger(c, x, y, h, a, warm, t) {
+  function ginger(c, x, y, h, a, warm, t, wv, wt) {
     if (!(h > 2) || a <= 0.01) return;
     var P = new Path2D(), sw = t == null ? 0 : Math.sin(t * 3.2), sw2 = t == null ? 0 : Math.sin(t * 1.3 + 0.7);
     function circ(cx, cy, r) { P.moveTo(cx + r, cy); P.arc(cx, cy, r, 0, Math.PI * 2); }
@@ -180,7 +182,8 @@ var Rift = (function () {
     var bob = Math.abs(sw) * h * 0.015;
     circ(sw2 * h * 0.012, -h * 0.82 - bob, h * 0.125);
     P.moveTo(h * 0.125, -h * 0.47 - bob); P.ellipse(0, -h * 0.47 - bob, h * 0.125, h * 0.21, 0, 0, Math.PI * 2);
-    var aL = 0.55 + sw * 0.25, aR = 0.55 - sw * 0.25, al = h * 0.25;   // 手：從肩膀往下斜、前後擺
+    var aL = 0.55 + sw * 0.25, aR = 0.55 - sw * 0.25, al = h * 0.25;
+    if (wv > 0) aR = aR + (2.2 + 0.45 * Math.sin((wt || 0) * 7) - aR) * wv;   // 揮手（彩蛋片尾）   // 手：從肩膀往下斜、前後擺
     capsule(-h * 0.07, -h * 0.6 - bob, -h * 0.07 - Math.sin(aL + 0.35) * al, -h * 0.6 - bob + Math.cos(aL + 0.35) * al * 0.75, h * 0.052);
     capsule(h * 0.07, -h * 0.6 - bob, h * 0.07 + Math.sin(aR + 0.35) * al, -h * 0.6 - bob + Math.cos(aR + 0.35) * al * 0.75, h * 0.052);
     capsule(-h * 0.055, -h * 0.3 - bob, -h * 0.1 - sw * h * 0.05, -h * 0.065 - Math.max(0, sw) * h * 0.03, h * 0.06);   // 腳：交替跨步
@@ -1213,6 +1216,7 @@ var Rift = (function () {
       [].forEach.call(rp.querySelectorAll('.sw button'), function (b) {
         b.onclick = function () { [].forEach.call(rp.querySelectorAll('.sw button'), function (x) { x.classList.toggle('on', x === b); }); if (b.getAttribute('data-k') === 'e') showE(); else showT(false); };
       });
+      if (r.guo) guoSec(rp, r);
       rp.insertAdjacentHTML('beforeend', acts); bindActs(rp);
       sfx('chime');
       var T1 = performance.now();
@@ -1223,6 +1227,39 @@ var Rift = (function () {
         if (k >= 1) { dots.forEach(function (d) { d.setAttribute('opacity', 1); }); rows.forEach(function (x) { x.vt.setAttribute('opacity', 1); }); return; }
         requestAnimationFrame(grow);
       })(T1);
+    }
+    /** 領獎（Daniel 12/08）：一般獎、名次加給、神秘獎；找到 GUO、讓他掃這顆球 → 球變成金球 */
+    function guoSec(rp, r) {
+      var G = r.guo, team = G.team === '' || G.team == null ? '' : '第 ' + G.team + ' 小隊', got = !!G.at;
+      var who = G.preview ? '預覽不計分' : team ? '分數加到' + team + '的團隊計分' : '工作人員沒有小隊，不加分（還是可以去找他）';
+      var row = function (k, v, d) { return '<div class="aw-r"><span>' + k + '</span><b>' + v + '</b><em>' + d + '</em></div>'; };
+      var sec = el('div', 'rf-aw');
+      sec.innerHTML = '<h4>領獎</h4>' +
+        row('一般獎', '+' + (G.base || 0), '浮上地面') +
+        (G.bonus ? row('名次加給', '+' + G.bonus, '第 ' + r.rank + ' 位') : '') +
+        '<div class="aw-g">' + row('神秘獎', '+' + (G.guo || 0), got ? '已領' : '還沒領') + '</div>' +
+        '<div class="aw-w">' + esc(who) + '</div>' +
+        '<div class="aw-h">' + (got ? '' : '搭建這個世界的人，其實就在你身邊。<br>找到他，讓他看看這顆球——會有一點什麼發生。') + '</div><div class="aw-b"></div><div class="aw-n"></div>';
+      rp.appendChild(sec);
+      var size = Math.min(230, Math.max(170, (rp.clientWidth || 300) - 90)), ball = qrcode(G.code, { n: G.n, size: size, done: got });
+      sec.querySelector('.aw-b').appendChild(ball.el);
+      function mark(res) {
+        got = true; G.at = res.at; G.gn = res.gn || G.gn;
+        sec.querySelector('.aw-g').innerHTML = row('神秘獎', '+' + (G.guo || 0), '已領');
+        sec.querySelector('.aw-h').innerHTML = '';
+        sec.querySelector('.aw-n').textContent = G.gn ? '你是第 ' + G.gn + ' 位找到造物者的人' : '你找到造物者了';
+      }
+      if (got) { if (G.gn) sec.querySelector('.aw-n').textContent = '你是第 ' + G.gn + ' 位找到造物者的人'; return; }
+      if (!o.guo) return;
+      var busyQ = false, iv = setInterval(function () {
+        if (!alive || !sec.isConnected) { clearInterval(iv); return; }
+        if (busyQ || document.hidden) return; busyQ = true;
+        Promise.resolve(o.guo()).then(function (res) {
+          busyQ = false;
+          if (res && res.at && !got) { clearInterval(iv); ball.claimed(); sfx('chime'); setTimeout(function () { mark(res); }, RED ? 0 : 900); }
+        }, function () { busyQ = false; });
+      }, 4000);
+      X.on(window, 'beforeunload', function () { clearInterval(iv); });
     }
     /** 關掉報告：縮小飛進「其他」分頁（Daniel 12/08 11:56），分頁亮一下 */
     function dockClose(rp) {
@@ -1568,51 +1605,286 @@ var Rift = (function () {
     return { close: close };
   }
 
-  /* ================================================================ qrcode()：像 QR code、其實不是（Apple 換機那顆粒子球；Daniel 12/08） ================================================================ */
+  /* ================================================================ qrcode()：GUO 的那顆球（Daniel 12/08） ================================================================ */
   /**
-   * 黑底綠色的粒子球：點亮哪些點由 code 決定（同一個碼長得一樣、不同的碼看得出不一樣），外圈像條碼、三個角像 QR 的定位框。
-   * 掃描／驗證之後再設計（GUO 最後一步現場拿碼）；qrcode.bits(code) 先給出它的點陣。
-   * opt = { size（CSS px，預設 260）, label（下方文字，預設顯示 code；false 不顯示） }；回傳 { el, code, stop() }
+   * 黑底綠色的粒子球，沒有定位角：最外面一條細的整圈讓掃描找到球；裡面 36 格的弧就是碼（111110 ＋ 打散的 20 位元編號＋crc8 ＋ 00），轉到哪個角度都能讀。
+   * 球心的點陣只是裝飾（同一個碼長得一樣）。Rift.qrdecode(影像) 讀回編號（管理端掃描用）。
+   * opt = { size（CSS px，預設 260）, n（編號，後端給；沒給就由 code 算）, label（下方文字；false 不顯示）, done（一開始就是領過的樣子） }
+   * 回傳 { el, code, n, stop(), claimed(info) }：claimed() 讓球變成金球
    */
   function qrSeed(str) { var h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (var i = 0; i < str.length; i++) { var ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return [h1 >>> 0, h2 >>> 0]; }
   function qrRand(code) { var s = qrSeed(String(code)), a = s[0] || 1, b = s[1] || 7; return function () { a ^= a << 13; a ^= a >>> 17; a ^= a << 5; b = (b + 0x6D2B79F5) | 0; return (((a >>> 0) ^ (b >>> 0)) >>> 0) / 4294967296; }; }
-  var QR_N = 640, QR_RING = 72;
-  function qrBits(code) { var rnd = qrRand(code), dots = [], ring = []; for (var i = 0; i < QR_N; i++) dots.push(rnd() < 0.42 ? 1 : 0); for (var j = 0; j < QR_RING; j++) ring.push(rnd() < 0.5 ? 1 : 0); return { dots: dots, ring: ring }; }
+  var QR_N = 640, QR_S = 36, QR_MK = [1, 1, 1, 1, 1, 0], QR_WH = '1011001110001011010011100101', QR_GR = 0.47, QR_DR = 0.396;   // WH：資料打散（不然 0 號幾乎整圈空白）；GR／DR：外面那條細的整圈、資料圈的半徑（球寬的比例）
+  function qrBits(code) { var rnd = qrRand(code), dots = []; for (var i = 0; i < QR_N; i++) dots.push(rnd() < 0.42 ? 1 : 0); return { dots: dots }; }
+  function qrCrc(bits) { var c = 0; for (var i = 0; i < bits.length; i++) { var b = bits[i] ^ ((c >> 7) & 1); c = (c << 1) & 0xff; if (b) c ^= 0x07; } return c; }
+  function qrNum(code) { return qrSeed(String(code))[0] & 0xFFFFF; }
+  /** 編號（20 位元）→ 外圈 36 格 */
+  function qrRing(n) {
+    n = (n >>> 0) & 0xFFFFF; var d = [], i; for (i = 19; i >= 0; i--) d.push((n >>> i) & 1);
+    var c = qrCrc(d), b = d.slice(); for (i = 7; i >= 0; i--) b.push((c >> i) & 1);
+    b = b.map(function (x, j) { return x ^ +QR_WH.charAt(j); });
+    return QR_MK.concat(b, [0, 0]);
+  }
+  /** 36 格 → 編號，不對回 -1 */
+  function qrCheck(b) {
+    if (b.length !== QR_S) return -1;
+    for (var i = 0; i < 6; i++) if (b[i] !== QR_MK[i]) return -1;
+    if (b[34] || b[35]) return -1;
+    var u = b.slice(6, 34).map(function (x, j) { return x ^ +QR_WH.charAt(j); }), d = u.slice(0, 20), c = 0, n = 0; for (i = 0; i < 8; i++) c = c * 2 + u[20 + i];
+    if (qrCrc(d) !== c) return -1;
+    for (i = 0; i < 20; i++) n = n * 2 + d[i];
+    return n;
+  }
+  /** 一圈 360 個取樣（v 越大越亮）→ { n, m（把握度 0–0.5） } 或 null；兩個方向、每個起點都試 */
+  function qrRead(s) {
+    var L = s.length, best = null, sl = L / QR_S;
+    for (var dir = 1; dir >= -1; dir -= 2) for (var o = 0; o < L; o++) {
+      var v = [], mn = 1e9, mx = -1e9;
+      for (var i = 0; i < QR_S; i++) {
+        var sum = 0, cnt = 0; for (var k = Math.round(sl * 0.2); k <= Math.round(sl * 0.52); k++) { var j = o + dir * Math.round(i * sl + k); sum += s[((j % L) + L) % L]; cnt++; }
+        var a = sum / cnt; v.push(a); if (a < mn) mn = a; if (a > mx) mx = a;
+      }
+      if (mx - mn < 8) continue;
+      var th = (mn + mx) / 2, bits = v.map(function (x) { return x > th ? 1 : 0; }), n = qrCheck(bits);
+      if (n < 0) continue;
+      var m = 1; v.forEach(function (x) { m = Math.min(m, Math.abs(x - th) / (mx - mn)); });
+      if (!best || m > best.m) best = { n: n, m: m };
+    }
+    return best;
+  }
+  /**
+   * 從畫面讀球：im = ImageData（或 {data,width,height}）→ { n, code, cx, cy, r, m } 或 null。
+   * 找最外面那條細的整圈：先在縮小圖上找圓心和半徑（圈上亮、內外暗），再到原圖沿著裡面的資料圈取樣解碼。球不用正，轉幾度都可以。
+   */
+  function qrdecode(im) {
+    var W = im.width, H = im.height, D = im.data; if (!W || !H) return null;
+    var sc = Math.max(1, Math.max(W, H) / 240), mw = Math.max(8, Math.floor(W / sc)), mh = Math.max(8, Math.floor(H / sc)), M = new Float32Array(mw * mh);
+    function vAt(x, y) { x = x | 0; y = y | 0; if (x < 0 || y < 0 || x >= W || y >= H) return 0; var p = (y * W + x) * 4, g = D[p + 1] - Math.max(D[p], D[p + 2] * 0.55); return g > 0 ? g : 0; }
+    for (var y = 0; y < mh; y++) for (var x = 0; x < mw; x++) { var X0 = (x + 0.5) * sc, Y0 = (y + 0.5) * sc, q = sc * 0.3; M[y * mw + x] = (vAt(X0 - q, Y0 - q) + vAt(X0 + q, Y0 - q) + vAt(X0 - q, Y0 + q) + vAt(X0 + q, Y0 + q)) / 4; }
+    function mAt(x, y) { var xi = x | 0, yi = y | 0; if (xi < 0 || yi < 0 || xi >= mw - 1 || yi >= mh - 1) return 0; var fx = x - xi, fy = y - yi, p = yi * mw + xi; return M[p] * (1 - fx) * (1 - fy) + M[p + 1] * fx * (1 - fy) + M[p + mw] * (1 - fx) * fy + M[p + mw + 1] * fx * fy; }
+    var CS = [], SN = []; for (var a = 0; a < 48; a++) { CS.push(Math.cos(a / 48 * Math.PI * 2)); SN.push(Math.sin(a / 48 * Math.PI * 2)); }
+    function score(cx, cy, r, na) {
+      var s = 0, step = 48 / na;
+      for (var i = 0; i < 48; i += step) { var c = CS[i | 0], si = SN[i | 0], on = Math.max(mAt(cx + c * r, cy + si * r), mAt(cx + c * r * 0.975, cy + si * r * 0.975), mAt(cx + c * r * 1.025, cy + si * r * 1.025)); var off = Math.max(mAt(cx + c * r * 0.93, cy + si * r * 0.93), mAt(cx + c * r * 1.07, cy + si * r * 1.07)); s += Math.max(0, on - off); }
+      return s / (48 / step);
+    }
+    var md = Math.min(mw, mh), best = { s: 0 };
+    for (var cy = mh * 0.2; cy <= mh * 0.8; cy += 4) for (var cx = mw * 0.2; cx <= mw * 0.8; cx += 4)
+      for (var r = md * 0.07; r <= md * 0.5; r += 1.5) { if (cx - r * 1.1 < 0 && cy - r * 1.1 < 0) continue; var s = score(cx, cy, r, 24); if (s > best.s) best = { s: s, cx: cx, cy: cy, r: r }; }
+    if (!best.r || best.s < 6) return null;
+    for (var pass = 0; pass < 2; pass++) {
+      var st = pass ? 0.5 : 1.5, b0 = best;
+      for (var dy = -3; dy <= 3; dy++) for (var dx = -3; dx <= 3; dx++) for (var dr = -2; dr <= 2; dr++) { var s2 = score(b0.cx + dx * st, b0.cy + dy * st, b0.r + dr * st, 48); if (s2 > best.s) best = { s: s2, cx: b0.cx + dx * st, cy: b0.cy + dy * st, r: b0.r + dr * st }; }
+    }
+    // 原圖上沿著圈取樣（每個角度取 5 個半徑的最大值，容忍一點點歪）
+    var Cx = best.cx * sc, Cy = best.cy * sc, R = best.r * sc * QR_DR / QR_GR, S = [];
+    for (var k = 0; k < 360; k++) {
+      var an = k / 360 * Math.PI * 2, c = Math.cos(an), si = Math.sin(an), mxv = 0;
+      for (var f = 0.94; f <= 1.061; f += 0.03) { var vv = 0; for (var e = -1; e <= 1; e++) vv += vAt(Cx + c * R * f + e * si, Cy + si * R * f - e * c); if (vv > mxv) mxv = vv; }
+      S.push(mxv / 3);
+    }
+    var res = qrRead(S);
+    if (!res || res.m < 0.1) return null;
+    return { n: res.n, code: qrName(res.n), cx: Cx, cy: Cy, r: R, m: res.m };
+  }
+  var QR_B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  function qrName(n) { var s = ''; for (var i = 3; i >= 0; i--) s += QR_B32.charAt((n >>> (i * 5)) & 31); return 'GUO-' + s; }
+
   function qrcode(code, opt) {
     opt = opt || {}; code = String(code == null ? '' : code);
+    var n = opt.n != null ? (Number(opt.n) >>> 0) & 0xFFFFF : qrNum(code), RB = qrRing(n);
     var size = opt.size || 260, wrap = el('div', 'rf-qr'), cv = document.createElement('canvas'), g = cv.getContext('2d'), DPR = Math.min(2, window.devicePixelRatio || 1);
-    wrap.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;gap:8px;background:#000;padding:14px;border-radius:14px;border:1px solid #143a32';
-    cv.width = cv.height = size * DPR; cv.style.width = cv.style.height = size + 'px'; g.scale(DPR, DPR); wrap.appendChild(cv);
-    if (opt.label !== false) { var lb = el('div'); lb.style.cssText = 'font:12px ui-monospace,Menlo,monospace;color:#5fd;letter-spacing:.18em'; lb.textContent = opt.label || code; wrap.appendChild(lb); }
+    wrap.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;gap:8px;background:#000;padding:14px;border-radius:14px;border:1px solid #143a32;transition:border-color 1.2s,box-shadow 1.2s';
+    cv.width = cv.height = size * DPR; cv.style.width = cv.style.height = size + 'px'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'GUO 的球 ' + qrName(n)); g.scale(DPR, DPR); wrap.appendChild(cv);
+    var lb = null; if (opt.label !== false) { lb = el('div'); lb.style.cssText = 'font:12px ui-monospace,Menlo,monospace;color:#5fd;letter-spacing:.18em;transition:color 1s'; lb.textContent = opt.label || qrName(n); wrap.appendChild(lb); }
     var B = qrBits(code), P = [], GA = Math.PI * (3 - Math.sqrt(5));
     for (var i = 0; i < QR_N; i++) { var y = 1 - (i + 0.5) / QR_N * 2, r = Math.sqrt(1 - y * y), th = GA * i; P.push([Math.cos(th) * r, y, Math.sin(th) * r, B.dots[i]]); }
-    var on = true, t0 = performance.now(), C = size / 2, R = size * 0.3;
-    function corner(x, y, s, dx, dy) { g.beginPath(); g.moveTo(x + dx * s, y); g.lineTo(x, y); g.lineTo(x, y + dy * s); g.stroke(); }
-    function finder(x, y, s) { g.strokeRect(x, y, s, s); g.fillRect(x + s * 0.3, y + s * 0.3, s * 0.4, s * 0.4); }
+    var on = true, t0 = performance.now(), C = size / 2, R = size * 0.3, RR = size * QR_DR, RG = size * QR_GR, ay = 0, last = t0, cAt = 0;
+    function gold() { wrap.style.borderColor = '#d9b765'; wrap.style.boxShadow = '0 0 28px rgba(255,200,90,.45)'; if (lb) { lb.style.color = '#ffd76a'; lb.textContent = 'VERIFIED · ' + qrName(n); } }
+    if (opt.done) { cAt = t0 - 1e5; gold(); }
+    function mix(a, b, k) { return Math.round(a + (b - a) * k); }
     function frame(now) {
       if (!on || !wrap.isConnected && now - t0 > 1000) { on = false; return; }
-      var t = (now - t0) / 1000, ay = t * (RED ? 0.15 : 0.5), ax = 0.42, ca = Math.cos(ay), sa = Math.sin(ay), cb = Math.cos(ax), sb = Math.sin(ax);
+      var t = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var ck = cAt ? cl((now - cAt) / 1000 / (RED ? 0.4 : 3.2), 0, 1) : 0, gk = ss(cl(ck * 2.2, 0, 1)), crack = 0;   // Daniel 12/08：掃到之後就只變成金球（不裂開）
+      ay += dt * (RED ? 0.15 : 0.5) * (1 + (cAt && ck < 0.35 ? 6 * Math.sin(ck / 0.35 * Math.PI) : 0) - 0.6 * crack);
+      var ax = 0.42, ca = Math.cos(ay), sa = Math.sin(ay), cb = Math.cos(ax), sb = Math.sin(ax);
+      var cr = mix(80, 255, gk), cg = mix(255, 205, gk), cbb = mix(190, 90, gk), col = cr + ',' + cg + ',' + cbb;
       g.fillStyle = '#000'; g.fillRect(0, 0, size, size);
-      var glow = g.createRadialGradient(C, C, R * 0.2, C, C, R * 1.5); glow.addColorStop(0, 'rgba(40,255,170,.12)'); glow.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = glow; g.fillRect(0, 0, size, size);
+      var glow = g.createRadialGradient(C, C, R * 0.2, C, C, R * 1.5); glow.addColorStop(0, 'rgba(' + col + ',' + (0.12 + 0.14 * gk).toFixed(3) + ')'); glow.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = glow; g.fillRect(0, 0, size, size);
+      var sep = crack * R * 0.62;
       for (var i = 0; i < P.length; i++) {
         var p = P[i], x = p[0] * ca + p[2] * sa, z = -p[0] * sa + p[2] * ca, y = p[1] * cb - z * sb; z = p[1] * sb + z * cb;
-        var d = (z + 1) / 2, px = C + x * R, py = C + y * R;
-        if (p[3]) { g.fillStyle = 'rgba(80,255,190,' + (0.25 + 0.75 * d).toFixed(3) + ')'; g.beginPath(); g.arc(px, py, 0.8 + 1.9 * d, 0, 7); g.fill(); }
-        else if (d > 0.45) { g.fillStyle = 'rgba(40,120,100,' + (0.12 + 0.25 * d).toFixed(3) + ')'; g.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); }
+        var d = (z + 1) / 2, px = C + x * R * (1 + crack * 0.08), py = C + y * R + (p[1] >= 0 ? sep : -sep) * (0.6 + 0.4 * Math.abs(p[1]));
+        if (p[3]) { g.fillStyle = 'rgba(' + col + ',' + ((0.25 + 0.75 * d) * (1 - crack * 0.35)).toFixed(3) + ')'; g.beginPath(); g.arc(px, py, 0.8 + 1.9 * d, 0, 7); g.fill(); }
+        else if (d > 0.45) { g.fillStyle = 'rgba(' + mix(40, 170, gk) + ',' + mix(120, 130, gk) + ',' + mix(100, 60, gk) + ',' + (0.12 + 0.25 * d).toFixed(3) + ')'; g.fillRect(px - 0.6, py - 0.6, 1.2, 1.2); }
       }
-      // 外圈：像條碼的一圈（慢慢反轉）
-      var RR = R * 1.32; g.lineWidth = size * 0.022; g.lineCap = 'butt';
-      for (var j = 0; j < QR_RING; j++) { if (!B.ring[j]) continue; var a0 = j / QR_RING * Math.PI * 2 - t * 0.12; g.strokeStyle = 'rgba(80,255,190,' + (0.55 + 0.35 * Math.sin(t * 2 + j)).toFixed(3) + ')'; g.beginPath(); g.arc(C, C, RR, a0, a0 + Math.PI * 2 / QR_RING * 0.72); g.stroke(); }
-      // 三個角：QR 的定位框（其實只是裝飾）
-      g.strokeStyle = '#5fd'; g.fillStyle = '#5fd'; g.lineWidth = 2; var fs = size * 0.09, m = size * 0.05;
-      finder(m, m, fs); finder(size - m - fs, m, fs); finder(m, size - m - fs, fs);
-      g.lineWidth = 1.5; g.strokeStyle = 'rgba(80,255,220,.5)'; corner(size - m, size - m, fs * 0.6, -1, -1);
+      // 外圈：36 格的弧＝碼（慢慢轉）；領到之後跟著變金色
+      g.lineWidth = size * 0.014; g.strokeStyle = 'rgba(' + col + ',.9)'; g.beginPath(); g.arc(C, C, RG, 0, Math.PI * 2); g.stroke();   // 最外面一條細的整圈（掃描用來找球）
+      g.lineWidth = size * 0.036; g.lineCap = 'butt';
+      var fill = 0, rot = -t * 0.12;
+      for (var j = 0; j < QR_S; j++) {
+        var lit = RB[j] || j < fill; if (!lit) continue;
+        var a0 = j / QR_S * Math.PI * 2 + rot, span = Math.PI * 2 / QR_S * (0.72 + 0.28 * crack);
+        g.strokeStyle = 'rgba(' + col + ',' + (cAt ? 0.95 : 0.88 + 0.08 * Math.sin(t * 2 + j)).toFixed(3) + ')';
+        g.beginPath(); g.arc(C, C, RR, a0, a0 + span); g.stroke();
+      }
+      if (cAt && !RED) { var fl = cl(1 - (now - cAt) / 700, 0, 1); if (fl > 0) { g.fillStyle = 'rgba(255,240,200,' + (fl * 0.5).toFixed(3) + ')'; g.fillRect(0, 0, size, size); } }   // 一下暖光
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-    return { el: wrap, code: code, stop: function () { on = false; } };
+    return {
+      el: wrap, code: code, n: n, name: qrName(n),
+      stop: function () { on = false; },
+      claimed: function () { if (cAt) return; cAt = performance.now(); setTimeout(gold, RED ? 50 : 900); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) {} }
+    };
   }
-  qrcode.bits = qrBits;
+  qrcode.bits = qrBits; qrcode.ring = qrRing; qrcode.num = qrNum; qrcode.label = qrName; qrcode.read = qrRead;
 
-  return { seam: seam, surface: surface, loops: loops, campBoard: campBoard, shareCard: shareCard, shareBlob: shareBlob, qrcode: qrcode, phone: PHONE, _cur: function () { return cur; }, _surf: null };
+
+  /* ================================================================ cameo()：首頁偶爾跑出來的少年（找到 GUO 的人才有；Daniel 12/08） ================================================================ */
+  /**
+   * 薑餅人在首頁出沒，29 種動作分 5 級，從害羞到活潑（Daniel 12/08）。玩家在他出現時點他一下就熟一點（存在這支手機）：
+   *   點 0 次：害羞（探頭、從下面冒一點點、從上面倒掛偷看…）；還沒點過時下面有提示「試試與他互動」
+   *   1 次：好奇（探久一點、踮腳走進來、倒掛盪鞦韆…）　　3 次：友善（各種揮手、點頭）
+   *   6 次：愛玩（跑、跳、一路跳過去、月球漫步、爬牆、彈跳）　　10 次：活潑（滑、翻滾、後空翻、側翻、轉圈跳、飛、從天而降、俯衝）
+   * 還害羞時被點會嚇一跳躲起來；熟了之後被點會跳一下、揮手、冒一句話。畫布不擋點擊，只有他身上有一塊可以點；切到背景就暫停。
+   * opt = { key（存點了幾次的 localStorage 名稱）, first（第一次出現前幾秒，預設 5–10） }
+   * 回傳 { stop(), play(name), level(), taps(), names }
+   */
+  var CAMEO_LV = [0, 1, 3, 6, 10];
+  function cameo(opt) {
+    opt = opt || {};
+    var KEY = opt.key || 'rf-buddy', cv = el('canvas', 'rf-cameo'), g = cv.getContext('2d'), DPR = Math.min(2, window.devicePixelRatio || 1), W = 1, H = 1, on = true, act = null, timer = 0, raf = 0;
+    cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;filter:drop-shadow(0 0 1.5px rgba(0,50,55,.6)) drop-shadow(0 2px 4px rgba(0,40,45,.25))';   // 淺色首頁上也看得清楚
+    cv.setAttribute('aria-hidden', 'true');
+    var hit = el('button', 'rf-cameo-hit'); hit.type = 'button'; hit.setAttribute('aria-label', '少年');
+    hit.style.cssText = 'position:fixed;z-index:61;display:none;background:transparent;border:0;padding:0;margin:0;border-radius:40%;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation';
+    document.body.appendChild(cv); document.body.appendChild(hit);
+    function fit() { W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+    fit(); window.addEventListener('resize', fit);
+    function taps() { try { return Math.max(0, parseInt(localStorage.getItem(KEY), 10) || 0); } catch (e) { return 0; } }
+    function lv() { var n = taps(), l = 0; CAMEO_LV.forEach(function (x, i) { if (n >= x) l = i; }); return l; }
+
+    // ---- 動作：每個回傳這一刻的姿勢 { x, y（腳的位置）, r（轉幾度）, pv（'mid' 繞身體中間轉，預設繞腳）, al, sw（走路擺動的時間，null 不擺）, wv（揮手 0–1）, sc（大小）, sx（左右縮放，轉圈用）, q（壓扁）, tr（拖光） }
+    function E(k, i, o) { return ss(cl(k / i, 0, 1)) - ss(cl((k - 1 + o) / o, 0, 1)); }
+    function edge(a) { return a.s < 0 ? 0 : W; }
+    function across(a, k) { var x0 = a.s < 0 ? -a.h : W + a.h, x1 = a.s < 0 ? W + a.h : -a.h; return x0 + (x1 - x0) * k; }
+    function peek(a, k, e, rev, off, t) { var L = a.h * 0.95, lean = Math.asin(Math.min(1, (off + rev * e) * a.h / L)); return { x: edge(a) + a.s * off * a.h, y: a.y0 + a.h * 0.45, r: -a.s * lean, al: Math.min(1, e * 4) }; }
+    function hang(a, e, rev) { return { x: a.rx, y: -a.h + rev * a.h * e, r: Math.PI, al: Math.min(1, e * 4) }; }
+    function rise(a, e, rev, x) { return { x: x == null ? a.rx : x, y: H + a.h * 0.05 - rev * a.h * e, r: 0, al: Math.min(1, e * 4) }; }
+    function jump(a, k, top) { var p = 4 * k * (1 - k); return H + a.h * 1.05 - (top + a.h * 1.05) * p; }
+    var ACT = {
+      // ---- 0 害羞
+      peek: [0, 3.2, function (a, k) { return peek(a, k, E(k, 0.3, 0.3), 0.22, 0.62); }],
+      peekUp: [0, 3.4, function (a, k) { return rise(a, E(k, 0.3, 0.3), 0.32); }],
+      peekTop: [0, 3.4, function (a, k) { return hang(a, E(k, 0.3, 0.3), 0.3); }],
+      peekCorner: [0, 3.2, function (a, k) { var e = E(k, 0.3, 0.3); return { x: edge(a) + a.s * a.h * 0.15, y: H + a.h * 0.6 - a.h * 0.38 * e, r: -a.s * 0.5, al: Math.min(1, e * 4) }; }],
+      peekTwice: [0, 3.8, function (a, k) { var e = k < 0.5 ? E(k / 0.5, 0.35, 0.35) : E((k - 0.5) / 0.5, 0.35, 0.35); return peek(a, k, e, 0.2, 0.62); }],
+      // ---- 1 好奇
+      lean: [1, 4.6, function (a, k, t) { var p = peek(a, k, E(k, 0.22, 0.25), 0.5, 0.35); p.r += -a.s * 0.08 * Math.sin(t * 2.5); return p; }],
+      tiptoe: [1, 5.0, function (a, k, t) { var e = E(k, 0.4, 0.4); return { x: edge(a) + a.s * a.h * 0.6 - a.s * a.h * 1.1 * e, y: H - 4, r: -a.s * 0.05, sw: e > 0.02 && e < 0.98 ? t * 0.7 : null, al: 1 }; }],
+      swing: [1, 4.8, function (a, k, t) { var e = E(k, 0.25, 0.25), p = hang(a, e, 0.75); p.r += 0.28 * Math.sin(t * 2.6) * e; return p; }],
+      peekBoth: [1, 4.6, function (a, k) { var b = { s: k < 0.5 ? a.s : -a.s, h: a.h, y0: a.y0 }; return peek(b, k, k < 0.5 ? E(k / 0.5, 0.3, 0.3) : E((k - 0.5) / 0.5, 0.3, 0.3), 0.38, 0.45); }],
+      lookAround: [1, 4.8, function (a, k, t) { var p = rise(a, E(k, 0.25, 0.25), 0.95); p.r = 0.16 * Math.sin(t * 1.8); return p; }],
+      // ---- 2 友善
+      waveCorner: [2, 4.6, function (a, k, t) { var e = E(k, 0.22, 0.25), p = rise(a, e, 0.75, a.s < 0 ? W * 0.16 : W * 0.84); p.wv = cl((k - 0.2) / 0.08, 0, 1) * (1 - ss(cl((k - 0.75) / 0.2, 0, 1))); return p; }],
+      waveSide: [2, 4.6, function (a, k) { var p = peek(a, k, E(k, 0.22, 0.25), 0.5, 0.35); p.wv = cl((k - 0.2) / 0.08, 0, 1) * (1 - ss(cl((k - 0.75) / 0.2, 0, 1))); return p; }],
+      waveTop: [2, 4.6, function (a, k) { var p = hang(a, E(k, 0.22, 0.25), 0.8); p.wv = cl((k - 0.2) / 0.08, 0, 1) * (1 - ss(cl((k - 0.75) / 0.2, 0, 1))); return p; }],
+      hopWave: [2, 4.8, function (a, k, t) { var e = E(k, 0.2, 0.2), p = rise(a, e, 1.05); p.y -= Math.abs(Math.sin(t * 6)) * a.h * 0.12 * e; p.wv = e; return p; }],
+      nod: [2, 4.6, function (a, k, t) { var e = E(k, 0.22, 0.22), p = rise(a, e, 0.85); p.y += Math.sin(t * 9) * a.h * 0.035 * (k < 0.5 ? 1 : 0); p.r = k < 0.5 ? 0 : 0.08 * Math.sin(t * 3); p.wv = k > 0.5 ? e : 0; return p; }],
+      // ---- 3 愛玩
+      run: [3, 3.6, function (a, k, t) { return { x: across(a, k), y: H - 6, r: -a.s * 0.12, sw: t * 2.4, sc: 0.8 }; }],
+      hopAcross: [3, 4.0, function (a, k) { var b = Math.abs(Math.sin(k * Math.PI * 5)); return { x: across(a, k), y: H - 4 - b * a.h * 0.45, r: -a.s * 0.1, q: b < 0.15 ? (0.15 - b) * 1.2 : 0, sc: 0.8 }; }],
+      jump: [3, 2.6, function (a, k) { var p = 4 * k * (1 - k); return { x: a.rx, y: jump(a, k, H * 0.45), r: 0, wv: p > 0.7 ? 1 : 0, q: k < 0.08 || k > 0.92 ? 0.12 : 0 }; }],
+      moonwalk: [3, 4.6, function (a, k, t) { return { x: across(a, k), y: H - 6, r: a.s * 0.06, sw: t * 1.4, sc: 0.8 }; }],
+      climb: [3, 4.8, function (a, k, t) { var e = E(k, 0.4, 0.4); return { x: edge(a) - a.s * a.h * 0.32, y: H + a.h - (H * 0.6 + a.h) * e, r: -a.s * 0.08, sw: e > 0.03 && e < 0.97 ? t * 1.6 : null, al: 1 }; }],
+      bounce: [3, 4.0, function (a, k) { var b = Math.abs(Math.sin(k * Math.PI * 3)); return { x: across(a, k), y: H - 4 - b * a.h * 1.1, r: 0, q: b < 0.2 ? (0.2 - b) * 1.4 : -b * 0.06, sc: 0.85 }; }],
+      // ---- 4 活潑
+      slide: [4, 3.0, function (a, k) { var kk = ss(k), x0 = a.s < 0 ? -a.h : W + a.h, x1 = a.s < 0 ? W + a.h : -a.h; return { x: x0 + (x1 - x0) * kk, y: -a.h * 0.2 + (H + a.h * 1.2) * kk, r: -a.s * 0.55, sc: 0.85, tr: 1 }; }],
+      roll: [4, 3.4, function (a, k) { return { x: across(a, k), y: H - 4, r: -a.s * k * Math.PI * 6, pv: 'mid', sc: 0.7 }; }],
+      backflip: [4, 2.8, function (a, k) { return { x: a.rx, y: jump(a, k, H * 0.5), r: a.s * Math.PI * 2 * ss(cl((k - 0.18) / 0.64, 0, 1)), pv: 'mid', q: k < 0.08 || k > 0.92 ? 0.14 : 0 }; }],
+      cartwheel: [4, 3.4, function (a, k) { return { x: across(a, k), y: H - 4 - Math.abs(Math.sin(k * Math.PI * 4)) * a.h * 0.25, r: -a.s * k * Math.PI * 4, pv: 'mid', sc: 0.8 }; }],
+      spinJump: [4, 2.8, function (a, k, t) { return { x: a.rx, y: jump(a, k, H * 0.5), r: 0, sx: Math.cos(ss(cl((k - 0.15) / 0.7, 0, 1)) * Math.PI * 6), q: k < 0.08 || k > 0.92 ? 0.14 : 0 }; }],
+      fly: [4, 3.8, function (a, k, t) { return { x: across(a, k), y: a.y0 + Math.sin(k * Math.PI * 3) * H * 0.12, r: -a.s * (Math.PI / 2 - 0.15 * Math.cos(k * Math.PI * 3)), pv: 'mid', sc: 0.8, tr: 1 }; }],
+      drop: [4, 4.6, function (a, k, t) {
+        if (k < 0.3) { var f = k / 0.3; return { x: a.rx, y: -a.h * 0.2 + (H - 4 + a.h * 0.2) * f * f, r: 0.3 * Math.sin(t * 10), pv: 'mid', tr: 1 }; }
+        if (k < 0.4) { var b = Math.sin((k - 0.3) / 0.1 * Math.PI); return { x: a.rx, y: H - 4 - b * a.h * 0.35, r: 0, q: b < 0.2 ? 0.18 : 0 }; }
+        if (k < 0.68) return { x: a.rx, y: H - 4, r: 0, wv: 1 };
+        var m = (k - 0.68) / 0.32, x1 = a.s < 0 ? W + a.h : -a.h; return { x: a.rx + (x1 - a.rx) * m * m, y: H - 6, r: -a.s * 0.14, sw: t * 2.6, sc: 1 };
+      }],
+      dive: [4, 2.8, function (a, k) { var kk = ss(k), x0 = a.s < 0 ? -a.h : W + a.h, x1 = a.s < 0 ? W * 0.75 : W * 0.25; return { x: x0 + (x1 - x0) * kk, y: -a.h + (H + a.h * 2) * kk, r: -a.s * (Math.PI - 0.7), pv: 'mid', sc: 0.85, tr: 1 }; }]
+    };
+    var NAMES = Object.keys(ACT), lastName = '', seen = 0;
+    function pick() {
+      var l = lv(), pool = NAMES.filter(function (n) { return ACT[n][0] <= l && n !== lastName; }), tot = 0;
+      pool.forEach(function (n) { tot += ACT[n][0] === l ? 3 : 1; });   // 新解鎖的那一級比較常出現
+      var x = Math.random() * tot; for (var i = 0; i < pool.length; i++) { x -= ACT[pool[i]][0] === l ? 3 : 1; if (x <= 0) return pool[i]; }
+      return pool[0] || 'peek';
+    }
+    function gap() { return [[45, 90], [38, 75], [32, 60], [26, 50], [18, 40]][lv()]; }
+    function later(sec) { clearTimeout(timer); timer = setTimeout(function () { if (!on) return; if (document.hidden || document.documentElement.classList.contains('rf-open')) { later(6); return; } play(pick()); }, sec * 1000); }   // 短片、報告開著的時候不出來
+    var SAY = ['嗨', '你找到我了', '嘿嘿', '♥', '我們又見面了', '要不要再玩一次？', '噓——', '今天也辛苦了'];
+    function play(name) {
+      if (!on || act || !ACT[name]) return;
+      fit(); lastName = name; seen++;
+      var hh = Math.max(70, Math.min(130, Math.min(W, H) * 0.22));
+      act = { name: name, l: lv(), lvA: ACT[name][0], f: ACT[name][2], t0: performance.now(), s: Math.random() < 0.5 ? -1 : 1, h: hh, y0: H * (0.3 + Math.random() * 0.35), rx: W * (0.25 + Math.random() * 0.5), dur: ACT[name][1], tr: [], tap: 0, say: '', hint: taps() === 0 };
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    }
+    hit.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var a = act; if (!a || a.tap) return;
+      var now = performance.now(), before = lv();
+      try { localStorage.setItem(KEY, String(taps() + 1)); } catch (er) {}
+      a.tap = now; a.hint = false;
+      if (before < 2) { a.say = '！'; a.flee = now; }   // 還很害羞：嚇一跳躲起來
+      else a.say = lv() > before ? '我們變熟了' : SAY[Math.floor(Math.random() * SAY.length)];
+      if (lv() > before && before < 2) a.say = '……！';
+      if (navigator.vibrate) try { navigator.vibrate(25); } catch (er) {}
+    });
+    function pill(x, y, s, al, dim) {
+      if (!s || al <= 0) return;
+      g.save(); g.globalAlpha = al; g.font = (dim ? '' : '600 ') + (dim ? 12 : 14) + 'px system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      var w = Math.max(28, g.measureText(s).width + 20), hh = dim ? 24 : 28, bx = cl(x, w / 2 + 6, W - w / 2 - 6), by = cl(y, hh / 2 + 6, H - hh / 2 - 6);
+      g.fillStyle = 'rgba(3,20,24,.85)'; g.strokeStyle = dim ? 'rgba(120,255,225,.4)' : 'rgba(120,255,225,.8)'; g.lineWidth = 1.2;
+      g.beginPath(); if (g.roundRect) g.roundRect(bx - w / 2, by - hh / 2, w, hh, hh / 2); else g.rect(bx - w / 2, by - hh / 2, w, hh); g.fill(); g.stroke();
+      g.fillStyle = dim ? '#9cc' : '#eff'; g.fillText(s, bx, by + 1); g.restore();
+    }
+    function frame(now) {
+      g.clearRect(0, 0, W, H);
+      if (!on || !act) { hit.style.display = 'none'; return; }
+      var a = act, t = (now - a.t0) / 1000, k = t / a.dur;
+      var fleeK = a.flee ? cl((now - a.flee) / 1000 / 0.4, 0, 1) : 0;
+      if (k >= 1 || fleeK >= 1) { act = null; g.clearRect(0, 0, W, H); hit.style.display = 'none'; var gp = gap(); later(gp[0] + Math.random() * (gp[1] - gp[0])); return; }
+      var p = a.f(a, k, t), h = a.h * (p.sc || 1), al = (p.al == null ? 1 : p.al) * (1 - fleeK);
+      var hop = a.tap && !a.flee ? Math.max(0, Math.sin(cl((now - a.tap) / 450, 0, 1) * Math.PI)) * a.h * 0.3 : 0;
+      if (p.tr) { a.tr.push([p.x, p.y - h * 0.5, now]); a.tr = a.tr.filter(function (q) { return now - q[2] < 450; }); a.tr.forEach(function (q) { var x = 1 - (now - q[2]) / 450; g.fillStyle = 'rgba(120,255,225,' + (x * 0.35).toFixed(3) + ')'; g.beginPath(); g.arc(q[0], q[1], h * 0.08 * x + 1, 0, 7); g.fill(); }); }
+      g.save();
+      g.translate(p.x, p.y - hop);
+      if (p.pv === 'mid') { g.translate(0, -h / 2); g.rotate(p.r || 0); g.translate(0, h / 2); } else g.rotate(p.r || 0);
+      if (p.sx != null) g.scale(Math.abs(p.sx) < 0.08 ? 0.08 : p.sx, 1);
+      if (p.q) g.scale(1 + p.q, 1 - p.q);
+      var wv = Math.max(p.wv || 0, a.tap && !a.flee ? cl((now - a.tap) / 200, 0, 1) * (1 - cl((now - a.tap - 1600) / 300, 0, 1)) : 0);
+      if (al > 0.01) ginger(g, 0, 0, h, al, false, p.sw == null ? null : p.sw, wv, t);
+      var m = g.getTransform(), c0 = m.transformPoint(new DOMPoint(0, -h * 0.5)), hd = m.transformPoint(new DOMPoint(0, -h * 1.05));
+      g.restore();
+      // 可以點的那一塊跟著他（身體中間）
+      var cx = c0.x / DPR, cy = c0.y / DPR, hw = Math.max(56, a.h * 0.8);
+      if (al > 0.3 && !a.flee && cx > -hw / 3 && cx < W + hw / 3 && cy > -hw / 2 && cy < H + hw / 2) { hit.style.display = 'block'; hit.style.left = (cx - hw / 2) + 'px'; hit.style.top = (cy - hw * 0.7) + 'px'; hit.style.width = hw + 'px'; hit.style.height = hw * 1.4 + 'px'; }
+      else hit.style.display = 'none';
+      if (a.say) pill(hd.x / DPR, Math.min(hd.y, c0.y) / DPR - 26, a.say, cl(1 - (now - a.tap - 1500) / 400, 0, 1));
+      if (a.hint) pill(W / 2, 60, '試試與他互動', Math.min(cl((k - 0.12) / 0.1, 0, 1), 1 - cl((k - 0.85) / 0.15, 0, 1)), true);   // 還沒點過他：提示
+      raf = requestAnimationFrame(frame);
+    }
+    function vis() { if (document.hidden && act) { act = null; g.clearRect(0, 0, W, H); hit.style.display = 'none'; later(8); } }
+    document.addEventListener('visibilitychange', vis);
+    if (!RED) later(opt.first != null ? opt.first : 5 + Math.random() * 5);
+    return {
+      play: play, level: lv, taps: taps, names: NAMES, levels: NAMES.map(function (n) { return ACT[n][0]; }),
+      stop: function () { on = false; clearTimeout(timer); cancelAnimationFrame(raf); window.removeEventListener('resize', fit); document.removeEventListener('visibilitychange', vis); cv.remove(); hit.remove(); }
+    };
+  }
+
+  return { seam: seam, surface: surface, loops: loops, campBoard: campBoard, shareCard: shareCard, shareBlob: shareBlob, qrcode: qrcode, qrdecode: qrdecode, cameo: cameo, phone: PHONE, _cur: function () { return cur; }, _surf: null };
 })();
