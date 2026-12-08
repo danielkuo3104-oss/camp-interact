@@ -512,6 +512,7 @@
         h('div', { class: 'fh-k' }, 'HIDDEN WORLD · 隱藏的世界'),
         h('div', { class: 'fh-t' }, '這個營隊底下，一直藏著另一個世界。'),
         h('div', { class: 'fh-d' }, '營隊結束了，它的結尾現在對所有人打開。滑到最下面，點一下版權 ©。'),
+        h('div', { class: 'fh-n' }, '附註：用電腦或平板看，畫面會更好。'),
         h('button', { type: 'button', class: 'fh-go', onclick: function () { var f = document.querySelector('.app-copy'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, '帶我去 ↓')));
     if (S.offline) banners.push(h('div', { class: 'recall-banner' }, S.offWhy === 'slow' ? '正在連線，先顯示上次載入的內容…' : S.offWhy === 'server' ? '暫時連不上伺服器，先顯示上次載入的內容，稍後自動重試。' : '目前離線，顯示上次載入的內容。'));
     if (!preview && rs[0] && S.cur === rs[0].id && canInstall() && !store(IK)) banners.push(installBanner());
