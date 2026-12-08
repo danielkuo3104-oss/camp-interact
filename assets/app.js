@@ -353,7 +353,8 @@
     S.first = side === 'student' && !!((b.ext && b.ext.people && b.ext.people.first) || (preview && param('egg') === 'first' && eggOn('first')));
     root.classList.toggle('egg-first', S.first);
     // 隱藏解謎（Puzzle.gs）：有開、或系統終端預覽才有 state
-    if (window.Puzzle) Puzzle.init({ camp: camp, side: side, preview: !!preview, state: (b.ext && b.ext.people && b.ext.people.puzzle) || null, changed: function () { render(); } });
+    if (window.Puzzle) Puzzle.init({ camp: camp, side: side, preview: !!preview, state: (b.ext && b.ext.people && b.ext.people.puzzle) || null, changed: function () { render(); },
+      home: function () { var hm = roots()[0]; if (!hm) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (S.cur !== hm.id) { S.cur = hm.id; render(); } } });   // 浮上地面：在短片後面先回到首頁
     var em = b.ext && b.ext.emergency;
     S.nightCfg = em || null;
     S.night = em && em.nightStart ? nightNow() : !!(em && em.night);
@@ -514,7 +515,8 @@
     body.appendChild(content);
     Front.page(content, S.cur, S.env);
     if (window.Puzzle && Puzzle.isGatePage(S.env.blocks, S.cur)) body.appendChild(Puzzle.abyss());   // 滑到底再往下沉：石門
-    if (window.CrashFx) body.appendChild(CrashFx.footer(side, { crash: eggOn('crash'), first: S.first, found: eggFound }));   // 版權聲明（學員端點了有彩蛋）
+    if (window.CrashFx) body.appendChild(CrashFx.footer(side, { crash: eggOn('crash'), first: S.first, found: eggFound,   // 版權聲明（學員端點了有彩蛋）
+      puzzle: window.Puzzle && Puzzle.copyMode && Puzzle.copyMode() ? Puzzle.copyright : null, gold: !!(window.Puzzle && Puzzle.golden && Puzzle.golden()) }));   // 解謎第 8 關以後：點版權進邊界夾層／看短片（兩端都可以）
     if (window.Puzzle && Puzzle.isChipPage && Puzzle.isChipPage(S.env.blocks, S.cur)) body.appendChild(Puzzle.chip());   // 活動列表最下面：三片水晶拿齊才有的晶片
     // 緊急聯絡維持不動；其他頁背景有慢慢飄的光暈，夜間模式是星空和流星
     var hasEm = calmMark(content);

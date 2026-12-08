@@ -1174,6 +1174,7 @@ html.in-frame .game-testbar { display: none; }
 /* 版權聲明（前台頁尾）＋學員端點了的假當機（crashfx.js） */
 .app-copy { text-align: center; padding: 18px 0 6px; font-size: 11px; color: var(--muted); opacity: .7; }
 .app-copy-btn { background: none; border: 0; padding: 6px 10px; font: inherit; color: inherit; cursor: default; -webkit-tap-highlight-color: transparent; }
+.app-copy.rf-gold, .app-copy.rf-gold .app-copy-btn { color: #c9921c; opacity: 1; text-shadow: 0 0 6px rgba(255, 179, 0, .45); }   /* 隱藏解謎：浮上地面之後版權變金色（rift.js） */
 .crx-layer { position: fixed; inset: 0; z-index: 2147483000; pointer-events: auto; }
 .crx-msg { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); font: 700 18px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
 /* 雜訊閃爍 */
