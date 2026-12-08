@@ -91,7 +91,7 @@ var Rift = (function () {
     '.rf-cap .t3{font:12px system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;color:#9cc;margin-top:6px;text-shadow:0 0 3px #000}',
     '.rf-sterm{position:absolute;left:10px;right:10px;bottom:14px;font:11px/1.55 ui-monospace,Menlo,Consolas,monospace;color:#9fc;pointer-events:none;text-shadow:0 0 4px #000,0 0 2px #000;z-index:3;transition:opacity 1s}',
     '.rf-sterm div{white-space:pre-wrap;transition:opacity 1.2s}',
-    '.rf-sterm .e{color:#f88}.rf-sterm .w{color:#fd6}.rf-sterm .s{color:#8ef}.rf-sterm .c{color:#6a8}',
+    '.rf-sterm .e{color:#f88}.rf-sterm .d{color:#c9b6ee}.rf-sterm .w{color:#fd6}.rf-sterm .s{color:#8ef}.rf-sterm .c{color:#6a8}',
     '.rf-paper{position:absolute;left:-4%;top:-6%;bottom:-6%;width:38%;perspective:520px;pointer-events:none;opacity:0;z-index:1;transition:opacity 1s}',
     '.rf-paper.on{opacity:.5}',
     '.rf-sheet{position:absolute;inset:0;transform:rotateY(42deg);transform-origin:0 50%;overflow:hidden;background:repeating-linear-gradient(rgba(120,255,230,.07) 0 22px,rgba(120,255,230,.03) 22px 44px);border-left:1px solid rgba(80,255,230,.35);border-right:1px solid rgba(80,255,230,.35);-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}',
@@ -675,7 +675,7 @@ var Rift = (function () {
     ];
     var cam = { p: [0, 0, 0], f: [0, 1, 0], r: [1, 0, 0], u: [0, 0, 1] };
     function camAt(t) {
-      if (t < 0 && PRO) return camPro(t);
+      if (t < 7 && PRO) return camPro(t);
       var i = 0; while (i < KEY.length - 2 && t > KEY[i + 1][0]) i++;
       var a = KEY[i], b = KEY[i + 1], u = cl((t - a[0]) / (b[0] - a[0]), 0, 1);
       if (i === 0 || i === KEY.length - 2) u = i === 0 ? u * u * (2 - u) : ss(u) * 0.5 + u * 0.5;   // 開頭慢慢起步、最後慢慢靠近水面
@@ -844,64 +844,90 @@ var Rift = (function () {
     /* ---- 開場（Daniel 12/08 重畫）：直接在巨木裡開場 ----
      * 鏡頭貼著 Puzzle.gs 那一枝上的一節（sandbox.aetheria）：過載、四個世界（線框地球）都在重置、少年 2006305 在裡面遊蕩、
      * 下面一個線框籠子關著紫色碎片。鏡頭慢慢繞、然後一路往後拉，看出它只是整棵巨木上的一小節，再潛到樹底下接原本的短片——一個鏡頭到底，不切畫面。 */
-    var PRO = RED ? 0 : 14, PZB = BR.filter(function (b) { return b.pk && b.pk.n === 'Puzzle.gs'; })[0];
+    var PRO = RED ? 0 : 18, PZB = BR.filter(function (b) { return b.pk && b.pk.n === 'Puzzle.gs'; })[0];
     var HP = PZB.pts[2], ND = nrm([HP[0], 0, HP[2]]), NP = [HP[0] + ND[0] * 2.4, HP[1] + 0.9, HP[2] + ND[2] * 2.4], NU = [0, 1, 0], NT = nrm(crs(NU, ND));
     function NL(a, b, c) { return [NP[0] + ND[0] * a + NT[0] * c, NP[1] + b, NP[2] + ND[2] * a + NT[2] * c]; }
+    // 鏡頭：用時間算切線的 Hermite（速度連續，不會一頓一頓）；最後接上原本短片 t=5 的位置
     var PKEY = [
-      [-14, NL(4.3, 0.3, 1.1), NL(0, -0.35, 0)], [-10, NL(4.5, 0.7, -0.9), NL(0, -0.35, 0)], [-7, NL(6.2, 1.5, -2.2), NL(-0.5, -0.4, 0)],
-      [-4.6, NL(14, 5, -4.5), NL(-4.5, -1, 0)], [-2.8, [ND[0] * 34, 30, ND[2] * 34], [0, 26, 0]], [-1.1, [ND[0] * 15 + NT[0] * 4, -13, ND[2] * 15 + NT[2] * 4], [0, 10, 0]], [0, KEY[0][1], KEY[0][2]]
+      [-18, NL(4.1, 0.3, 1.2), NL(0, -0.35, 0)], [-13, NL(4.3, 0.65, -0.7), NL(0, -0.35, 0)], [-9.5, NL(4.9, 1.0, -1.5), NL(0, -0.3, 0)],
+      [-6.5, NL(12, 4, -4.5), NL(-4, -1, 0)], [-3.4, [ND[0] * 34, 30, ND[2] * 34], [0, 26, 0]],
+      [-0.4, [ND[0] * 18 + NT[0] * 6, -12, ND[2] * 18 + NT[2] * 6], [0, 24, 0]], [2.8, KEY[0][1], KEY[0][2]], [7, KEY[1][1], KEY[1][2]], [12, KEY[2][1], KEY[2][2]]
     ];
-    function camPro(t) {
+    function herm(t, j) {
       var i = 0; while (i < PKEY.length - 2 && t > PKEY[i + 1][0]) i++;
-      var a = PKEY[i], b = PKEY[i + 1], u = cl((t - a[0]) / (b[0] - a[0]), 0, 1);
-      if (i === 0) u = u * u * (2 - u) * 0.6 + u * 0.4; else if (i === PKEY.length - 2) u = 1 - Math.pow(1 - u, 2.2);
-      var k0 = PKEY[Math.max(0, i - 1)], k3 = PKEY[Math.min(PKEY.length - 1, i + 2)];
-      var p = cr(k0[1], a[1], b[1], k3[1], u), tg = cr(k0[2], a[2], b[2], k3[2], u);
+      var a = PKEY[i], b = PKEY[i + 1], h = b[0] - a[0], u = cl((t - a[0]) / h, 0, 1);
+      function tan(k) { if (k <= 0) return [0, 0, 0]; var p = PKEY[k - 1], n = PKEY[Math.min(PKEY.length - 1, k + 1)], d = n[0] - p[0]; return [(n[j][0] - p[j][0]) / d, (n[j][1] - p[j][1]) / d, (n[j][2] - p[j][2]) / d]; }
+      var m0 = tan(i), m1 = tan(i + 1), u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+      return [0, 1, 2].map(function (q) { return h00 * a[j][q] + h10 * h * m0[q] + h01 * b[j][q] + h11 * h * m1[q]; });
+    }
+    function camPro(t) {
+      var p = herm(t, 1), tg = herm(t, 2);
       var f = nrm(sub(tg, p)), up = lv([0, 1, 0], [0, 0, -1], ss(cl((Math.abs(f[1]) - 0.75) / 0.23, 0, 1)));
       var r = nrm(crs(f, up)); cam = { p: p, f: f, r: r, u: crs(r, f) };
     }
     var WDS = [['星辰', '#8fb7ff', 0.7, -1.25], ['符文', '#9fe07a', 0.7, 1.25], ['動力', '#ffb454', -0.75, 1.2], ['科技', '#3fe0d0', -0.75, -1.2]];
     var SHD = []; for (var si = 0; si < 8; si++) SHD.push([Math.random() * 6.3, Math.random(), 0.5 + Math.random()]);
+    var CRK = []; for (si = 0; si < 9; si++) { var ca = Math.random() * 6.3, ce = (Math.random() - 0.5) * 1.6; CRK.push([Math.cos(ca) * Math.cos(ce), Math.sin(ce), Math.sin(ca) * Math.cos(ce), 0.25 + Math.random() * 0.35]); }
     function ring(c, e1, e2, r, col, w, al, n) {
       n = n || 18; var prev = null;
       for (var i = 0; i <= n; i++) { var a = i / n * Math.PI * 2, p = [c[0] + (e1[0] * Math.cos(a) + e2[0] * Math.sin(a)) * r, c[1] + (e1[1] * Math.cos(a) + e2[1] * Math.sin(a)) * r, c[2] + (e1[2] * Math.cos(a) + e2[2] * Math.sin(a)) * r]; if (prev) seg(prev, p, col, w, al); prev = p; }
     }
     function mix(a, b, ka, kb) { return [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb]; }
+    // 主機的狀態：心跳越來越快、越來越大（快撐裂）→ 四個世界一個一個熄燈 → 主機安靜下來
+    var HALT = -12.2, CALM = -9.2;
+    function hostState(t) {
+      var over = 1 - ss(cl((t - HALT) / (CALM - HALT), 0, 1)), build = cl((t + 18) / 5.5, 0, 1);
+      var rate = 3.2 + 4.2 * build * over, ph = (t + 18) * rate, beat = Math.pow(Math.max(0, Math.sin(ph)), 8) * over;
+      var amp = (0.08 + 0.2 * build) * over, calm = 1 - over;
+      return { over: over, beat: beat, sc: 1 + amp * beat + 0.03 * calm * Math.sin(t * 1.2), calm: calm, build: build };
+    }
+    function goneK(t) { var k = ss(cl((t - (CALM - 0.4)) / 1.3, 0, 1)); return k > 0 && k < 1 && Math.sin(t * 47) > 0.3 ? Math.min(1, k + 0.5) : k; }   // 主機關機後：少年和籠子裡的碎片一起消失（閃一下才不見）
+    function worldOff(n, t) { return ss(cl((t - (HALT + n * 0.75)) / 0.6, 0, 1)); }
     function sandbox(t) {
-      var beat = Math.pow(Math.max(0, Math.sin(t * 4.2)), 6), near = cl(1 - (Math.hypot(cam.p[0] - NP[0], cam.p[1] - NP[1], cam.p[2] - NP[2]) - 6) / 30, 0, 1);
+      var dist = Math.hypot(cam.p[0] - NP[0], cam.p[1] - NP[1], cam.p[2] - NP[2]), near = cl(1 - (dist - 7) / 9, 0, 1), H = hostState(t);
       seg(HP, NP, '#7ff', 1.6, 0.9);   // 從枝頭長出來的那一節
+      // 拉遠之後只剩一個亮點（眾多後端裡的一個）
+      bb(NP, { dot: 1, col: '#ffe08a', r: 0.12 + 0.22 * (1 - near), glow: 1, pro: 1, a: 0.5 + 0.5 * (1 - near) });
       if (near <= 0.02) return;
-      var nc = beat > 0.35 ? '#ff6d6c' : '#ffd76a';
-      for (var i = 0; i < 3; i++) { var ph = t * 0.5 + i * Math.PI / 3; ring(NP, mix(NT, ND, Math.cos(ph), Math.sin(ph)), NU, 0.5, nc, 1.4, near * (0.75 + 0.25 * beat)); }
-      ring(NP, NT, ND, 0.5, nc, 1.4, near * 0.8);
-      ring(NP, NT, ND, 0.72 + 0.06 * beat, '#7ff', 1, near * 0.35, 28);
-      bb(NP, { dot: 1, col: beat > 0.35 ? '#ff8a7a' : '#ffcf70', r: 0.1 + 0.05 * beat, glow: 1, pro: 1, a: near });
-      bb(NL(0, 0.95, 0), { txt: 'sandbox.aetheria', sub: 'Puzzle.gs · egg', col: '#ffd76a', sz: 0.2, box: 1, gold: 1, pro: 1, a: near });
-      if (Math.sin(t * 3) > -0.2 || beat > 0.1) bb(NL(0, -0.72, 0), { txt: 'LOAD 99% · OVERLOAD', col: '#ff6d6c', sz: 0.13, pro: 1, a: near });
-      if (t > -10) bb(NL(0.1, 0.35, 0.62), { txt: '2006305', col: '#ffe9a0', sz: 0.11, al: 'l', pro: 1, a: near });
+      var R = 0.5 * H.sc, hot = H.beat * H.over, nc = hot > 0.35 ? '#ff6d6c' : H.calm > 0.6 ? '#e6c879' : '#ffd76a', al = near * (0.55 + 0.45 * Math.max(hot, 1 - H.calm * 0.5));
+      // 主機：實心的核＋三層經緯殼＋外圈散熱環
+      bb(NP, { dot: 1, col: hot > 0.35 ? '#ff9a7a' : '#ffd98a', r: (0.2 + 0.08 * hot) * H.sc, glow: 1, pro: 1, a: near });
+      for (var i = 0; i < 4; i++) { var ph = t * (0.5 + 0.6 * H.over) + i * Math.PI / 4; ring(NP, mix(NT, ND, Math.cos(ph), Math.sin(ph)), NU, R, nc, 1.5, al, 22); }
+      for (i = -1; i <= 1; i++) { var ly = i * R * 0.55; ring([NP[0], NP[1] + ly, NP[2]], NT, ND, Math.sqrt(R * R - ly * ly), nc, 1.3, al, 22); }
+      ring(NP, NT, ND, R * 1.45, '#7ff', 1, near * (0.25 + 0.3 * H.calm), 30);
+      for (i = 0; i < 2; i++) { var pr = ((t * (0.6 + H.over) + i * 0.5) % 1); ring(NP, NT, ND, R * (1.1 + pr * 1.2), hot > 0.2 ? '#ff6d6c' : '#ffd76a', 1, near * (1 - pr) * 0.6 * H.over, 30); }   // 每一下心跳往外擴的波
+      // 裂紋：過載時從核往外裂開、閃紅
+      if (H.over > 0.05) CRK.forEach(function (c, k) { var a0 = [NP[0] + c[0] * R * 0.95, NP[1] + c[1] * R * 0.95, NP[2] + c[2] * R * 0.95], a1 = [NP[0] + c[0] * R * (1 + c[3] * H.build), NP[1] + c[1] * R * (1 + c[3] * H.build), NP[2] + c[2] * R * (1 + c[3] * H.build)]; seg(a0, a1, '#ff5d6c', 1.3, near * H.over * (0.35 + 0.65 * hot) * (k < 3 + 6 * H.build ? 1 : 0)); });
+      bb(NL(0, 1.0, 0), { txt: 'HOST · sandbox.aetheria', sub: H.calm > 0.6 ? 'Puzzle.gs · idle' : 'Puzzle.gs · egg', col: '#ffd76a', sz: 0.2, box: 1, gold: 1, pro: 1, a: near });
+      var lt = H.calm > 0.6 ? 'LOAD 12% · IDLE' : H.over < 0.95 ? 'LOAD ' + Math.round(12 + 87 * H.over) + '%' : 'LOAD 99% · OVERLOAD';
+      if (H.calm > 0.6 || Math.sin(t * 3) > -0.2 || hot > 0.1) bb(NL(0, -0.75, 0), { txt: lt, col: H.calm > 0.6 ? '#8ef' : '#ff6d6c', sz: 0.13, pro: 1, a: near });
+      if (t > -13.8 && goneK(t) < 0.9) bb(NL(0.1, 0.35, 0.68), { txt: '2006305', col: '#ffe9a0', sz: 0.11, al: 'l', pro: 1, a: near });
       WDS.forEach(function (w, n) {
-        var c = NL(0.15, w[2], w[3]), cyc = ((t * 0.3 + n * 0.29) % 1 + 1) % 1, life = cyc < 0.75 ? ss(cl(cyc / 0.25, 0, 1)) : 1 - ss((cyc - 0.75) / 0.25), R = 0.36;
-        var prev = NP; for (var k = 1; k <= 8; k++) { var q = k / 8, p = lv(NP, c, q); p[1] -= Math.sin(q * Math.PI) * 0.18; seg(prev, p, '#3fe', 1, near * 0.55); prev = p; }
-        for (k = 0; k < 2; k++) { var q2 = ((t * 0.45 + k / 2 + n * 0.17) % 1 + 1) % 1, pp = lv(NP, c, q2); pp[1] -= Math.sin(q2 * Math.PI) * 0.18; bb(pp, { dot: 1, col: Math.sin(t * 7 + k * 2 + n) > 0.7 ? '#ff6d6c' : '#bff', r: 0.035, pro: 1, a: near }); }
-        ring(c, NT, NU, R, w[1], 1.3, near);
-        var nm = Math.round(1 + 3 * life);
-        for (k = 0; k < nm; k++) { var ph2 = t * 0.6 + k * Math.PI / 4 + n; ring(c, mix(NT, ND, Math.cos(ph2), Math.sin(ph2)), NU, R, w[1], 1, near * 0.65, 16); }
-        for (k = -1; k <= 1; k += 2) { var ly = k * R * 0.55 * life; ring([c[0], c[1] + ly, c[2]], NT, ND, Math.sqrt(R * R - ly * ly), w[1], 1, near * 0.55 * life, 16); }
-        if (life < 0.98) { var sy = (((t * 1.6 + n) % 1) * 2 - 1) * R; ring([c[0], c[1] + sy, c[2]], NT, ND, Math.sqrt(Math.max(0, R * R - sy * sy)), '#ff5d6c', 1.2, near * 0.9, 16); }
-        bb([c[0], c[1] - R - 0.22, c[2]], { txt: w[0], sub: life < 0.98 ? 'RESET ' + Math.round(cyc * 100) + '%' : 'running', col: '#e8ffff', sz: 0.13, box: 1, pro: 1, a: near });
+        var off = worldOff(n, t), on = 1 - off, col = off > 0.5 ? '#3d5560' : w[1];
+        var c = NL(0.15, w[2], w[3]), cyc = ((t * 0.3 + n * 0.29) % 1 + 1) % 1, life = on > 0.5 ? (cyc < 0.75 ? ss(cl(cyc / 0.25, 0, 1)) : 1 - ss((cyc - 0.75) / 0.25)) : 1, Rw = 0.36;
+        var prev = NP; for (var k = 1; k <= 8; k++) { var q = k / 8, p = lv(NP, c, q); p[1] -= Math.sin(q * Math.PI) * 0.18; seg(prev, p, off > 0.5 ? '#245' : '#3fe', 1, near * (0.2 + 0.35 * on)); prev = p; }
+        if (on > 0.05) for (k = 0; k < 2; k++) { var q2 = ((t * 0.45 + k / 2 + n * 0.17) % 1 + 1) % 1, pp = lv(NP, c, q2); pp[1] -= Math.sin(q2 * Math.PI) * 0.18; bb(pp, { dot: 1, col: Math.sin(t * 7 + k * 2 + n) > 0.7 ? '#ff6d6c' : '#bff', r: 0.035, pro: 1, a: near * on }); }
+        var wa = near * (0.3 + 0.7 * on);
+        ring(c, NT, NU, Rw, col, 1.3, wa);
+        var nm = on > 0.5 ? Math.round(1 + 3 * life) : 2;
+        for (k = 0; k < nm; k++) { var ph2 = t * 0.6 * on + k * Math.PI / 4 + n; ring(c, mix(NT, ND, Math.cos(ph2), Math.sin(ph2)), NU, Rw, col, 1, wa * 0.65, 16); }
+        for (k = -1; k <= 1; k += 2) { var ly2 = k * Rw * 0.55 * life; ring([c[0], c[1] + ly2, c[2]], NT, ND, Math.sqrt(Rw * Rw - ly2 * ly2), col, 1, wa * 0.55 * life, 16); }
+        if (on > 0.5 && life < 0.98) { var sy = (((t * 1.6 + n) % 1) * 2 - 1) * Rw; ring([c[0], c[1] + sy, c[2]], NT, ND, Math.sqrt(Math.max(0, Rw * Rw - sy * sy)), '#ff5d6c', 1.2, near * 0.9, 16); }
+        if (off > 0 && off < 1) bb(c, { dot: 1, col: '#fff', r: 0.25 * (1 - off), glow: 1, pro: 1, a: near * (1 - off) });   // 熄燈前最後一閃
+        bb([c[0], c[1] - Rw - 0.22, c[2]], { txt: w[0], sub: off > 0.5 ? 'HALTED' : life < 0.98 ? 'RESET ' + Math.round(cyc * 100) + '%' : 'running', col: off > 0.5 ? '#6f8a90' : '#e8ffff', sz: 0.13, box: 1, pro: 1, a: near });
       });
       var gc = NL(0.1, -1.55, 0), gr = 0.26, gh = 0.5;
       for (var b2 = 0; b2 < 8; b2++) { var aa = b2 / 8 * Math.PI * 2 + 0.2, bx = [gc[0] + (NT[0] * Math.cos(aa) + ND[0] * Math.sin(aa)) * gr, gc[1], gc[2] + (NT[2] * Math.cos(aa) + ND[2] * Math.sin(aa)) * gr]; seg([bx[0], gc[1] - gh / 2, bx[2]], [bx[0], gc[1] + gh / 2, bx[2]], '#8a9bb0', 1.1, near); seg([bx[0], gc[1] + gh / 2, bx[2]], [gc[0], gc[1] + gh / 2 + 0.18, gc[2]], '#8a9bb0', 1, near * 0.8); }
       ring([gc[0], gc[1] - gh / 2, gc[2]], NT, ND, gr, '#8a9bb0', 1.1, near); ring([gc[0], gc[1] + gh / 2, gc[2]], NT, ND, gr, '#8a9bb0', 1.1, near);
-      seg([gc[0], gc[1] + gh / 2 + 0.18, gc[2]], NL(0, -0.5, 0), '#7ff', 1, near * 0.3);
-      SHD.forEach(function (s) { var a2 = s[0] + t * 0.4 * s[2], rr = gr * 0.6 * s[1]; bb([gc[0] + (NT[0] * Math.cos(a2) + ND[0] * Math.sin(a2)) * rr, gc[1] + Math.sin(t * s[2] + s[0]) * gh * 0.3, gc[2] + (NT[2] * Math.cos(a2) + ND[2] * Math.sin(a2)) * rr], { dot: 1, col: '#c58bff', r: 0.03 * s[2], glow: 1, pro: 1, pro: 1, a: near * (0.6 + 0.4 * Math.sin(t * 3 + s[0])) }); });
-      bb([gc[0], gc[1] - gh / 2 - 0.16, gc[2]], { txt: 'quarantine · cell_07', col: '#c9b6ee', sz: 0.11, pro: 1, a: near });
+      seg([gc[0], gc[1] + gh / 2 + 0.18, gc[2]], NL(0, -0.55, 0), '#7ff', 1, near * 0.3);
+      var gk = 1 - goneK(t); if (gk > 0.01) SHD.forEach(function (s) { var a2 = s[0] + t * 0.4 * s[2], rr = gr * 0.6 * s[1]; bb([gc[0] + (NT[0] * Math.cos(a2) + ND[0] * Math.sin(a2)) * rr, gc[1] + Math.sin(t * s[2] + s[0]) * gh * 0.3, gc[2] + (NT[2] * Math.cos(a2) + ND[2] * Math.sin(a2)) * rr], { dot: 1, col: '#c58bff', r: 0.03 * s[2], glow: 1, pro: 1, a: gk * near * (0.6 + 0.4 * Math.sin(t * 3 + s[0])) }); });
+      bb([gc[0], gc[1] - gh / 2 - 0.16, gc[2]], { txt: gk > 0.5 ? 'quarantine · cell_07' : 'cell_07 · empty', col: '#c9b6ee', sz: 0.11, pro: 1, a: near });
     }
     function boy(t) {   // 少年：在那一節裡遊蕩（薑餅人光影，畫在最上層）
-      var near = cl(1 - (Math.hypot(cam.p[0] - NP[0], cam.p[1] - NP[1], cam.p[2] - NP[2]) - 4) / 14, 0, 1); if (near <= 0.02) return;
+      var near = cl(1 - (Math.hypot(cam.p[0] - NP[0], cam.p[1] - NP[1], cam.p[2] - NP[2]) - 5) / 7, 0, 1); if (near <= 0.02) return;
       var wx = 0.2 * Math.sin(t * 0.55) + 0.07 * Math.sin(t * 1.3 + 2), wz = 0.12 * Math.sin(t * 0.4 + 1), foot = NL(wz, -0.3, wx), head = NL(wz, 0.2, wx);
       var cF = tf(foot), cT = tf(head); if (cF[2] < NEAR || cT[2] < NEAR) return;
-      var pF = pj(cF), pT = pj(cT); ginger(g, pF[0], pF[1], pF[1] - pT[1], 0.85 * near * fog(cF[2]), true, t * 0.7);
+      var pF = pj(cF), pT = pj(cT); ginger(g, pF[0], pF[1], pF[1] - pT[1], 0.85 * near * fog(cF[2]) * (1 - goneK(t)), true, t * 0.7);
     }
     function draw(t) {
       W = DM.W; H = DM.H;
@@ -1211,13 +1237,16 @@ var Rift = (function () {
     // 時間軸
     var T0 = 0, run = false, SP = RED ? 2 : 1, cueI = 0, flipped = false, CR0 = 44, CR1 = 55.5, lastTick = 0, hidAt = 0, skyOn = false;
     var CUE = [
-      [-13.4, function () { LAYER = 'SANDBOX · Puzzle.gs'; log('e', '[NODE] sandbox.aetheria · load 99% · OVERLOAD', '撐著這個世界的那一節'); }],
-      [-12.2, function () { cap('SANDBOX', '一個過載的沙盒', 'sandbox.aetheria · loop 306'); }],
-      [-10.8, function () { log('w', '[NODE] world.reset ×4 · loop 306', '四個世界都在重置'); }],
-      [-9.6, function () { log('e', '[WARN] process 2006305 · not terminated', '他卡在這裡'); }],
-      [-8.2, function () { log('s', '[QUAR] cell_07 · residue ??? · class=unknown', '關著什麼'); }],
-      [-6.8, function () { log('w', '[SYS] object YOU · detaching …', '你被抽離'); sfx('whoosh'); }],
-      [-4.2, function () { LAYER = 'TREE'; log('s', '[SCAN] zoom out · sandbox = 1 node of the tree', '它只是巨木上的一小節'); }],
+      [-17.4, function () { LAYER = 'SANDBOX · Puzzle.gs'; log('e', '[HOST] sandbox.aetheria · load 99% · OVERLOAD', '撐著這個世界的主機'); }],
+      [-16.2, function () { cap('SANDBOX', '一個快撐不住的沙盒', 'sandbox.aetheria · loop 306'); }],
+      [-15, function () { log('w', '[HOST] world.reset ×4 · loop 306', '四個世界都在重置'); }],
+      [-13.8, function () { log('e', '[WARN] process 2006305 · not terminated', '他卡在這裡'); }],
+      [-12.8, function () { log('s', '[QUAR] cell_07 · residue ??? · class=unknown', '關著什麼'); }],
+      [-12.2, function () { log('e', '[HOST] world.halt · 星辰 → 符文 → 動力 → 科技', '一個一個熄燈'); }],
+      [-9.4, function () { log('c', '[HOST] load 12% · idle', '安靜下來了'); }],
+      [-8.6, function () { log('d', '[HOST] process 2006305 · gone · cell_07 · empty', '他不見了，碎片也是'); }],
+      [-7.6, function () { log('w', '[SYS] object YOU · detaching …', '你被抽離'); sfx('whoosh'); }],
+      [-4.6, function () { LAYER = 'TREE'; log('s', '[SCAN] zoom out · sandbox = 1 node of the tree', '它只是巨木上的一個亮點'); }],
       [0.3, function () { LAYER = 'OUTSIDE'; log('w', '[SYS] object YOU outside boundary', '你在屏障外面'); }],
       [2.2, function () { cap('SURFACE ABOVE', '上面就是你們的世界', 'app.html · 首頁 · 從下面看'); }],
       [4.5, function () { q('paper').classList.add('on'); log('c', '[LOG] devlog.feed · running', '一直在印的那張紙'); }],
