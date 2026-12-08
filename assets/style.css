@@ -151,7 +151,12 @@ table.t th { color: var(--text-2); font-weight: 500; background: var(--surface-2
 .app-shell.night .night-banner { background: #23314d; }
 .night-banner { background: #23314d; color: #dce6f8; border-radius: var(--radius-md); padding: 12px 14px; display: flex; gap: 10px; align-items: center; }
 .recall-banner { background: var(--info-soft); color: var(--info); border-radius: var(--radius-md); padding: 10px 14px; }
-.recall-banner.film-hint { background: #fff6dc; color: #8a5a00; cursor: pointer; border: 1px solid #f0d58a; }
+.film-hint { position: relative; overflow: hidden; background: #03100d; color: #bfe; border: 1px solid #1f5a4c; border-radius: var(--radius-md); padding: 14px 16px; font-family: ui-monospace, Menlo, Consolas, monospace; box-shadow: 0 0 24px rgba(80, 255, 230, .08) inset; }
+.film-hint::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(80, 255, 230, .04) 0 1px, transparent 1px 3px); pointer-events: none; }
+.film-hint .fh-k { font-size: 10.5px; letter-spacing: .25em; color: #5fd; }
+.film-hint .fh-t { margin-top: 6px; font-size: 15px; color: #eff; font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; font-weight: 600; }
+.film-hint .fh-d { margin-top: 4px; font-size: 12.5px; color: #8cb; font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; line-height: 1.6; }
+.film-hint .fh-go { margin-top: 10px; background: rgba(80, 255, 230, .1); border: 1px solid #5fd; color: #eff; font: 13px ui-monospace, Menlo, monospace; padding: 6px 14px; border-radius: 4px; cursor: pointer; }
 .diff { font-size: 12px; color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 2px 8px; display: inline-block; margin-top: 2px; }
 
 /* 彈窗與提示 */
@@ -2017,3 +2022,10 @@ html.pz-open, html.pz-open body { overflow: hidden; }
   .pz-purge-fx { display: none; }
 }
 @keyframes pzPurgeFade { to { opacity: 0; filter: saturate(0); } }
+
+/* 隱藏解謎：「其他」頁的 RUN REPORT 入口（浮上來的人；Daniel 12/08） */
+.pz-rrcard { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; text-align: left; background: #03100d; border: 1px solid #c4922a; border-radius: var(--radius-md); padding: 12px 14px; color: #dfe; cursor: pointer; box-shadow: 0 0 18px rgba(255, 200, 80, .12) inset; font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+.pz-rrcard .k { grid-column: 1; font: 10.5px ui-monospace, Menlo, monospace; letter-spacing: .24em; color: #ffd76a; }
+.pz-rrcard .t { grid-column: 1; font-size: 15px; font-weight: 600; color: #eff; }
+.pz-rrcard .d { grid-column: 1; font-size: 12px; color: #8cb; }
+.pz-rrcard .go { grid-column: 2; grid-row: 1 / span 3; align-self: center; font: 13px ui-monospace, Menlo, monospace; color: #ffd76a; }
