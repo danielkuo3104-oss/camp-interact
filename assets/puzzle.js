@@ -3063,13 +3063,15 @@ var Puzzle = (function () {
     });
   }
   /** 重新啟動：從第一關重玩（後端留著第一次的紀錄，重玩不列入結算、不影響平均） */
-  function restart() {
+  function restart(rp) {
     return call('seam', { act: 'restart' }).then(function (r) {
       if (!r || !r.ok) throw new Error('沒有連上，再試一次');
       try { var pre = 'ia_pz_', suf = '_' + E.camp, ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(pre) === 0 && k.slice(-suf.length) === suf) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
       E.state.stage = (r.view && r.view.stage) || 0; E.state.fin = true;
       if (E.home) E.home();
-      setTimeout(function () { location.reload(); }, 50);   // 各世界留在記憶體的狀態全部重來
+      // 系統快轉前面的 304 輪（Daniel 12/08），停在 loop 305：你又進來了 → 重新整理（各世界留在記憶體的狀態全部重來）
+      var lp = Rift.loops ? Rift.loops({ name: (rp && rp.name) || '' }).done : Promise.resolve();
+      return lp.then(function () { location.reload(); return new Promise(function () {}); });
     });
   }
   /** 頁尾版權：要不要是金色（浮上來的人） */
