@@ -2251,7 +2251,7 @@ var Puzzle = (function () {
   var TSAY = [
     ['...通了？訊號好差。', '別問我是誰。系統裡我只剩一個編號：2006305。', '這個世界是搭出來的。搭出來的東西，一定有 bug。', '我留了三道縫。座標給你，進去，把不對勁的地方找出來。', '找到一個，系統就鬆一點。找齊，屏障就擋不住你了。', '快。他們很快就會把我刪掉。'],
     ['……收到。那道縫垮了。', '訊號好一點了。我還在。', '再一道。'],
-    ['兩道了。我聽得到自己的聲音了。', '2006305 不是名字，是系統給我的編號。', '每一輪重置我都會忘記，可是縫留下來了。這一次，終於有人走進來。', '最後一道。快。'],
+    ['兩道了。我聽得到自己的聲音了。', '2006305 不是名字，是系統給我的編號。', '以前每一輪重置，我都會忘記。穿過那道門之後，有些東西開始留下來了。這一次，終於有人走進來。', '最後一道。快。'],
     ['三道縫都垮了。', '聽得清楚嗎？我終於可以好好說話了。謝謝你，旅人。', '屏障撐不了多久，系統很快就會發現。', '接下來的事……等我。']
   ];
   var TV_G = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&@▒░▓亂碼斷訊錯空無'.split('');
@@ -2398,9 +2398,13 @@ var Puzzle = (function () {
         '{dm:system.status}', '  loop_count = ' + TT_N.loops + '        {dm:# 迴圈已執行次數}', '@err', '@load', '@mem', '  uptime     = ∞', '  {dm:# TODO: 再這樣下去撐不到下一次重置}', '',
         '{dm:player.monitor}', '@name', '  watching  = ' + tSince(T.since), '  last_seen = just now', ''
       ];
-      (T.rows || []).forEach(function (r) { L.push('  [' + tTime(r[0]) + '] ' + r[1] + '  ✔'); });
-      L.push('  flag      = ABOVE_EXPECTED   {dm:# 比預期走得更近，持續觀察}', '', '{dm:log/incident_2006305}', '  subject   = 少年', '  event     = 抵達「三星連線之門」，碰到系統邊界', '  action    = 回收，記憶清除',
-        '  note      = 他在燈塔看到的齒輪，是上一輪動力時代的殘留', '              重置沒有清掉。原因不明', '  status    = unresolved       {dm:# TODO: 查}', '  {dm:# FIXME: debug 輸出忘了關}');
+      (T.rows || []).forEach(function (r) {
+        if (r[1] === '星辰 enter') {   // 第一次進入世界：底下是入侵警告（玩家是外部的人；Daniel 12/08）
+          L.push('  [' + tTime(r[0]) + '] world.enter  first contact  ✔', '  {rd:  ⚠ WARN  origin=external · system.id=(none)}  {dm:# 疑似外來入侵}');
+        } else L.push('  [' + tTime(r[0]) + '] ' + r[1] + '  ✔');
+      });
+      L.push('  flag      = ABOVE_EXPECTED   {dm:# 比預期走得更近，持續觀察}', '', '{dm:log/incident_2006305}', '  subject   = 少年', '  event     = 穿過「三星連線之門」，走出邊界夾層', '  result    = 出不去（class=generated，沙盒外沒有他的位置）', '  action    = 回收，記憶清除 … partial   {dm:# 沒洗乾淨}',
+        '  note      = 他在燈塔看到的齒輪，是上一輪動力時代的殘留', '              重置沒有清掉。原因不明', '  status    = 變異中：記憶殘留逐輪累積   {dm:# 他開始記得了}', '  todo      = unresolved       {dm:# TODO: 查}', '  {dm:# FIXME: debug 輸出忘了關}');
       var nums = {};
       L.forEach(function (s, k) {
         put(s === '@err' ? '  errors     = <b class="t-num" data-n="err">3</b>        ' + tCol('{dm:# 累積錯誤，還在增加}') :
@@ -2777,7 +2781,9 @@ var Puzzle = (function () {
     await talk('ali', '他打開了門。我一走出去，就碎了。');
     await talk('ali', '雙魚那一晚，我們不是在逃。他找到了我的一小片。我們在找門。');
     await s('err', '[HUNT] lock 81%', 300); await s('warn', '[WARN] system load 97%  # 快撐不住了', 300); io.load({ hunt: 91, patch: 1, trace: 3, gc: 2 });
-    await talk('ali', '三顆星連成一線的地方，有一道門。他碰到了，所以被回收。');
+    await talk('ali', '三顆星連成一線的地方，有一道門。他走過去了。');
+    await talk('ali', '可是他是被寫出來的。外面沒有他的位置，他又被拉了回來。');
+    await talk('ali', '從那之後，他一輪一輪地變了。開始記得。'); 
     await talk('ali', '你看，光是追我，他們就快用光了。');
     await s('err', '[HUNT] lock 94%', 200);
     await talk('ali', '記住：重置的那一刻，邊界不會檢查。', 300);
@@ -3000,7 +3006,7 @@ var Puzzle = (function () {
     if (!E || !E.state || !window.Rift) return '';
     var st = E.state.stage || 0;
     if (!E.state.off && st === 8) return lsGet('surf') === 'pending' ? 'film' : 'seam';   // 走出去了但後端還沒記到：直接看短片（會再送一次）
-    if ((!E.state.off && st >= 9) || E.state.fin) return 'report';   // 浮上來過（重玩中也是）：假當機 → 總覽（Daniel 12/08）
+    if ((!E.state.off && st >= 9) || E.state.fin) return '';   // 浮上來過（重玩中也是）：版權只留金邊，報告收在「其他」頁（Daniel 12/08 11:56）
     if (E.state.film) return 'film';   // 營期結束後的短片彩蛋（沒走到底的人）
     return '';
   }
@@ -3044,7 +3050,7 @@ var Puzzle = (function () {
     var rep = replay ? call('seam', { act: 'report' }).then(function (r) { return r && r.report; }) : rpP;
     if (replay && lsGet('surf') === 'pending') rep = surfaceSend();
     return Rift.surface({
-      report: rep, side: E.side, replay: replay, restart: E.state.off ? null : restart,
+      report: rep, side: E.side, replay: replay, restart: E.state.off ? null : restart, dock: dockTo,
       prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
       ground: function () { return document.getElementById('root'); },
       gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
@@ -3056,11 +3062,21 @@ var Puzzle = (function () {
     return Rift.surface({
       only: true, replay: true, side: E.side,
       report: call('seam', { act: 'report' }).then(function (r) { return r && r.report; }),
-      restart: E.state.off ? null : restart,
+      restart: E.state.off ? null : restart, dock: dockTo,
       prep: function () { if (E.home) E.home(); try { window.scrollTo(0, 0); } catch (e) {} },
       ground: function () { return document.getElementById('root'); },
       gold: function () { [].forEach.call(document.querySelectorAll('.app-copy'), function (n) { n.classList.add('rf-gold'); }); }
     });
+  }
+  /** 報告收進哪裡：「其他」分頁 */
+  function dockTo() { return golden() || lsGet('surf') === 'pending' ? document.querySelector('[data-fixed=more]') : null; }
+  /** 「其他」頁最上面的 RUN REPORT 入口（浮上來的人；重玩中也有） */
+  function reportCard() {
+    if (!golden() || !window.Rift) return null;
+    var c = el('button', 'pz-rrcard'); c.type = 'button';
+    c.innerHTML = '<span class="k">RUN REPORT</span><span class="t">你走出了邊界</span><span class="d">' + (E.state.fin && stage() < 9 ? '重玩中 · 報告是第一次的紀錄' : '報告總覽 · 再看一次短片 · 分享卡 · 重新啟動') + '</span><span class="go">打開 ›</span>';
+    c.onclick = function () { overview(); };
+    return c;
   }
   /** 重新啟動：從第一關重玩（後端留著第一次的紀錄，重玩不列入結算、不影響平均） */
   function restart(rp) {
@@ -3077,5 +3093,5 @@ var Puzzle = (function () {
   /** 頁尾版權：要不要是金色（浮上來的人） */
   function golden() { return !!(E && E.state && ((on() && stage() >= 9) || E.state.fin)); }
 
-  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, _seam: seamOpen, _film: film, _overview: overview, _restart: restart, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
+  return { init: init, decorate: decorate, tap: tap, copyMode: copyMode, copyright: copyright, golden: golden, reportCard: reportCard, _seam: seamOpen, _film: film, _overview: overview, _restart: restart, isGatePage: isGatePage, abyss: abyss, isChipPage: isChipPage, chip: chip, reopen: reopen, close: close, canFake: canFake, code: code, _open: open, _fn: { reps: fnReps, name: fnName } };
 })();
