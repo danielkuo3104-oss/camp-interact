@@ -2037,3 +2037,27 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-rrcard .t { grid-column: 1; font-size: 15px; font-weight: 600; color: #eff; }
 .pz-rrcard .d { grid-column: 1; font-size: 12px; color: #8cb; }
 .pz-rrcard .go { grid-column: 2; grid-row: 1 / span 3; align-self: center; font: 13px ui-monospace, Menlo, monospace; color: #ffd76a; }
+
+/* 解題節奏（12/08）：你超前你的時代。時間還沒走到這。 */
+.pz-pace { position: absolute; inset: 0; z-index: 11; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px;
+  background: radial-gradient(ellipse at 50% 42%, rgba(40, 34, 26, .92), rgba(8, 7, 6, .98) 70%); color: #e9dfc8; text-align: center; opacity: 0; transition: opacity 1.2s ease; font-family: "Noto Serif TC", serif; }
+.pz-pace.on { opacity: 1; }
+.pz-pace-clock { position: relative; width: min(46vw, 190px); aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(233, 223, 200, .55); box-shadow: 0 0 40px rgba(233, 200, 140, .12), inset 0 0 30px rgba(0, 0, 0, .6); margin-bottom: 10px;
+  background: repeating-conic-gradient(from -1deg, rgba(233, 223, 200, .5) 0 2deg, transparent 2deg 30deg); }
+.pz-pace-clock::after { content: ''; position: absolute; inset: 9%; border-radius: 50%; background: radial-gradient(circle, #1d1913, #0e0c09); }
+.pz-pace-clock i { position: absolute; left: 50%; bottom: 50%; z-index: 1; transform-origin: 50% 100%; border-radius: 3px; background: #e9dfc8; }
+.pz-pace-h { width: 5px; height: 26%; margin-left: -2.5px; transform: rotate(-62deg); }
+.pz-pace-m { width: 3px; height: 36%; margin-left: -1.5px; transform: rotate(118deg); }
+.pz-pace-s { width: 1.5px; height: 40%; margin-left: -.75px; background: #c8553d !important; transform: rotate(30deg); animation: pz-pace-tick 1.6s steps(1) infinite; }
+.pz-pace-clock b { position: absolute; left: 50%; top: 50%; z-index: 2; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #c8553d; }
+@keyframes pz-pace-tick { 0% { transform: rotate(30deg); } 50% { transform: rotate(33deg); } }   /* 秒針想往前走，又被拉回來 */
+.pz-pace-t1 { font-size: 1.35rem; letter-spacing: .18em; }
+.pz-pace-t2 { font-size: 1rem; letter-spacing: .24em; opacity: .72; }
+.pz-pace-line { position: relative; width: min(72vw, 320px); height: 2px; margin-top: 18px; background: rgba(233, 223, 200, .16); border-radius: 2px; }
+.pz-pace-line i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(233, 223, 200, .1), rgba(233, 223, 200, .7)); border-radius: 2px; transition: width 1s linear; }
+.pz-pace-line b { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #e9dfc8; box-shadow: 0 0 10px #e9dfc8; transition: left 1s linear; }
+.pz-pace-day { font-size: .8rem; letter-spacing: .3em; opacity: .5; }
+.pz-pace-go .pz-pace-s { animation: none; transform: rotate(390deg); transition: transform 1.4s ease-in; }
+.pz-pace-go { opacity: 0 !important; transition: opacity 1.4s ease 0.6s; }
+@media (prefers-reduced-motion: reduce) { .pz-pace-s { animation: none; } }
+.pz-lobby:has(.pz-pace) .pz-close { z-index: 13; }
