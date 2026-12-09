@@ -106,6 +106,7 @@
 .cs-mark.wide { min-width: 64px; }
 .cs-mark.on { background: var(--sc, #333); color: #fff; }
 .cs-mark.off { opacity: .45; }
+.cs-mark.miss { border-color: #c62828; color: #c62828; animation: cs-miss .6s 2; } .cs-mark.miss.on { background: #c62828; color: #fff; }
 .cs-mark.sm { min-width: 30px; width: 30px; height: 26px; border-radius: 3px; font-size: 14px; }
 .cs-hgrid { display: flex; flex-direction: column; gap: 4px; }
 .cs-hrow { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
@@ -284,6 +285,7 @@ body.cs-printing { background: #fff; }
 .cs-pick i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 3px; background: var(--sc, #a0362e); color: #fff; font-size: 11px; }
 .cs-pick.empty { background: #fdecea; color: #c62828; } .cs-pick.empty i { background: #c62828; color: #fff; }
 .cs-confirm3 { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cs-confirm-r { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .cs-confirm-r + .cs-confirm-r { border-top: 1px dashed rgba(0,0,0,.15); padding-top: 8px; width: 100%; }
 .cs-confirm3 .cs-pick { font-size: 16px; padding: 5px 14px 5px 5px; } .cs-confirm3 .cs-pick i { width: 26px; height: 26px; font-size: 13px; }
 
 /* 關主端電腦版（v1.2）：寬螢幕時樂透、賭馬、股市的卡片排成多欄 */

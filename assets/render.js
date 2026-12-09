@@ -161,8 +161,8 @@ var Front = (function () {
   /** 一個元件；回傳 null＝這次沒東西可顯示（例如沒有地點） */
   function actEl(e, info, env, ctx) {
     var t = (info.times || [])[0], node = null, dark = ctx.fg !== '#1d2521';
-    var btn = function (text, fn, href) {
-      var b = href ? h('a', { class: 'ac-btn', href: href, target: '_blank', rel: 'noopener' }, text) : h('button', { type: 'button', class: 'ac-btn' }, text);
+    var btn = function (text, fn, href, ic) {
+      var b = href ? h('a', { class: 'ac-btn', href: href, target: '_blank', rel: 'noopener' }, btnIc(ic), text) : h('button', { type: 'button', class: 'ac-btn' }, btnIc(ic), text);
       if (fn) b.addEventListener('click', function (ev) { ev.stopPropagation(); fn(); });
       else b.addEventListener('click', function (ev) { ev.stopPropagation(); });
       return b;
@@ -181,12 +181,12 @@ var Front = (function () {
         break;
       case 'button': {
         var go = e.go || 'res', label = e.text;
-        if (go === 'res') { if (info.page || ctx.edit) node = btn(label || '活動資源', info.page ? function () { closeAct(); env.nav(info.page); } : null); }
-        else if (go === 'map') { var q = e.q || info.place; if (q) node = btn(label || '地圖', null, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q)); else if (ctx.edit) node = btn(label || '地圖（還沒有地點）'); }
+        if (go === 'res') { if (info.page || ctx.edit) node = btn(label || '活動資源', info.page ? function () { closeAct(); env.nav(info.page); } : null, null, 'folder'); }
+        else if (go === 'map') { var q = e.q || info.place; if (q) node = btn(label || '地圖', null, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), 'map'); else if (ctx.edit) node = btn(label || '地圖（還沒有地點）', null, null, 'map'); }
         else if (go === 'game') { if (info.game || ctx.edit) node = gameBtn(info, label, ctx); }
-        else if (go === 'page') { if (e.page && (pageById(env, e.page) || ctx.edit)) node = btn(label || '前往', function () { closeAct(); env.nav(e.page); }); }
-        else if (okUrl(e.url)) node = btn(label || '前往', null, e.url);
-        else if (ctx.edit) node = btn((label || '連結') + '（還沒填網址）');
+        else if (go === 'page') { if (e.page && (pageById(env, e.page) || ctx.edit)) node = btn(label || '前往', function () { closeAct(); env.nav(e.page); }, null, 'page'); }
+        else if (okUrl(e.url)) node = btn(label || '前往', null, e.url, 'link');
+        else if (ctx.edit) node = btn((label || '連結') + '（還沒填網址）', null, null, 'link');
         if (node) node = h('div', { class: 'ac-btns' }, node);
         break;
       }
@@ -199,10 +199,12 @@ var Front = (function () {
     return node ? h('div', { class: 'ac-el al-' + (e.al || 'l') + (ctx.edit ? ' ed' : ''), 'data-i': ctx.i }, node) : null;
   }
   /** 簡介卡片按鈕：活動卡片設定裡的 intro（例如賭場每個遊戲的規則），沒有卡片就不顯示（編輯預覽顯示提示） */
+  /** 按鈕前面的線條小圖示 */
+  function btnIc(name) { if (!name || !ICON_PATHS[name]) return null; var i = icon(name, 17); i.classList.add('ac-bi'); return i; }
   function introBtn(info, label, ctx) {
     var c = (ctx && ctx.card) || info.card || {}, it = (c.intro && c.intro.items) || [];
-    if (!it.length) return ctx && ctx.edit && !ctx.auto ? h('button', { type: 'button', class: 'ac-btn' }, (label || '簡介') + '（還沒有卡片）') : null;
-    var b = h('button', { type: 'button', class: 'ac-btn ac-intro-btn' }, (label || c.intro.title || '看簡介') + '（' + it.length + '）');
+    if (!it.length) return ctx && ctx.edit && !ctx.auto ? h('button', { type: 'button', class: 'ac-btn' }, btnIc('book'), (label || '簡介') + '（還沒有卡片）') : null;
+    var b = h('button', { type: 'button', class: 'ac-btn ac-intro-btn' }, btnIc('book'), (label || c.intro.title || '看簡介') + '（' + it.length + '）');
     b.addEventListener('click', function (ev) { ev.stopPropagation(); if (ctx && ctx.edit) return; openIntro(c.intro, info, b); });
     return b;
   }
@@ -268,8 +270,8 @@ var Front = (function () {
       };
       document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', wake);
     }
-    var mk = function (txt, extra) {
-      var b = h('button', { type: 'button', class: 'ac-btn' }, info.game ? txt : text + '（還沒連遊戲）');
+    var mk = function (txt, extra, ic) {
+      var b = h('button', { type: 'button', class: 'ac-btn' }, btnIc(ic || 'play'), info.game ? txt : text + '（還沒連遊戲）');
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
         if (!info.game || (ctx && ctx.edit)) return;
@@ -304,7 +306,7 @@ var Front = (function () {
     if (!worker) mk(text);
     else {
       mk(text, '&as=player');
-      if (info.game && info.game.master !== false) mk('關主登入');
+      if (info.game && info.game.master !== false) mk('關主登入', '', 'flag');
     }
     return wrap;
   }
