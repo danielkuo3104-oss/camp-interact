@@ -727,7 +727,7 @@ table.rt td.rt-note, .sched .it .small.muted, .contact .who small, .job-body { w
 .acd-stage { position: relative; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; cursor: grab; touch-action: none; background: #222; }
 .acd-stage img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; user-select: none; }
 .acd-stage .acd-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); pointer-events: none; }
-.acd-list { display: flex; flex-direction: column; gap: 6px; min-height: 44px; padding: 6px; border-radius: 12px; border: 1px dashed var(--line-strong); background: var(--surface-2); }
+.acd-list, .acd-ilist { display: flex; flex-direction: column; gap: 6px; min-height: 44px; padding: 6px; border-radius: 12px; border: 1px dashed var(--line-strong); background: var(--surface-2); }
 .acd-list.over { border-color: var(--brand); background: var(--brand-soft); }
 .acd-pin { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--mute-soft); color: var(--text-2); font-size: 12.5px; }
 .acd-el { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
@@ -2067,6 +2067,37 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 /* 關掉瀏覽器「點兩下放大」（Daniel 12/09）：manipulation＝可以捲、可以兩指縮放，但不會因為連點兩下而放大。
    用 * 的權重是 0：各元件自己寫的 touch-action（例如拖曳用的 none）照樣有效 */
 * { touch-action: manipulation; }
+
+/* 活動簡介卡片（左右滑，例如賭場每個遊戲的規則） */
+.ai-sheet { position: fixed; inset: 0; z-index: 70; background: rgba(12, 16, 14, .82); display: flex; flex-direction: column; color: #fff; animation: ai-in .2s ease; }
+.phone .ai-sheet { position: absolute; border-radius: 30px; overflow: hidden; }
+.ai-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 6px; }
+.ai-title { flex: 1; min-width: 0; } .ai-title small { display: block; opacity: .7; font-size: 12px; } .ai-title b { font-size: 18px; }
+.ai-x { border: 0; background: rgba(255,255,255,.15); color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+.ai-chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 14px 8px; scrollbar-width: none; }
+.ai-chips::-webkit-scrollbar { display: none; }
+.ai-chip { flex: none; border: 1px solid rgba(255,255,255,.3); background: transparent; color: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.ai-chip.on { background: #fff; color: #1d2521; font-weight: 700; }
+.ai-track { flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ai-track::-webkit-scrollbar { display: none; }
+.ai-slide { flex: 0 0 100%; scroll-snap-align: center; padding: 4px 14px; box-sizing: border-box; overflow-y: auto; display: flex; justify-content: center; }
+.ai-card { width: 100%; max-width: 560px; align-self: flex-start; background: var(--surface, #fff); color: var(--text, #1d2521); border-radius: 18px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35); margin-bottom: 10px; }
+.ai-top { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.ai-ic { font-size: 40px; line-height: 1; }
+.ai-top h3 { margin: 0; font-size: 21px; }
+.ai-tag { margin-top: 4px; font-size: 13px; font-weight: 700; color: #8a5a00; background: #fff3d6; border-radius: 8px; padding: 3px 8px; display: inline-block; }
+.ai-img { width: 100%; border-radius: 12px; margin-bottom: 10px; }
+.ai-body { font-size: 15px; line-height: 1.7; }
+.ai-foot { display: flex; align-items: center; gap: 10px; padding: 8px 14px 16px; justify-content: center; }
+.ai-nav { border: 0; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+.ai-nav[disabled] { opacity: .3; cursor: default; }
+.ai-dots { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 60%; }
+.ai-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.35); cursor: pointer; }
+.ai-dots i.on { background: #fff; width: 18px; border-radius: 4px; }
+.ai-count { font-size: 13px; opacity: .8; min-width: 44px; text-align: center; }
+@keyframes ai-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ai-sheet { animation: none; } }
+
 /* 機關輪召喚出來時，暗幕蓋住了右上角 ✕（12/09 順流程）：✕ 留在最上面，隨時能離開（再進來會重新召喚） */
 .pz-lobby:has(.pz-summoning) .pz-close { z-index: 13; }
 /* 工業看完三組密碼後的提示詞：可以收成小標籤（12/09） */

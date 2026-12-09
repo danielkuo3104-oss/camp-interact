@@ -1,0 +1,242 @@
+/* 賭場（正式資源包）：cs- 開頭 */
+.cs-root { padding: 10px 10px 60px; display: flex; flex-direction: column; gap: 10px; }
+.cs-loading { padding: 40px; text-align: center; color: var(--text-2, #666); }
+.cs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 14px; border-radius: 14px; color: #fff;
+  background: radial-gradient(ellipse at 20% 0%, #2f7d55, #0f3d2a 70%); box-shadow: inset 0 0 0 2px rgba(255,215,120,.45); }
+.cs-title { font-weight: 900; font-size: 20px; letter-spacing: 1px; color: #ffd978; text-shadow: 0 1px 0 rgba(0,0,0,.4); }
+.cs-who { opacity: .85; text-align: right; }
+.cs-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; position: sticky; top: 0; z-index: 5; padding: 4px 0; background: var(--bg, #f6f7f5); }
+.cs-tabs::-webkit-scrollbar { display: none; }
+.cs-tab { flex: 1 0 auto; border: 1.5px solid var(--line, #ddd); background: var(--surface, #fff); color: inherit; border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 15px; cursor: pointer; white-space: nowrap; }
+.cs-tab.on { background: #0f3d2a; border-color: #0f3d2a; color: #ffd978; }
+.cs-body { display: flex; flex-direction: column; gap: 10px; }
+.cs-body > div:not(.cs-seg) { display: flex; flex-direction: column; gap: 10px; }
+.cs-card { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.cs-t { font-weight: 800; font-size: 16px; }
+.cs-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cs-row { display: flex; align-items: center; gap: 8px; }
+.cs-row.wrap { flex-wrap: wrap; }
+.cs-row .grow, .cs-tx .grow { flex: 1; min-width: 0; }
+.cs-lbl { font-size: 13px; font-weight: 700; color: var(--text-2, #555); margin-top: 4px; }
+.cs-note { padding: 8px 10px; border-radius: 10px; background: #eef6f1; color: #1d4d36; font-size: 14px; }
+.cs-note.warn { background: #fff4e0; color: #7a4a00; }
+.cs-err { color: #b42318; }
+.cs-phase { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #eee; color: #555; white-space: nowrap; }
+.cs-phase.open { background: #e7f5ec; color: #1a7f37; } .cs-phase.closed { background: #fff3dc; color: #9a5b00; } .cs-phase.draw { background: #fde8ec; color: #b4233c; }
+.cs-pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #e9eef3; color: #34495e; white-space: nowrap; }
+.cs-pill.warn { background: #fff0d6; color: #8a5300; } .cs-pill.ok { background: #e3f4e8; color: #1a7f37; }
+.cs-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.cs-kpi { padding: 8px 10px; border-radius: 10px; background: var(--surface-2, #f4f5f3); }
+.cs-kpi b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.cs-kpi.big b { font-size: 22px; color: #0f5d3c; } .cs-kpi.warn b { color: #b45309; }
+.cs-actgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.cs-act { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 12px; border: 1.5px solid var(--line, #ddd); background: var(--surface, #fff); color: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.cs-act:active { transform: scale(.97); }
+.cs-act-ic { font-size: 24px; }
+.cs-act.k-issue { border-color: #8fd1a8; } .cs-act.k-loan { border-color: #9ab8e8; } .cs-act.k-relief { border-color: #f0b4b4; } .cs-act.k-count { border-color: #e0c36a; background: #fffaea; }
+.cs-check { display: flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+.cs-scroll { overflow-x: auto; }
+.cs-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cs-table th { text-align: left; font-size: 12px; color: var(--text-2, #666); font-weight: 700; padding: 6px; border-bottom: 1.5px solid var(--line, #ddd); white-space: nowrap; }
+.cs-table td { padding: 7px 6px; border-bottom: 1px solid var(--line, #eee); white-space: nowrap; }
+.cs-tr { cursor: pointer; } .cs-tr.on td { background: #fff8e1; }
+.cs-table td.warn { color: #b45309; font-weight: 700; }
+.cs-up { color: #c0392b; } .cs-down { color: #1e8449; }
+.cs-list { display: flex; flex-direction: column; }
+.cs-tx { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line, #eee); cursor: default; }
+.cs-tx.pend { opacity: .6; } .cs-tx.done { opacity: .65; }
+.cs-sqs { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-sq { width: 42px; height: 42px; border-radius: 10px; border: 1.5px solid var(--line, #ccc); background: var(--surface, #fff); color: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+.cs-sqs.sm .cs-sq { width: 34px; height: 34px; font-size: 14px; }
+.cs-sq.on { background: #0f3d2a; border-color: #0f3d2a; color: #ffd978; }
+.cs-form { display: flex; flex-direction: column; gap: 8px; }
+.cs-in { font-size: 18px; font-variant-numeric: tabular-nums; }
+.cs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-info { color: #0f5d3c; min-height: 1.2em; }
+.cs-bill { display: grid; grid-template-columns: 1fr auto 90px auto auto; gap: 6px; align-items: center; }
+.cs-bill.void .cs-bill-n { text-decoration: line-through; color: #999; }
+.cs-sum { font-weight: 800; padding: 8px 10px; border-radius: 10px; background: #fff8e1; }
+.cs-big { font-size: 18px; font-weight: 800; }
+.btn.big { font-size: 17px; padding: 12px 18px; }
+.cs-seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2, #eceeea); }
+.cs-segb { flex: 1; border: 0; background: transparent; color: inherit; padding: 8px 6px; border-radius: 9px; font-weight: 700; font-size: 14px; cursor: pointer; }
+.cs-segb.on { background: var(--surface, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.cs-closed { padding: 14px; text-align: center; font-weight: 700; color: var(--text-2, #555); }
+.cs-cd b { font-size: 28px; color: #e63946; font-variant-numeric: tabular-nums; }
+
+/* 樂透 */
+.cs-numgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cs-num { aspect-ratio: 1; border-radius: 50%; border: 1.5px solid var(--line, #ddd); background: var(--surface, #fff); color: inherit; font-weight: 800; font-size: 14px; padding: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
+.cs-num.on { background: #e63946; border-color: #e63946; color: #fff; transform: scale(1.06); }
+.cs-balls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cs-ball { width: 40px; height: 40px; border-radius: 50%; display: inline-grid; place-items: center; font-weight: 800; font-size: 16px; color: #222; font-variant-numeric: tabular-nums;
+  background: radial-gradient(circle at 32% 30%, #fff 0 22%, transparent 23%), var(--b, #ddd); box-shadow: inset -3px -4px 8px rgba(0,0,0,.25); }
+.cs-ball.c0 { --b: #f2c14e; } .cs-ball.c1 { --b: #6aa6ff; } .cs-ball.c2 { --b: #ff6b78; } .cs-ball.c3 { --b: #49c3a6; } .cs-ball.c4 { --b: #b28be8; }
+.cs-ball.wait { --b: #cfcfcf; color: #777; }
+.cs-ball.pop { animation: cs-pop .6s cubic-bezier(.2,1.6,.4,1); }
+.cs-balls.sm .cs-ball { width: 30px; height: 30px; font-size: 13px; }
+.cs-ball.mine { --b: #ececec; color: #555; box-shadow: none; }
+.cs-ball.mine.hit { --b: #ffd166; color: #222; box-shadow: 0 0 0 3px rgba(255,209,102,.5); }
+.cs-balls.big .cs-ball { width: clamp(54px, 7vw, 110px); height: clamp(54px, 7vw, 110px); font-size: clamp(22px, 3vw, 46px); }
+.cs-drawbox { border: 2px solid #ffd166; background: linear-gradient(180deg, #fffaf0, var(--surface, #fff)); }
+.cs-tk { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line, #eee); flex-wrap: wrap; }
+.cs-tag { font-size: 13px; color: var(--text-2, #555); }
+.cs-tk.win .cs-tag { color: #b4233c; font-weight: 800; font-size: 15px; }
+.cs-tk.late .cs-tag, .cs-tk.lost .cs-tag { color: #b42318; } .cs-tk.miss { opacity: .75; }
+.cs-claim { width: 100%; padding: 8px 10px; border-radius: 10px; background: #fff3c4; font-size: 14px; }
+.cs-claim b { font-size: 20px; letter-spacing: 2px; font-family: ui-monospace, Menlo, monospace; }
+@keyframes cs-pop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 賭馬單：照真的投注單 */
+.cs-books { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.cs-book { flex: 1 0 70px; display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 10px 10px 4px 4px; border: 2px solid var(--sc); background: #fff; color: var(--sc); cursor: pointer; }
+.cs-book small { font-size: 9px; letter-spacing: 1px; opacity: .8; }
+.cs-book.on { background: var(--sc); color: #fff; }
+.cs-slip { background: #fbfaf3; color: #222; border-radius: 6px; border: 1.5px solid var(--sc); box-shadow: 0 2px 10px rgba(0,0,0,.08); overflow: hidden;
+  background-image: repeating-linear-gradient(0deg, transparent 0 23px, rgba(0,0,0,.025) 23px 24px); }
+.cs-slip-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--sc); color: #fff; }
+.cs-slip-org { font-weight: 800; font-size: 13px; letter-spacing: 1px; }
+.cs-slip-ty { text-align: right; } .cs-slip-ty b { font-size: 20px; letter-spacing: 3px; display: block; line-height: 1.1; } .cs-slip-ty span { font-size: 9px; letter-spacing: 2px; opacity: .9; }
+.cs-slip-d { font-size: 12px; padding: 6px 12px; border-bottom: 1px dashed var(--sc); color: #444; }
+.cs-slip-sec { padding: 8px 12px; border-bottom: 1px dashed rgba(0,0,0,.15); }
+.cs-slip-lbl { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--sc, #444); margin-bottom: 6px; }
+.cs-marks { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-mark { min-width: 38px; height: 34px; border: 1.5px solid var(--sc, #888); border-radius: 4px; background: #fff; color: var(--sc, #333); font-weight: 800; font-size: 15px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; padding: 0 6px; }
+.cs-mark small { font-size: 9px; font-weight: 600; }
+.cs-mark.wide { min-width: 64px; }
+.cs-mark.on { background: var(--sc, #333); color: #fff; }
+.cs-mark.off { opacity: .45; }
+.cs-mark.sm { min-width: 30px; width: 30px; height: 26px; border-radius: 3px; font-size: 14px; }
+.cs-hgrid { display: flex; flex-direction: column; gap: 4px; }
+.cs-hrow { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.cs-hgrid.tri .cs-hrow { grid-template-columns: 1fr 30px 30px 30px; }
+.cs-hrow.hd { font-size: 11px; font-weight: 800; color: var(--sc); }
+.cs-hcol { text-align: center; }
+.cs-hname { font-size: 14px; } .cs-hname b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sc); color: #fff; font-size: 12px; }
+.cs-hname small { color: #777; }
+.cs-slip-total { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; font-size: 14px; }
+.cs-slip-total b { font-size: 22px; color: var(--sc); font-variant-numeric: tabular-nums; }
+.cs-slip-note { padding: 0 12px 10px; color: #666; }
+.cs-slipwrap { display: flex; flex-direction: column; gap: 10px; }
+.cs-slipc { border: 1.5px solid var(--sc); border-left-width: 8px; border-radius: 8px; padding: 10px 12px; background: #fbfaf3; color: #222; display: flex; flex-direction: column; gap: 4px; }
+.cs-slipc-hd { display: flex; justify-content: space-between; align-items: center; color: var(--sc); }
+.cs-code { font-family: ui-monospace, Menlo, monospace; font-weight: 900; font-size: 18px; letter-spacing: 2px; color: #222; background: #fff; border: 1px dashed #999; padding: 0 6px; border-radius: 4px; }
+.cs-slipc-b { font-size: 15px; font-weight: 700; }
+.cs-qr { align-self: center; padding: 6px; background: #fff; }
+.cs-qr img, .cs-qr canvas { display: block; }
+.cs-win { color: #b4233c; font-weight: 800; }
+.cs-codein { flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
+.cs-found { border: 2px solid #ffd166; }
+.cs-podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cs-pod { text-align: center; padding: 8px 4px; border-radius: 10px; background: #f6f2e3; font-size: 14px; } .cs-pod b { font-size: 22px; }
+.cs-pod.p1 { background: #fff1bf; }
+.cs-order-l { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
+.cs-ord { padding: 4px 10px; border-radius: 999px; background: #0f3d2a; color: #ffd978; font-weight: 700; font-size: 14px; }
+
+/* 股市 */
+.cs-stocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.cs-stock { padding: 10px; border-radius: 12px; background: var(--surface-2, #f4f5f3); }
+.cs-stock b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.cs-stock-n { font-size: 13px; font-weight: 700; }
+.cs-stock-c { font-size: 12px; }
+.cs-stock.up b, .cs-stock.up .cs-stock-c { color: #c0392b; } .cs-stock.down b, .cs-stock.down .cs-stock-c { color: #1e8449; }
+.cs-newsgrp { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line, #eee); }
+.cs-news { padding: 8px 10px; border-radius: 10px; background: var(--surface-2, #f4f5f3); }
+.cs-news.ev { background: #fdeceb; } .cs-news.rum { background: #fff6dc; } .cs-news.rum.done { opacity: .6; } .cs-news.res { background: #e8f1ff; } .cs-news.adj { background: #eef6f1; }
+.cs-tagw { color: #9a5b00; font-weight: 700; }
+.cs-trade { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n q' 'b b'; gap: 6px 8px; padding: 10px 0; border-top: 1px solid var(--line, #eee); }
+.cs-trade-n { grid-area: n; } .cs-qty { grid-area: q; display: flex; align-items: center; gap: 4px; } .cs-trade-b { grid-area: b; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cs-qn { min-width: 28px; text-align: center; font-size: 18px; }
+.cs-buy { background: #c0392b; border-color: #c0392b; color: #fff; } .cs-sell { background: #1e8449; border-color: #1e8449; color: #fff; }
+.cs-buy[disabled], .cs-sell[disabled] { opacity: .35; }
+.cs-prompt { border: 2px solid #c9a227; background: #fffdf3; }
+.cs-say { font-size: 17px; line-height: 1.6; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #eee2b8; }
+.cs-say small { display: block; font-size: 12px; font-weight: 800; color: #8a6d00; }
+.cs-say.rum small { color: #9a5b00; } .cs-say.ev small { color: #b4233c; }
+.cs-step { font-size: 14px; padding: 4px 0; color: var(--text-2, #666); }
+.cs-step.done { color: inherit; } .cs-step.cur { font-weight: 800; color: #0f5d3c; }
+
+/* 投影 */
+body.cs-showing { background: radial-gradient(ellipse at top, #13402c, #04140d 75%); color: #fff; }
+body.cs-showing .app-shell { max-width: none; background: transparent; color: #fff; }
+body.cs-showing .app-shell > * { width: 100%; }
+body.cs-showing #root { display: block; }
+body.cs-showing .cs-root { padding: 0; }
+body.cs-showing .game-bar, body.cs-showing .game-testbar { opacity: .5; }
+body.cs-showing .game-bar a, body.cs-showing .game-act { color: #fff; }
+.cs-stage { width: 100%; box-sizing: border-box; min-height: calc(100vh - 60px); padding: 10px 2vw 60px; display: flex; flex-direction: column; gap: 1.6vh; }
+.cs-s-title { text-align: center; font-size: clamp(26px, 4vw, 60px); font-weight: 900; letter-spacing: 2px; color: #ffd978; text-shadow: 0 0 18px rgba(255,209,102,.45); }
+.cs-s-status { text-align: center; font-size: clamp(16px, 2vw, 30px); opacity: .9; }
+.cs-s-status.lock { color: #ffb4a8; }
+.cs-s-next { color: #ffd978; }
+.cs-s-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; max-width: 1100px; margin: 4vh auto; width: 100%; }
+.cs-s-opt { display: flex; flex-direction: column; gap: 6px; padding: 22px; border-radius: 18px; background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,215,120,.4); color: #fff; text-decoration: none; }
+.cs-s-opt b { font-size: 26px; color: #ffd978; } .cs-s-opt span { opacity: .8; }
+.cs-s-wait { font-size: clamp(20px, 2.6vw, 40px); text-align: center; opacity: .85; padding: 4vh 0; }
+.cs-s-main { display: flex; gap: 3vw; align-items: center; justify-content: center; flex: 1; flex-wrap: wrap; }
+.cs-s-drumwrap { position: relative; width: min(40vw, 58vh); flex: none; transition: width .8s; }
+.cs-stage.done .cs-s-drumwrap { width: min(22vw, 32vh); }
+.cs-drum { width: 100%; height: auto; display: block; }
+.cs-s-cd { position: absolute; inset: 0; display: none; place-items: center; }
+.cs-s-cd.on { display: grid; } .cs-s-cd b { font-size: clamp(80px, 14vw, 220px); color: #ffd978; text-shadow: 0 0 30px rgba(0,0,0,.6); }
+.cs-s-side { display: flex; flex-direction: column; gap: 2vh; min-width: min(50vw, 700px); }
+.cs-s-sorted { font-size: clamp(16px, 1.8vw, 26px); opacity: .85; }
+.cs-s-res { display: flex; flex-direction: column; gap: 1vh; }
+.cs-s-prow { display: grid; grid-template-columns: auto auto 1fr; gap: 1.5vw; align-items: baseline; font-size: clamp(18px, 2vw, 30px); padding: 1vh 1vw; border-radius: 12px; background: rgba(255,255,255,.06); }
+.cs-s-prow.has { background: rgba(255,209,102,.18); } .cs-s-prow.has.jackpot { background: rgba(255,209,102,.35); }
+.cs-s-names { opacity: .9; }
+/* 股市看板 */
+.cs-s-sthead { display: flex; flex-direction: column; gap: .5vh; }
+.cs-s-stmain { display: grid; grid-template-columns: 2fr 1fr; gap: 2vw; flex: 1; }
+@media (max-width: 900px) { .cs-s-stmain { grid-template-columns: 1fr; } }
+.cs-s-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.4vw; align-content: start; }
+.cs-s-st { padding: 2vh 1.4vw; border-radius: 18px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.12); }
+.cs-s-st.flash { animation: cs-flash 1.2s ease; }
+.cs-s-stn { font-size: clamp(18px, 1.9vw, 32px); font-weight: 800; }
+.cs-s-stp { font-size: clamp(32px, 3.6vw, 72px); white-space: nowrap; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cs-s-stc { font-size: clamp(16px, 1.6vw, 28px); }
+.cs-s-st.up .cs-s-stp, .cs-s-st.up .cs-s-stc { color: #ff6b5e; } .cs-s-st.down .cs-s-stp, .cs-s-st.down .cs-s-stc { color: #4ee08a; }
+.cs-s-feed { display: flex; flex-direction: column; gap: 1vh; font-size: clamp(14px, 1.2vw, 20px); }
+.cs-s-feed .cs-news { background: rgba(255,255,255,.08); color: #fff; } .cs-s-feed .cs-news.rum { background: rgba(255,209,102,.16); } .cs-s-feed .cs-news.ev { background: rgba(255,107,94,.18); }
+.cs-s-feed .small { font-size: .9em; } .cs-s-feed .muted { color: rgba(255,255,255,.6); }
+.cs-s-feedt { font-weight: 800; font-size: 1.3em; color: #ffd978; }
+@keyframes cs-flash { 0% { box-shadow: 0 0 0 0 rgba(255,215,120,.9); transform: scale(1.03); } 100% { box-shadow: 0 0 0 24px rgba(255,215,120,0); transform: scale(1); } }
+/* 賭馬投影 */
+.cs-s-horse { display: flex; flex-direction: column; gap: 2vh; }
+.cs-s-hlist { display: flex; flex-direction: column; gap: .8vh; }
+.cs-s-hr { display: grid; grid-template-columns: 4vw 1.6fr 1fr 1fr 1.4fr 4vw; gap: 1vw; align-items: center; font-size: clamp(16px, 1.8vw, 30px); padding: .8vh 1vw; border-radius: 12px; background: rgba(255,255,255,.06); }
+.cs-s-hr.p1 { background: rgba(255,209,102,.35); } .cs-s-hr.p2 { background: rgba(220,220,230,.25); } .cs-s-hr.p3 { background: rgba(205,127,50,.3); }
+.cs-s-hno { display: grid; place-items: center; width: 2.2em; height: 2.2em; border-radius: 50%; background: #ffd978; color: #222; font-weight: 900; }
+.cs-s-hn { font-weight: 800; } .cs-s-hp { opacity: .85; }
+.cs-s-pools { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1vw; }
+.cs-s-pool { padding: 1.6vh 1vw; border-radius: 14px; background: rgba(0,0,0,.35); border-top: 6px solid var(--sc); text-align: center; font-size: clamp(16px, 1.6vw, 26px); }
+.cs-s-pool b { display: block; font-size: clamp(26px, 3vw, 52px); }
+/* 排名投影 */
+.cs-s-rank { display: flex; flex-direction: column-reverse; gap: 1.2vh; max-width: 1400px; margin: 0 auto; width: 100%; }
+.cs-s-rrow { display: grid; grid-template-columns: 6vw 14vw 1fr 14vw; gap: 1.2vw; align-items: center; font-size: clamp(18px, 2.2vw, 38px); padding: 1vh 1vw; border-radius: 14px; background: rgba(255,255,255,.07); opacity: 0; animation: cs-rise .7s ease forwards; }
+.cs-s-rrow.r1 { background: rgba(255,209,102,.3); font-size: clamp(22px, 2.8vw, 48px); }
+.cs-s-rk { font-weight: 900; color: #ffd978; } .cs-s-rv { text-align: right; font-variant-numeric: tabular-nums; }
+.cs-s-bar { height: 1.1em; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+.cs-s-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd978, #ff9f43); border-radius: 999px; }
+@keyframes cs-rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+
+/* 列印：四種空白投注單 */
+body.cs-printing { background: #fff; }
+.cs-print-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px; }
+.cs-print { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; padding: 4mm; color: #222; }
+.cs-pslip { border: 1.5px solid var(--sc); border-radius: 4px; overflow: hidden; break-inside: avoid; font-size: 11px; background: #fff; }
+.cs-pslip .cs-slip-hd { padding: 4px 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cs-pno { font-size: 11px; background: #fff; color: #222; padding: 2px 6px; border-radius: 3px; }
+.cs-prow { display: flex; align-items: center; gap: 4px; padding: 2px 8px; }
+.cs-prow.hd { font-weight: 800; color: var(--sc); }
+.cs-pnm { flex: 1; }
+.cs-pcol { width: 18px; text-align: center; }
+.cs-pbox { display: inline-grid; place-items: center; min-width: 18px; height: 14px; border: 1.2px solid var(--sc); border-radius: 2px; font-size: 9px; color: var(--sc); }
+.cs-pbox.wide { min-width: 38px; }
+.cs-pgrid { padding: 2px 0; border-top: 1px dashed #bbb; border-bottom: 1px dashed #bbb; }
+.cs-pfoot { display: flex; justify-content: space-between; padding: 6px 8px; }
+@media print {
+  .cs-print-bar, .game-bar, .game-testbar, .game-net, .cs-head, .cs-tabs { display: none !important; }
+  .cs-root { padding: 0; }
+  @page { size: A4; margin: 8mm; }
+}
