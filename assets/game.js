@@ -418,7 +418,7 @@ var CampGame = (function () {
         return u.href;
       },
       scan: function (title) { return scanQR(title); },
-      param: param, h: h, toast: toast, modal: modal, fail: fail
+      param: param, h: h, icon: icon, toast: toast, modal: modal, fail: fail
     };
     /* ---- 共用工具（host.api = 2）：新資源包直接用，不用每包自己寫一份 ---- */
     host.api = 3;

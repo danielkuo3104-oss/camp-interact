@@ -353,10 +353,10 @@ var Editor = (function () {
   }
 
   function pageSettings(p, ro) {
-    var title = inp(p.title, { disabled: ro }), ic = sel(ICON_CHOICES, p.icon || 'page', { disabled: ro });
+    var title = inp(p.title, { disabled: ro }), ic = iconPick(p.icon || 'page', { disabled: ro });
     title.addEventListener('input', function () { p.title = title.value; touch('page', p.id); clearTimeout(E.treeT); E.treeT = setTimeout(tree, 400); });
     ic.addEventListener('change', function () { p.icon = ic.value; touch('page', p.id); tree(); });
-    var box = h('div', { class: 'card col', style: { marginBottom: '12px' } }, h('div', { class: 'row wrap' }, h('div', { class: 'grow' }, field('頁面名稱', title)), h('div', { style: { width: '120px' } }, field('圖示', ic))));
+    var box = h('div', { class: 'card col', style: { marginBottom: '12px' } }, h('div', { class: 'row wrap' }, h('div', { class: 'grow' }, field('頁面名稱', title)), h('div', null, field('圖示', ic))));
     if (!p.fixed) {
       var bad = {};
       bad[p.id] = 1;
