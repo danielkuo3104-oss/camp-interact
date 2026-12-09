@@ -208,23 +208,31 @@ var Front = (function () {
     b.addEventListener('click', function (ev) { ev.stopPropagation(); if (ctx && ctx.edit) return; openIntro(c.intro, info, b); });
     return b;
   }
-  /** 簡介卡片：全螢幕左右滑（scroll-snap），上面一排名稱可以直接跳，下面點點、上一張／下一張 */
+  /** 一張簡介卡片的內容（學員端左右滑、管理端編輯時的即時預覽共用） */
+  function introCard(it, i) {
+    var ic = iconName(it.ic);
+    return h('div', { class: 'ai-card' },
+      h('div', { class: 'ai-top' }, ic ? h('span', { class: 'ai-ic' }, icon(ic, 26)) : null,
+        h('div', { class: 'ai-hd' }, h('h3', null, it.name || '第 ' + (i + 1) + ' 張'), it.tag ? h('div', { class: 'ai-tag' }, it.tag) : null)),
+      it.img && okUrl(it.img) ? h('img', { class: 'ai-img', src: it.img, alt: '', loading: 'lazy' }) : null,
+      String(it.md || '').trim() ? h('div', { class: 'rt ai-body', html: RT.html(it.md, {}, {}) }) : null);
+  }
+  /** 簡介卡片：整頁左右滑（scroll-snap），上面一排名稱可以直接跳，下面上一張／下一張 */
   function openIntro(intro, info, from, start) {
     var items = (intro && intro.items) || [];
     if (!items.length) return null;
     var root = (from && from.closest && from.closest('.phone')) || document.body;
     var track = h('div', { class: 'ai-track' }), chips = h('div', { class: 'ai-chips' }), dots = h('div', { class: 'ai-dots' }), count = h('span', { class: 'ai-count' });
     var x = h('button', { type: 'button', class: 'ai-x', 'aria-label': '關閉' }, '✕');
-    var prev = h('button', { type: 'button', class: 'ai-nav', 'aria-label': '上一張' }, '‹'), next = h('button', { type: 'button', class: 'ai-nav', 'aria-label': '下一張' }, '›');
-    var box = h('div', { class: 'ai-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': intro.title || info.name || '簡介' },
-      h('div', { class: 'ai-head' }, h('div', { class: 'ai-title' }, h('small', null, info.name || ''), h('b', null, intro.title || '簡介')), x), chips, track,
-      h('div', { class: 'ai-foot' }, prev, dots, count, next));
+    var prev = h('button', { type: 'button', class: 'ai-nav', 'aria-label': '上一張' }, '上一張'), next = h('button', { type: 'button', class: 'ai-nav', 'aria-label': '下一張' }, '下一張');
+    var panel = h('div', { class: 'ai-panel' },
+      h('div', { class: 'ai-head' }, h('div', { class: 'ai-title' }, info.name ? h('small', null, info.name) : null, h('b', null, intro.title || '簡介')), x),
+      items.length > 1 ? chips : null, track,
+      items.length > 1 ? h('div', { class: 'ai-foot' }, prev, h('div', { class: 'ai-mid' }, dots, count), next) : null);
+    var box = h('div', { class: 'ai-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': intro.title || info.name || '簡介' }, panel);
     items.forEach(function (it, i) {
-      track.appendChild(h('section', { class: 'ai-slide', 'data-i': i }, h('div', { class: 'ai-card' },
-        h('div', { class: 'ai-top' }, iconName(it.ic) ? h('span', { class: 'ai-ic' }, icon(iconName(it.ic), 30)) : null, h('div', null, h('h3', null, it.name || '第 ' + (i + 1) + ' 張'), it.tag ? h('div', { class: 'ai-tag' }, it.tag) : null)),
-        it.img && okUrl(it.img) ? h('img', { class: 'ai-img', src: it.img, alt: '', loading: 'lazy' }) : null,
-        String(it.md || '').trim() ? h('div', { class: 'rt ai-body', html: RT.html(it.md, {}, {}) }) : null)));
-      chips.appendChild(h('button', { type: 'button', class: 'ai-chip', onclick: function () { go(i); } }, iconName(it.ic) ? icon(iconName(it.ic), 14) : null, ' ' + (it.name || i + 1)));
+      track.appendChild(h('section', { class: 'ai-slide', 'data-i': i }, introCard(it, i)));
+      chips.appendChild(h('button', { type: 'button', class: 'ai-chip', onclick: function () { go(i); } }, iconName(it.ic) ? icon(iconName(it.ic), 14) : null, h('span', null, it.name || '第 ' + (i + 1) + ' 張')));
       dots.appendChild(h('i', { onclick: function () { go(i); } }));
     });
     var cur = -1;
@@ -240,6 +248,7 @@ var Front = (function () {
     var close = function () { box.remove(); document.removeEventListener('keydown', onKey); };
     var onKey = function (e) { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); };
     x.addEventListener('click', close);
+    box.addEventListener('click', function (e) { if (e.target === box) close(); });   // 點旁邊的暗處關閉（電腦上）
     document.addEventListener('keydown', onKey);
     root.appendChild(box);
     mark(0); if (start) setTimeout(function () { go(start); }, 30);
@@ -1272,5 +1281,5 @@ var Front = (function () {
   }
 
   return { gameBtn: gameBtn, page: page, block: block, liveBlocks: liveBlocks, tierLayer: tierLayer, VIEWS: VIEWS, kids: kids, pageById: pageById, flowChart: flowChart, markNow: markNow, centerNow: centerNow, actColor: actColor, mapView: mapView, detailTable: detailTable, rotTable: rotTable, MAP_ANGLES: MAP_ANGLES, CELL_COLORS: CELL_COLORS, photo: photo, FRAMES: FRAMES, COURSE_LAYOUTS: COURSE_LAYOUTS, courseCard: courseCard,
-    actCard: actCard, openAct: openAct, closeAct: closeAct, openIntro: openIntro, actCardOf: actCardOf, actDefault: actDefault, ACT_GRADS: ACT_GRADS, ACT_ELS: ACT_ELS, ACT_VARS: ACT_VARS };
+    actCard: actCard, openAct: openAct, closeAct: closeAct, openIntro: openIntro, introCard: introCard, actCardOf: actCardOf, actDefault: actDefault, ACT_GRADS: ACT_GRADS, ACT_ELS: ACT_ELS, ACT_VARS: ACT_VARS };
 })();
