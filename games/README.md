@@ -84,7 +84,8 @@
 
 | 用法 | 說明 |
 | --- | --- |
-| `host.me` | `{ kind: 'student'或'worker', name, squad, sid, wid }`，小隊以人員名單為準 |
+| `host.me` | `{ kind: 'student'或'worker', name, squad, sid, wid, code }`，小隊以人員名單為準；`code` 是學員的 4 碼短序號（同營隊固定） |
+| `host.roster()` | 工作人員／編輯者才有：小隊員名單 `[{ code, name, squad }]`（Promise），用序號查人 |
 | `host.data` | 設定，等於 manifest.data 加上這個活動的設定 |
 | `host.mode`、`host.trial` | `'player'`（學員、工作人員試玩）或 `'master'`（關主）。用 `host.mode` 決定畫哪個畫面。工作人員試玩時 `host.trial` 是 true、`host.me.squad` 是選的小隊，資料（`host.ch`、存檔）跟正式分開，關主密鑰照樣驗得過 |
 | `host.activity`、`host.scope` | 從活動進來時是 `{ id, name, test }` 和資料範圍（平常是活動 ID；測試模式是「活動ID-t第幾次」） |

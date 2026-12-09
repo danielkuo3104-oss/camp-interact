@@ -77,6 +77,8 @@ CS.main = function (el, host) {
   var who = master ? '工作人員' + (host.me.name ? '・' + host.me.name : '') : (host.me.name || '') + (host.me.squad ? '・' + csSq(host.me.squad) : '');
   var bar = h('div', { class: 'cs-tabs', role: 'tablist' }), body = h('div', { class: 'cs-body' }), stop = null;
   el.appendChild(h('div', { class: 'cs-head' }, h('div', { class: 'cs-title' }, '🎰 ' + D.title), h('div', { class: 'cs-who small' }, who + (host.trial ? '（試玩）' : ''))));
+  // 學員的短序號：到銀行、樂透、賭馬、股市櫃檯報這 4 碼，工作人員輸入就知道是誰
+  if (!master && host.me.code) el.appendChild(h('div', { class: 'cs-mypid' }, h('span', null, '我的序號'), h('b', null, host.me.code), h('small', null, '到各櫃檯報這 4 碼')));
   el.appendChild(bar); el.appendChild(body);
   var pick = function (key) {
     var t = tabs.filter(function (x) { return x[0] === key; })[0] || tabs[0];
@@ -84,7 +86,8 @@ CS.main = function (el, host) {
     clear(body);
     [].forEach.call(bar.children, function (b) { b.classList.toggle('on', b.getAttribute('data-k') === t[0]); b.setAttribute('aria-selected', b.getAttribute('data-k') === t[0] ? 'true' : 'false'); });
     host.save('tab', t[0]);
-    document.body.classList.toggle('cs-desk', t[0] === 'bank');   // 銀行用電腦操作：畫面放寬
+    document.body.classList.toggle('cs-desk', master);   // 關主端都用電腦操作：寬螢幕時畫面放寬、卡片排成多欄
+    body.className = 'cs-body p-' + t[0];
     var r = t[2](body, host, D);
     stop = typeof r === 'function' ? r : null;
   };
@@ -133,6 +136,32 @@ CS.squadPicker = function (host, D, cur, onPick, o) {
     box.appendChild(h('button', { type: 'button', class: 'cs-sq' + (String(n) === String(cur) ? ' on' : ''), onclick: function () { onPick(n); } }, String(n)));
   });
   return box;
+};
+/** 序號查人：關主輸入學員手機上的 4 碼序號 → 姓名、小隊（名單來自 host.roster，只抓一次） */
+CS.roster = function (host) {
+  if (!CS._roster) CS._roster = (host.roster ? host.roster() : Promise.resolve([])).then(function (r) { return r || []; }, function () { CS._roster = null; return []; });
+  return CS._roster;
+};
+CS.pidInput = function (host, onPick, o) {
+  var h = host.h, inp = h('input', { class: 'input cs-pid', placeholder: '序號', maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': '學員序號' }), lab = h('span', { class: 'cs-pid-l small' }), last = '';
+  var go = function () {
+    var v = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (inp.value !== v) inp.value = v;
+    if (v.length < 4) { lab.textContent = ''; lab.className = 'cs-pid-l small'; last = ''; return; }
+    if (v === last) return; last = v;
+    CS.roster(host).then(function (R) {
+      var m = R.filter(function (x) { return x.code === v; });
+      clear(lab);
+      if (!m.length) { lab.className = 'cs-pid-l small bad'; lab.textContent = '查不到序號 ' + v; return; }
+      lab.className = 'cs-pid-l small ok';
+      if (m.length === 1) { lab.textContent = '✔ ' + m[0].name + (m[0].squad ? '・' + csSq(m[0].squad) : ''); onPick(m[0]); return; }
+      lab.appendChild(h('span', null, '同序號：')); m.forEach(function (x) { lab.appendChild(h('button', { type: 'button', class: 'btn sm', onclick: function () { clear(lab); lab.textContent = '✔ ' + x.name + '・' + csSq(x.squad); onPick(x); } }, x.name + '（' + csSq(x.squad) + '）')); });
+    });
+  };
+  inp.addEventListener('input', go);
+  inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { last = ''; go(); } });
+  CS.roster(host);
+  return { el: h('span', { class: 'cs-pidbox' + (o && o.block ? ' block' : '') }, inp, lab), inp: inp, clear: function () { inp.value = ''; last = ''; clear(lab); } };
 };
 /** 掃 QR 或手動輸入代碼 */
 CS.scanOrType = function (host, title, prefix) {

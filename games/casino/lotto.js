@@ -217,13 +217,14 @@ CS.lottoPanel = function (box, host, D) {
       var nm = h('input', { class: 'input', placeholder: '姓名', maxlength: '20' }), nums = h('input', { class: 'input', placeholder: L.pick + ' 個號碼，例如 3 8 15 22', inputmode: 'numeric' }), sq = '';
       var sqBox = h('div'), drawSq = function () { clear(sqBox); sqBox.appendChild(CS.squadPicker(host, D, sq, function (n) { sq = n; drawSq(); }, { small: true })); };
       drawSq();
-      paper.appendChild(h('div', { class: 'cs-form' }, nm, sqBox, nums, h('button', { class: 'btn', type: 'button', onclick: function () {
+      var lp = CS.pidInput(host, function (p) { nm.value = p.name; sq = p.squad; drawSq(); nums.focus(); });
+      paper.appendChild(h('div', { class: 'cs-form' }, lp.el, nm, sqBox, nums, h('button', { class: 'btn', type: 'button', onclick: function () {
         var n = csLottoParse(nums.value, L);
         if (!nm.value.trim()) { host.toast('請填姓名', true); return; }
         if (typeof n === 'string') { host.toast(n, true); return; }
         host.submit(chT, { r: c.round, n: csLottoSort(n), k: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), paper: { name: nm.value.trim().slice(0, 20), sq: sq } }).then(load, function () {});
         host.toast('已代填：' + nm.value.trim() + ' ' + csLottoSort(n).map(csPad).join(' '));
-        nm.value = ''; nums.value = '';
+        nm.value = ''; nums.value = ''; lp.clear();
       } }, '代填這張')));
       paper.appendChild(h('div', { class: 'small muted' }, '沒帶手機、交紙本券的人在這裡輸入，開獎時一起對。'));
     }

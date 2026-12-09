@@ -274,3 +274,44 @@ body.cs-printing { background: #fff; }
   .cs-bank .cs-log { max-height: 46vh; overflow-y: auto; }
   .cs-bank .cs-actgrid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* 賭馬單：各種單的主色（--sc 用 class 給，不靠行內樣式）＋前三名預測單和賭場同一套綠金配色（v1.2） */
+.t-top3 { --sc: #155e3b; } .t-win { --sc: #1f7a4d; } .t-place { --sc: #2f6fb3; } .t-qin { --sc: #b4562a; } .t-tri { --sc: #7b3fa0; }
+.cs-slip.t-top3 { background: #fffdf5; border: 2px solid #155e3b; border-radius: 12px; box-shadow: 0 4px 16px rgba(10,40,25,.12); }
+.cs-slip.t-top3 .cs-slip-hd { background: linear-gradient(135deg, #0f4a2e, #1d6b47); border-bottom: 3px solid #d4af37; }
+.cs-slip.t-top3 .cs-slip-org { color: #f3d27a; }
+.cs-slip.t-top3 .cs-slip-ty b { color: #ffe7a3; }
+.cs-slip.t-top3 .cs-slip-d { border-bottom-color: rgba(21,94,59,.3); }
+.cs-slip.t-top3 .cs-slip-pay { background: #fbf3d6; color: #6b4e00; border-bottom: 1px dashed rgba(21,94,59,.3); }
+.cs-slip.t-top3 .cs-mark { border-radius: 8px; }
+.cs-slip.t-top3 .cs-mark.sm { width: 34px; min-width: 34px; height: 30px; border-radius: 50%; }
+.cs-slip.t-top3 .cs-mark.on { background: #155e3b; border-color: #155e3b; box-shadow: 0 0 0 2px #d4af37 inset; }
+.cs-slip.t-top3 .cs-hgrid.tri .cs-hrow { grid-template-columns: 1fr 34px 34px 34px; padding: 2px 0; border-bottom: 1px dotted rgba(0,0,0,.08); }
+.cs-slip.t-top3 .cs-hname b { background: #d4af37; color: #3a2a00; }
+.cs-hcol { text-align: center; } .cs-hcol.miss { color: #c62828; animation: cs-miss .6s 2; }
+@keyframes cs-miss { 50% { transform: scale(1.4); } }
+.cs-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-pick { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; border-radius: 999px; background: #e9f3ec; color: #155e3b; font-weight: 700; font-size: 13px; }
+.cs-pick i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #155e3b; color: #ffe7a3; font-size: 11px; }
+.cs-pick.empty { background: #fdecea; color: #c62828; } .cs-pick.empty i { background: #c62828; color: #fff; }
+.cs-confirm3 { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cs-confirm3 .cs-pick { font-size: 16px; padding: 5px 14px 5px 5px; } .cs-confirm3 .cs-pick i { width: 26px; height: 26px; font-size: 13px; }
+.cs-slip.t-top3 .cs-slip-total b { color: #155e3b; }
+
+/* 關主端電腦版（v1.2）：寬螢幕時樂透、賭馬、股市的卡片排成多欄 */
+@media (min-width: 900px) {
+  body.cs-desk .cs-body.p-lotto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; gap: 12px; }
+  body.cs-desk .cs-body.p-lotto > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
+  body.cs-desk .cs-body.p-horse > div:not(.cs-seg), body.cs-desk .cs-body.p-stock > div:not(.cs-seg) { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); align-items: start; gap: 12px; }
+  body.cs-desk .cs-body.p-horse .cs-script, body.cs-desk .cs-body.p-horse .cs-found { grid-column: 1 / -1; }
+  body.cs-desk .cs-seg { max-width: 640px; }
+  body.cs-desk .cs-tabs { max-width: 900px; }
+  body.cs-desk .cs-table { font-size: 15px; }
+}
+.cs-whobox { display: inline-flex; } .cs-q-who { min-width: 150px; width: 160px !important; }
+/* 學員短序號 */
+.cs-mypid { display: flex; align-items: center; gap: 10px; justify-content: center; padding: 8px 12px; border-radius: 12px; background: #0f3d27; color: #f3d27a; border: 1.5px solid #d4af37; }
+.cs-mypid span { font-size: 13px; opacity: .85; } .cs-mypid b { font-size: 28px; letter-spacing: 6px; font-family: ui-monospace, Menlo, monospace; color: #ffe7a3; } .cs-mypid small { font-size: 11px; opacity: .7; }
+.cs-pidbox { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; } .cs-pidbox.block { display: flex; }
+.cs-pid { width: 96px !important; font-family: ui-monospace, Menlo, monospace; font-size: 18px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
+.cs-pid-l.ok { color: #15803d; font-weight: 700; } .cs-pid-l.bad { color: #c62828; }
