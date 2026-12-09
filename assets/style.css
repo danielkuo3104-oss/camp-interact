@@ -106,6 +106,21 @@ table.t th { color: var(--text-2); font-weight: 500; background: var(--surface-2
 .app-tabs button { border: 0; background: none; font: inherit; font-size: 11px; color: var(--text-2); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; cursor: pointer; }
 .app-tabs button.on { color: var(--brand); font-weight: 700; }
 .app-tabs svg { width: 22px; height: 22px; }
+/* 學員端打磨（12/10）：窄手機營隊名＋姓名只佔一行；下拉更新的圓圈；我的資料分段 */
+.app-head > .grow { min-width: 0; }
+.app-head .head-sub { display: flex; min-width: 0; white-space: nowrap; }
+.app-head .head-sub .hs-c { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.app-head .head-sub .hs-n { flex: none; }
+html.side-student, html.side-student body { overscroll-behavior-y: contain; }
+.pull-ind { position: fixed; top: 0; left: 50%; z-index: 60; width: 38px; height: 38px; margin-top: -44px; border-radius: 50%; background: var(--surface, #fff); color: var(--brand); box-shadow: 0 4px 14px rgba(0, 0, 0, .14); display: flex; align-items: center; justify-content: center; opacity: 0; transform: translate(-50%, 0); pointer-events: none; }
+.pull-ind.on { opacity: 1; }
+.pull-ind.ready { background: var(--brand); color: #fff; }
+.pull-ind.back { transition: transform .25s ease, opacity .25s ease; }
+.pull-ind.nt { background: #1d2a45; color: #8fd0d6; } .pull-ind.nt.ready { background: #e0a35e; color: #1d2a45; }
+.kv.me-kv { grid-template-columns: 56px 1fr; font-size: 14px; }
+.me-sec { border-top: 1px solid var(--line); padding-top: 10px; }
+.me-sec > .me-lb { font-size: 12px; color: var(--text-2); margin-bottom: 2px; }
+.board .r.is-first > * { position: relative; z-index: 1; }   /* 第一名那條光從字的後面掃過，分數不會被蓋淡 */
 .app-side { display: none; }
 .wk-menu { display: flex; gap: 6px; overflow-x: auto; padding: 0 14px 6px; }
 /* 工作人員端（手機）：選單黏在最上面，往下滑也能直接換頁；右邊淡出提示還有更多 */
