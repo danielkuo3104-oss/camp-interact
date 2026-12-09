@@ -168,14 +168,17 @@ CS.stockPanel = function (box, host, D) {
     if (mode === 'desk') desk(); else if (mode === 'host') ctrl(); else check();
   }
   /* ---- 交易櫃檯 ---- */
-  var buyQ = {};
+  var buyQ = {}, who = '';
   function desk() {
     var st = cur(), P = csStockPrices(S, st.i, st.out).p, can = csStockCan(S, st), B = book(), my = B.hold[String(sq)] || {};
     var c = h('div', { class: 'card cs-card' });
     c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '💱 交易櫃檯'), h('span', { class: 'cs-phase ' + (can.buy ? 'open' : can.sell ? 'closed' : 'draw') }, can.buy ? '交易中' : can.sell ? '只能賣出' : can.why)));
     if (S.note) c.appendChild(h('div', { class: 'cs-note' }, S.note));
-    c.appendChild(h('div', { class: 'cs-lbl' }, '小隊'));
-    c.appendChild(CS.squadPicker(host, D, sq, function (n) { sq = n; host.save('ssq', n); render(true); }));
+    c.appendChild(h('div', { class: 'cs-lbl' }, '學員序號（輸入就換到他的小隊）'));
+    var sp = CS.pidInput(host, function (p) { if (!p.squad) return; sq = String(p.squad); who = p.name; host.save('ssq', sq); setTimeout(function () { render(true); }, 400); });
+    c.appendChild(sp.el);
+    c.appendChild(h('div', { class: 'cs-lbl' }, '小隊' + (who ? '　（' + who + '）' : '')));
+    c.appendChild(CS.squadPicker(host, D, sq, function (n) { sq = n; who = ''; host.save('ssq', n); render(true); }));
     body.appendChild(c);
     if (!sq) return;
     var t = h('div', { class: 'card cs-card' });
@@ -211,7 +214,7 @@ CS.stockPanel = function (box, host, D) {
     var st = cur(), can = csStockCan(S, st);
     if (q > 0 ? !can.buy : !can.sell) { host.toast(can.why || '現在不能交易', true); return; }
     CS.confirm(host, (q > 0 ? '買進 ' : '賣出 ') + x.name, h('div', null, h('p', null, csSq(sq) + (q > 0 ? ' 買 ' : ' 賣 ') + Math.abs(q) + ' 張 × ' + csMoney(p)), h('p', { class: 'cs-big' }, q > 0 ? '向小隊收 ' + csMoney(q * p) : '付給小隊 ' + csMoney(-q * p))), q > 0 ? '已收錢，成交' : '已付錢，成交', function () {
-      put({ k: 'trade', sq: String(sq), s: x.id, q: q, p: p, i: st.i }); buyQ[x.id] = 1;
+      put({ k: 'trade', sq: String(sq), s: x.id, q: q, p: p, i: st.i, who: who || undefined }); buyQ[x.id] = 1;
       host.toast('成交：' + csSq(sq) + (q > 0 ? ' 買 ' : ' 賣 ') + x.name + ' ' + Math.abs(q) + ' 張');
     });
   }

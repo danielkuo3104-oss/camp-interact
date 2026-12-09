@@ -460,6 +460,8 @@ var CampGame = (function () {
     host.scorePending = function () { return jget(SQK, []) || []; };
     if (act && crew) { setTimeout(scoreFlush, 2500); gameEvery(60000, scoreFlush); window.addEventListener('online', function () { setTimeout(scoreFlush, 2000); }); }
     /** 即時分數榜（有計分的遊戲）：這個活動各隊的分數＋團隊計分總排名，關主一上傳就看得到 */
+    /** 小隊員名單（只有工作人員）：[{ name, squad }] */
+    host.roster = function () { return crew ? api('gameRoster', camp).then(function (r) { return r.rows || []; }) : Promise.resolve([]); };
     host.board = function () { return act ? api('gameBoard', camp, act.id) : Promise.reject(new Error('要從活動的「開始遊戲」進來才看得到分數')); };
     host.scoreboard = function (box, o) { return gameBoardView(box, host, o || {}); };
     /* ---- host.api = 3：定時、主持人狀態、連線提示 ---- */
