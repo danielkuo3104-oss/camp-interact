@@ -2124,3 +2124,7 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .icon-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; background: #fff; color: inherit; font-size: 12px; cursor: pointer; }
 .icon-cell:hover { border-color: var(--pri, #2b6cb0); }
 .icon-cell.on { border-color: var(--pri, #2b6cb0); box-shadow: 0 0 0 2px var(--pri, #2b6cb0) inset; }
+
+/* 活動卡片：標題圖示、線條圖示元件 */
+.ac-tic { display: inline-flex; vertical-align: -3px; margin-right: 8px; opacity: .92; }
+.ac-icon { display: inline-flex; opacity: .92; }

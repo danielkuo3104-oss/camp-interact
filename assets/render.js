@@ -110,7 +110,7 @@ var Front = (function () {
    */
   var ACT_GRADS = [['石墨藍', '#5d6f7b', '#36444e'], ['灰綠', '#6e7f73', '#45554b'], ['霧紫', '#77708a', '#4b465a'], ['暖灰棕', '#86796c', '#574d44'],
     ['灰藍', '#6a7d8d', '#40505f'], ['墨綠', '#5d7268', '#374a41'], ['乾燥玫瑰', '#866d71', '#594548'], ['米杏（淺色）', '#e2ddd3', '#c4bbac']];
-  var ACT_ELS = { text: '文字（格式工具列）', sub: '副標題', summary: '活動簡介', when: '時間', sessions: '所有時段', place: '地點', button: '按鈕', intro: '📖 簡介卡片按鈕（左右滑）', myrot: '我的小隊關卡順序', divider: '分隔線', image: '圖片', spacer: '空白' };
+  var ACT_ELS = { text: '文字（格式工具列）', sub: '副標題', summary: '活動簡介', when: '時間', sessions: '所有時段', place: '地點', button: '按鈕', intro: '簡介卡片按鈕（左右滑）', icon: '線條圖示', myrot: '我的小隊關卡順序', divider: '分隔線', image: '圖片', spacer: '空白' };
   var ACT_VARS = ['姓名', '小隊', '活動名稱', '時間', '地點'];
   function actHash(id) { var n = 0; String(id || '').split('').forEach(function (c) { n = (n * 31 + c.charCodeAt(0)) % 9973; }); return n; }
   /** 沒設定過卡片的活動：依活動挑一個預設漸層（淺色那個不自動挑），內容放簡介、時間、地點、資源包 */
@@ -194,6 +194,7 @@ var Front = (function () {
       case 'divider': node = h('hr', { class: 'ac-hr', style: e.c ? { borderTopColor: e.c, opacity: 1 } : null }); break;
       case 'image': if (okUrl(e.img)) node = h('img', { class: 'ac-img', src: e.img, alt: '', loading: 'lazy', style: { width: (e.r || 100) + '%' } }); break;
       case 'spacer': node = h('div', { style: { height: (e.n || 16) + 'px' } }); break;
+      case 'icon': if (ICON_PATHS[e.name || 'star']) node = h('span', { class: 'ac-icon' }, icon(e.name || 'star', e.n || 40)); break;
     }
     return node ? h('div', { class: 'ac-el al-' + (e.al || 'l') + (ctx.edit ? ' ed' : ''), 'data-i': ctx.i }, node) : null;
   }
@@ -218,10 +219,10 @@ var Front = (function () {
       h('div', { class: 'ai-foot' }, prev, dots, count, next));
     items.forEach(function (it, i) {
       track.appendChild(h('section', { class: 'ai-slide', 'data-i': i }, h('div', { class: 'ai-card' },
-        h('div', { class: 'ai-top' }, it.ic ? h('span', { class: 'ai-ic' }, it.ic) : null, h('div', null, h('h3', null, it.name || '第 ' + (i + 1) + ' 張'), it.tag ? h('div', { class: 'ai-tag' }, it.tag) : null)),
+        h('div', { class: 'ai-top' }, iconName(it.ic) ? h('span', { class: 'ai-ic' }, icon(iconName(it.ic), 30)) : null, h('div', null, h('h3', null, it.name || '第 ' + (i + 1) + ' 張'), it.tag ? h('div', { class: 'ai-tag' }, it.tag) : null)),
         it.img && okUrl(it.img) ? h('img', { class: 'ai-img', src: it.img, alt: '', loading: 'lazy' }) : null,
         String(it.md || '').trim() ? h('div', { class: 'rt ai-body', html: RT.html(it.md, {}, {}) }) : null)));
-      chips.appendChild(h('button', { type: 'button', class: 'ai-chip', onclick: function () { go(i); } }, (it.ic ? it.ic + ' ' : '') + (it.name || i + 1)));
+      chips.appendChild(h('button', { type: 'button', class: 'ai-chip', onclick: function () { go(i); } }, iconName(it.ic) ? icon(iconName(it.ic), 14) : null, ' ' + (it.name || i + 1)));
       dots.appendChild(h('i', { onclick: function () { go(i); } }));
     });
     var cur = -1;
@@ -318,6 +319,7 @@ var Front = (function () {
     var inner = h('div', { class: 'ac-in' });
     if (mode === 'theme') inner.appendChild(h('div', { class: 'ac-k' }, h('i', { class: 'live-dot', 'aria-hidden': 'true' }), o.label || '現在主題'));
     var title = h(mode === 'detail' ? 'h2' : 'h3', { class: 'ac-title' }, mode === 'theme' ? waveText(info.name || '') : info.name || '');
+    if (c.ic && ICON_PATHS[c.ic]) title.insertBefore(h('span', { class: 'ac-tic' }, icon(c.ic, mode === 'detail' ? 28 : 24)), title.firstChild);
     inner.appendChild(h('div', { class: 'ac-top' }, title, mode === 'detail' && t ? h('div', { class: 'ac-when' }, actTime(t, false)) : null));
     var list = (mode === 'detail' ? c.detail : c.cover) || [];
     list.forEach(function (e, i) { var n = actEl(e, info, env, { fg: fg, edit: o.edit, i: i, card: c }); if (n) inner.appendChild(n); });

@@ -1497,6 +1497,8 @@ var PkgAdmin = (function () {
         var fgOn = !!C.fg, fc = h('input', { type: 'color', value: C.fg || '#ffffff' });
         fc.addEventListener('input', function () { C.fg = fc.value; paint(); });
         sec.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'small', style: { width: '64px' } }, '文字顏色'), segBtns([['', '自動'], ['set', '指定']], fgOn ? 'set' : '', function (v) { C.fg = v ? (C.fg || '#ffffff') : ''; }), fgOn ? fc : null));
+        var tic = iconPick(C.ic || '', { none: true }); tic.addEventListener('change', function () { C.ic = tic.value || undefined; paint(); });
+        sec.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'small', style: { width: '64px' } }, '標題圖示'), tic, h('span', { class: 'hint' }, '放在活動名稱前面，跟著文字顏色')));
         sec.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'small', style: { width: '64px' } }, '封面高度'), segBtns([['sm', '小'], ['md', '中'], ['lg', '大']], C.h || 'md', function (v) { C.h = v; })));
         var th = h('input', { type: 'checkbox', checked: C.theme !== false });
         th.addEventListener('change', function () { C.theme = th.checked; paint(); });
@@ -1557,7 +1559,10 @@ var PkgAdmin = (function () {
           b.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'small' }, '顏色'), segBtns([['', '跟文字一樣（淡）'], ['set', '指定']], e.c ? 'set' : '', function (v) { if (v) e.c = e.c || '#ffffff'; else delete e.c; }), e.c ? dc : null));
         } else if (e.t === 'intro') {
           b.appendChild(field('按鈕文字', live(inp(e.text || '', { placeholder: (C.intro && C.intro.title) || '看簡介', maxlength: '30' }), function (v) { e.text = v; })));
-          b.appendChild(h('div', { class: 'hint' }, '按了會打開下面「📖 簡介卡片」那一疊，左右滑著看。沒放這顆按鈕的話，有卡片時點開後也會自動加一顆。'));
+          b.appendChild(h('div', { class: 'hint' }, '按了會打開下面「簡介卡片」那一疊，左右滑著看。沒放這顆按鈕的話，有卡片時點開後也會自動加一顆。'));
+        } else if (e.t === 'icon') {
+          var ipk = iconPick(e.name || 'star'); ipk.addEventListener('change', function () { e.name = ipk.value; paint(); });
+          b.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'small' }, '圖示'), ipk, h('span', { class: 'small' }, '大小'), range(20, 96, 4, e.n || 40, function (v) { e.n = v; })));
         } else if (e.t === 'spacer') {
           b.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'small' }, '高度'), range(4, 80, 2, e.n || 16, function (v) { e.n = v; })));
         } else {
@@ -1590,6 +1595,7 @@ var PkgAdmin = (function () {
           var n = { t: add.value, al: 'l' };
           if (n.t === 'button') { n.go = 'res'; n.al = 'c'; }
           if (n.t === 'text') n.md = '';
+          if (n.t === 'icon') { n.name = 'star'; n.n = 40; }
           C[list].push(n); SEL = { list: list, i: C[list].length - 1 }; draw();
         });
         return h('div', { class: 'acd-sec' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, title), add), lb);
@@ -1612,16 +1618,17 @@ var PkgAdmin = (function () {
           var open = OPEN === i;
           var mv = function (d) { var j = i + d; if (j < 0 || j >= I.items.length) return; I.items.splice(j, 0, I.items.splice(i, 1)[0]); OPEN = j; draw(); };
           var row = h('div', { class: 'acd-el' + (open ? ' sel' : '') }, h('div', { class: 'acd-eh' },
-            h('b', { class: 'grow small', style: { cursor: 'pointer' }, onclick: function () { OPEN = open ? -1 : i; draw(); } }, (i + 1) + '. ' + (it.ic ? it.ic + ' ' : '') + (it.name || '（沒有名稱）'), it.tag ? h('span', { class: 'muted', style: { fontWeight: 400 } }, '　' + it.tag.slice(0, 24)) : null),
+            h('b', { class: 'grow small', style: { cursor: 'pointer' }, onclick: function () { OPEN = open ? -1 : i; draw(); } }, (i + 1) + '. ', iconName(it.ic) ? icon(iconName(it.ic), 14) : null, ' ' + (it.name || '（沒有名稱）'), it.tag ? h('span', { class: 'muted', style: { fontWeight: 400 } }, '　' + it.tag.slice(0, 24)) : null),
             h('button', { type: 'button', class: 'btn sm ghost', title: '上移', onclick: function () { mv(-1); } }, '↑'), h('button', { type: 'button', class: 'btn sm ghost', title: '下移', onclick: function () { mv(1); } }, '↓'),
             h('button', { type: 'button', class: 'btn sm ghost', title: '複製一張', onclick: function () { I.items.splice(i + 1, 0, JSON.parse(JSON.stringify(it))); OPEN = i + 1; draw(); } }, '⧉'),
             h('button', { type: 'button', class: 'btn sm ghost', style: { color: 'var(--bad)' }, title: '刪除', onclick: function () { I.items.splice(i, 1); OPEN = -1; draw(); } }, '✕')));
           if (open) {
             var eb = h('div', { class: 'acd-eb' });
-            var ic = inp(it.ic || '', { placeholder: '🎲', maxlength: '8', style: { width: '70px' } }), nm = inp(it.name || '', { placeholder: '名稱，例如：百家樂', maxlength: '40' }), tg = inp(it.tag || '', { placeholder: '一行重點，例如：2～6 人｜賠率 1:1｜最低 100', maxlength: '80' });
+            var ic = iconPick(it.ic || '', { none: true }), nm = inp(it.name || '', { placeholder: '名稱，例如：百家樂', maxlength: '40' }), tg = inp(it.tag || '', { placeholder: '一行重點，例如：2～6 人｜賠率 1:1｜最低 100', maxlength: '80' });
             var md = area(it.md || '', { rows: 8, placeholder: '規則、流程、注意事項…（上面的按鈕可以加粗、換色、條列）' }), im = inp(it.img || '', { placeholder: '圖片網址 https://（選填）' });
-            [[ic, 'ic'], [nm, 'name'], [tg, 'tag'], [md, 'md'], [im, 'img']].forEach(function (x) { x[0].addEventListener('input', function () { it[x[1]] = x[0].value; if (x[1] !== 'md') paint(); }); });
-            [ic, nm].forEach(function (x) { x.addEventListener('change', draw); });
+            ic.addEventListener('change', function () { it.ic = ic.value; paint(); draw(); });
+            [[nm, 'name'], [tg, 'tag'], [md, 'md'], [im, 'img']].forEach(function (x) { x[0].addEventListener('input', function () { it[x[1]] = x[0].value; if (x[1] !== 'md') paint(); }); });
+            nm.addEventListener('change', draw);
             eb.appendChild(h('div', { class: 'row' }, field('圖示', ic), h('div', { class: 'grow' }, field('名稱', nm))));
             eb.appendChild(field('重點', tg));
             eb.appendChild(RT.toolbar(md, {})); eb.appendChild(md);
@@ -1641,12 +1648,12 @@ var PkgAdmin = (function () {
       function bulk() {
         var ta = area('', { rows: 14, placeholder: '## 🎲 百家樂\n> 2～6 人｜賠率 1:1\n規則第一行…\n規則第二行…\n\n## 🃏 十點半\n> 最低下注 100\n…' });
         var mode = sel([{ value: 'add', label: '加在後面' }, { value: 'replace', label: '取代全部' }], 'add');
-        modal({ title: '從文字一次貼上', wide: true, body: h('div', null, h('p', { class: 'small muted' }, '從 Google 文件或企劃書複製過來，每個遊戲前面加一行「## 名稱」。名稱前面可以放一個表情（🎲）當圖示；下一行用「> 」開頭的會當成重點（人數、賠率）。'), ta, field('貼上的卡片', mode)),
+        modal({ title: '從文字一次貼上', wide: true, body: h('div', null, h('p', { class: 'small muted' }, '從 Google 文件或企劃書複製過來，每個遊戲前面加一行「## 名稱」。名稱前面放的表情（例如骰子、撲克牌）會自動換成對應的線條圖示；下一行用「> 」開頭的會當成重點（人數、賠率）。'), ta, field('貼上的卡片', mode)),
           actions: [{ text: '取消' }, { text: '加入', cls: 'primary', onClick: function () {
             var out = [], cur = null;
             String(ta.value).split(/\r?\n/).forEach(function (line) {
               var m = line.match(/^\s*#{1,3}\s+(.+)$/);
-              if (m) { var t = m[1].trim(), em = t.match(/^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*(.*)$/u); cur = { ic: em ? em[1] : '', name: (em ? em[2] : t).slice(0, 40), tag: '', md: '' }; out.push(cur); return; }
+              if (m) { var t = m[1].trim(), em = t.match(/^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*(.*)$/u); cur = { ic: em ? iconName(em[1]) : '', name: (em ? em[2] : t).slice(0, 40), tag: '', md: '' }; out.push(cur); return; }
               if (!cur) return;
               var q = line.match(/^\s*>\s?(.*)$/);
               if (q && !cur.tag && !cur.md.trim()) { cur.tag = q[1].trim().slice(0, 80); return; }
