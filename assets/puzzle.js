@@ -1767,8 +1767,13 @@ var Puzzle = (function () {
   /* 組環（Daniel 12/03 重做）：先把兩半元素輪合起來，再照大、中、小把三枚環放回轉盤（12/08 改）。
      轉盤的位置和大小跟之後的轉盤一樣，底下先浮出暗暗的轉盤輪廓；三枚環排在下方的托盤上 */
   var LAYER = { star: 0.98, rune: 0.571, rust: 0.333 }, LIDX = { star: 0, rune: 1, rust: 2 };
-  function dialSize() { return Math.min(window.innerWidth * 0.9, window.innerHeight * 0.6, 560); }
-  function dialCenter() { return { x: window.innerWidth / 2, y: window.innerHeight * 0.47 }; }
+  function dialSize() { return Math.max(200, Math.min(window.innerWidth * 0.9, window.innerHeight * 0.6, 560, window.innerHeight - 250)); }   // 很矮的螢幕再縮小，下面才放得下確認和水晶
+  /** 轉盤中心：一般在 47% 高；螢幕矮（Safari 下面有網址列）時往上移，讓下面的「確認」和三格水晶不會疊在一起（Daniel 12/09：按不到確認） */
+  function dialCenter() {
+    var H = window.innerHeight, R = dialSize() / 2, y = H * 0.47, max = H - R - 186, min = R + 64;
+    if (y > max) y = Math.max(min, max);
+    return { x: window.innerWidth / 2, y: y };
+  }
   function assemble(cur) {
     if (cur.asm || cur.I.done) return;
     if (cur.tw) { cur.tw.timers.forEach(clearTimeout); cur.tw.lay.remove(); cur.tw = null; lsSet('tw', '1'); }
@@ -1910,7 +1915,7 @@ var Puzzle = (function () {
   function dialScene(cur, first) {
     var I = cur.I, lay = el('div', 'pz-dialw'), wrap = el('div', 'pz-dial');
     drawSlots(cur);
-    var D = dialSize(); wrap.style.width = wrap.style.height = D + 'px';
+    var D = dialSize(); wrap.style.width = wrap.style.height = D + 'px'; lay.style.setProperty('--cy', dialCenter().y + 'px'); lay.style.setProperty('--r', (D / 2) + 'px');
     var ang = (lsGet('dial') || '').split(',').map(Number); if (ang.length !== 3 || ang.some(isNaN)) ang = [-135, -225, -90];
     var layers = I.dial.map(function (x, i) {
       var L = el('div', 'pz-layer'); L.dataset.i = i;
