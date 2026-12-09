@@ -10,7 +10,7 @@
  *   賽事      host.stage('horse')：{ cur: 場次, ph: { 1:'open'|'closed'|'done' }, res: { 1:[名次…] }, div: { 1:{ qin, tri } } }
  */
 var CS_HT = {
-  top3: { t: '前三名', en: 'TOP 3', d: '照順序選第一、二、三名：「猜中幾匹」和「名次對幾個」分開算獎金，加起來領', col: '#155e3b', need: 3 },
+  top3: { t: '前三名', en: 'TOP 3', d: '照順序選第一、二、三名：「猜中幾匹」和「名次對幾個」分開算獎金，加起來領', col: '#a0362e', need: 3 },
   win: { t: '獨贏', en: 'WIN', d: '選一匹（可多選），跑第一名就中', col: '#1f7a4d', need: 1 },
   place: { t: '位置', en: 'PLACE', d: '選一匹（可多選），跑進前三名就中', col: '#2f6fb3', need: 1 },
   qin: { t: '連贏', en: 'QUINELLA', d: '選兩匹（可多選），剛好是第一、二名就中，不管順序', col: '#b4562a', need: 2 },
