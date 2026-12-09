@@ -361,7 +361,7 @@ var Front = (function () {
     if (!/^\d\d:\d\d$/.test(d.time || '') || !/^\d\d:\d\d$/.test(d.end || '')) return null;
     var day = taipei(nowDate()).ymd, s0 = Date.parse(day + 'T' + d.time + ':00+08:00'), e0 = Date.parse(day + 'T' + d.end + ':00+08:00');
     if (e0 <= s0) e0 += 86400000;
-    var fill = h('i'), txt = h('span'), box = h('div', { class: 'th-prog' }, h('div', { class: 'th-bar' }, fill), txt);
+    var fill = h('i'), txt = h('span'), box = h('div', { class: 'th-prog', 'data-end': e0 }, h('div', { class: 'th-bar' }, fill), txt);   // data-end：學員端到時間就馬上拿下一個主題
     var upd = function () {
       var t = nowDate().getTime(), p = Math.max(0, Math.min(1, (t - s0) / (e0 - s0))), left = Math.ceil((e0 - t) / 60000);
       fill.style.width = (p * 100).toFixed(1) + '%';
@@ -1013,9 +1013,9 @@ var Front = (function () {
     people: {
       me: function (d) {
         return card('我的資料', h('div', { class: 'col' },
-          h('div', { class: 'kv' }, h('span', null, '姓名'), h('b', null, d.name || ''), h('span', null, '小隊'), h('b', null, d.squadName || '尚未分隊')),
-          d.leaders && d.leaders.length ? h('div', null, h('div', { class: 'small muted' }, '我的隊輔'), d.leaders.map(function (l) { return contactRow(l.name, l.dept, l.phone); })) : null,
-          d.room ? h('div', null, h('div', { class: 'small muted' }, '我的房間'), h('div', null, h('b', null, d.room.no), d.room.label ? '　' + d.room.label : ''), d.room.note ? h('div', { class: 'small muted' }, d.room.note) : null,
+          h('div', { class: 'kv me-kv' }, h('span', null, '姓名'), h('b', null, d.name || ''), h('span', null, '小隊'), h('b', null, d.squadName || '尚未分隊')),
+          d.leaders && d.leaders.length ? h('div', { class: 'me-sec' }, h('div', { class: 'me-lb' }, '我的隊輔'), d.leaders.map(function (l) { return contactRow(l.name, l.dept, l.phone); })) : null,
+          d.room ? h('div', { class: 'me-sec' }, h('div', { class: 'me-lb' }, '我的房間'), h('div', null, h('b', null, d.room.no), d.room.label ? '　' + d.room.label : ''), d.room.note ? h('div', { class: 'small muted' }, d.room.note) : null,
             d.room.mates && d.room.mates.length ? h('div', { class: 'small' }, '室友：' + d.room.mates.join('、')) : null) : null,
           okUrl(d.line) ? h('a', { class: 'btn', href: d.line, target: '_blank', rel: 'noopener' }, '小隊群組') : null));
       },

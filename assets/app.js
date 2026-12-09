@@ -21,6 +21,7 @@
   root.classList.toggle('worker', side === 'worker');
   // 工作人員端換靛藍色，和學員端分開（彈出視窗掛在 body 上，所以加在 html）
   document.documentElement.classList.toggle('side-worker', side === 'worker');
+  document.documentElement.classList.toggle('side-student', side === 'student');
   if (side === 'worker') { var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = '#3b4f8c'; }
 
   function screen(node) { clear(root); root.appendChild(node); }
@@ -59,7 +60,7 @@
   /** 停掉畫面上的所有計時器、回到還沒載入的狀態 */
   function stopAll() {
     clearTimeout(S.early); S.early = null;
-    clearTimeout(S.timer); clearTimeout(S.liveT); clearTimeout(S.retryT);
+    clearTimeout(S.timer); clearTimeout(S.liveT); clearTimeout(S.retryT); clearTimeout(S.edgeT);
     S.boot = null; S.env = null; S.offline = false; S.offWhy = ''; S.retryN = 0; S.prefetched = false;
     Object.keys(S.live).forEach(function (k) { delete S.live[k]; });
     window.onhashchange = null;
@@ -167,7 +168,7 @@
     var fg = ring.querySelector('.fg'); fg.style.strokeDasharray = C.toFixed(2); fg.style.strokeDashoffset = '0';
     var bar = h('div', { class: 'fake-out', role: 'status' }, ring,
       h('div', { class: 'fake-txt' }, h('strong', null, '正在登出…'), h('span', null, '倒數結束才會完全登出，之後才能重新登入')),
-      h('button', { class: 'btn', type: 'button', onclick: function () { fakeStop(); boot(); } }, '↩ 回去'));
+      h('button', { class: 'btn', type: 'button', onclick: function () { fakeStop(); boot(); } }, icon('back', 16), '回去'));
     var card = root.querySelector('.login-card');
     if (card) { card.classList.add('fake-lock'); var at = card.querySelector('.brand'); card.insertBefore(bar, at ? at.nextSibling : card.firstChild); }
     S.fake = { bar: bar, card: card, t: setInterval(function () {
@@ -399,8 +400,52 @@
     if (S.offline && S.boot && store(TK)) { boot(); return; }   // 切回來時還在顯示上次內容：馬上再連一次
     if (S.env) setTimeout(loadLive, Math.random() * 2000);
   });
+  // 網路斷了又回來：剛剛沒拿到的區塊馬上補，不用等下一輪（約 1 分鐘）
+  window.addEventListener('online', function () { if (S.env && !S.offline && !document.hidden) loadLive(true); });
+
+  /** 學員端：在最上面往下拉，放開就重新整理（加到主畫面的 App 沒有瀏覽器的下拉重新整理，Daniel 12/10）
+   *  開著活動卡片、彈窗、解謎畫面時不算；拉的距離到了圓圈變實心，放開才更新 */
+  (function pullRefresh() {
+    if (side !== 'student') return;
+    var y0 = null, dy = 0, ind = null, TH = 64;
+    var blocked = function (t) { return !S.boot || document.querySelector('.modal-bg, .ac-sheet') || !(t && t.closest && t.closest('#root')) || (t.closest('input, textarea, select, [contenteditable]')); };
+    var hide = function () { if (!ind) return; ind.classList.add('back'); ind.classList.remove('on', 'ready'); ind.style.transform = 'translate(-50%, 0)'; };
+    document.addEventListener('touchstart', function (e) {
+      y0 = null; dy = 0;
+      if (e.touches.length !== 1 || (window.scrollY || 0) > 0 || blocked(e.target)) return;
+      y0 = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (y0 === null) return;
+      dy = (e.touches[0].clientY - y0) * 0.5;
+      if (dy <= 4 || (window.scrollY || 0) > 0) { dy = 0; hide(); return; }
+      if (!ind) { ind = h('div', { class: 'pull-ind', 'aria-hidden': 'true' }, icon('refresh', 18)); document.body.appendChild(ind); }
+      var d = Math.min(dy, TH + 24);
+      ind.classList.remove('back'); ind.classList.add('on'); ind.classList.toggle('ready', dy >= TH); ind.classList.toggle('nt', !!(S.night && side === 'student'));
+      ind.style.transform = 'translate(-50%, ' + (d + 10).toFixed(0) + 'px) rotate(' + (d * 4).toFixed(0) + 'deg)';
+    }, { passive: true });
+    var end = function () {
+      if (y0 === null) return;
+      var go = dy >= TH && (window.scrollY || 0) <= 0;
+      y0 = null; dy = 0; hide();
+      if (go) refresh();
+    };
+    document.addEventListener('touchend', end);
+    document.addEventListener('touchcancel', function () { y0 = null; dy = 0; hide(); });
+  })();
+
   // 整分鐘：現在線往下走、時間 +1（不用等下一次向伺服器拿資料）
   onMinute(function () { if (body && !document.hidden) Front.markNow(body); });   // 很多人一起打開手機時錯開一點
+  /** 現在主題結束、下一個行程開始的那一分鐘：不用等下一輪更新，馬上拿新的（錯開 0～12 秒，很多手機不會同一秒一起問） */
+  var lastEdge = nowDate().getTime();
+  onMinute(function () {
+    var t = nowDate().getTime(), from = lastEdge; lastEdge = t;
+    if (!body || document.hidden || S.offline || !S.env) return;
+    var hit = $all('.th-prog[data-end], [data-s]', body).some(function (el) {
+      return [Number(el.dataset.end), Number(el.dataset.s), Number(el.dataset.e)].some(function (x) { return x && x > from && x <= t; });
+    });
+    if (hit) { clearTimeout(S.edgeT); S.edgeT = setTimeout(function () { loadLive(true); }, Math.random() * 12000); }
+  });
 
   /** 夜間模式：學員首頁最上面放緊急聯絡與明日行程（夜間不是鎖死其他資訊） */
   function nightBlocks(pid) {
@@ -501,7 +546,7 @@
     while (rootOf && rootOf.parent) rootOf = Front.pageById(S.env, rootOf.parent);
     var head = h('div', { class: 'app-head' },
       cur && cur.parent ? h('button', { class: 'btn ghost sm', onclick: function () { history.back(); }, 'aria-label': '返回' }, icon('back')) : brandMark(!!(rs[0] && S.cur === rs[0].id)),
-      h('div', { class: 'grow' }, h('div', { class: 'small muted' }, b.camp.name + (b.me && b.me.name ? ' · ' + b.me.name : '')), h('h1', null, cur ? cur.title : '')),
+      h('div', { class: 'grow' }, h('div', { class: 'small muted head-sub' }, h('span', { class: 'hs-c' }, b.camp.name), b.me && b.me.name ? h('span', { class: 'hs-n' }, ' · ' + b.me.name) : null), h('h1', null, cur ? cur.title : '')),   // 窄手機：營隊名太長只截營隊名，姓名一定看得到
       h('button', { class: 'btn ghost sm refresh-btn', title: '重新整理（拿最新內容）', 'aria-label': '重新整理', onclick: refresh }, h('span', { class: 'rf-ic', 'aria-hidden': 'true' }, icon('refresh', 18)), h('span', { class: 'rf-tx' }, '重新整理')),
       logoutBtn());
     var banners = [];
