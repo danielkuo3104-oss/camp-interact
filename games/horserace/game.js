@@ -55,7 +55,7 @@ function hrPos(order, seed, k) {
 function hrTrack(host, D, big) {
   var h = host.h, lanes = [], box = h('div', { class: 'hr-track' + (big ? ' big' : '') });
   D.horses.forEach(function (x, i) {
-    var horse = h('div', { class: 'hr-horse' }, h('span', { class: 'hr-emo' }, '🏇'), h('b', { style: { background: HR_COLORS[i % 12] } }, String(i + 1)));
+    var horse = h('div', { class: 'hr-horse' }, h('span', { class: 'hr-emo' }, host.icon ? host.icon('horse', 26) : ''), h('b', { style: { background: HR_COLORS[i % 12] } }, String(i + 1)));
     var lane = h('div', { class: 'hr-lane' }, h('div', { class: 'hr-lname' }, (i + 1) + ' ' + x.name), horse, h('div', { class: 'hr-rank' }));
     lanes.push({ lane: lane, horse: horse }); box.appendChild(lane);
   });

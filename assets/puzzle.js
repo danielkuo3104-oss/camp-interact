@@ -50,7 +50,9 @@ var Puzzle = (function () {
     if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { o[k] = rn(o[k]); });
     return o;
   }
-  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text && text.nodeType) n.appendChild(text); else if (text !== undefined && text !== null) n.textContent = text; return n; }
+  /** 線條圖示（core.js icon）；名稱不在清單時照字顯示 */
+  function pzIcon(name, size) { if (typeof icon === 'function' && typeof ICON_PATHS !== 'undefined' && ICON_PATHS[name]) { var i = icon(name, size); i.classList.add('pz-ico'); return i; } return el('span', '', name); }
 
   /* ---------------- 入口：「營」敲 7 下 ---------------- */
   /** 「營」標誌：還沒過田園的人，一進來就跳、之後每幾秒蹦一下吸引點擊（Daniel 12/01） */
@@ -297,16 +299,16 @@ var Puzzle = (function () {
     else { var sk = sky(v); box.appendChild(sk); letterIcon(v); if (v.stage >= 6) starRing(v, sk.querySelector('svg')); }
     if (v.stage >= 6) {   // 已解開的世界互通（Daniel 12/04）：田園也能直接去城堡、科技
       var rh = el('div', 'pz-ihops pz-rhops');
-      rh.appendChild(hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }));
-      var rc = hop('🏰', '城堡', function () { draw(v, false, 'castle'); }); rc.classList.add('pz-hop2'); rh.appendChild(rc);
-      if (v.stage >= 7 && v.tech) { var rt = hop('💠', '科技', function () { draw(v, false, 'tech'); }); rt.classList.add('pz-hop3'); rh.appendChild(rt); }
+      rh.appendChild(hop('gear', '回到工業', function () { draw(v, false, 'ind'); }));
+      var rc = hop('castle', '城堡', function () { draw(v, false, 'castle'); }); rc.classList.add('pz-hop2'); rh.appendChild(rc);
+      if (v.stage >= 7 && v.tech) { var rt = hop('gem', '科技', function () { draw(v, false, 'tech'); }); rt.classList.add('pz-hop3'); rh.appendChild(rt); }
       box.appendChild(rh);
     }
-    else if (v.stage >= 4) box.appendChild(hop('🏰', '回到城堡', function () { draw(v, false); }));   // 畫面資料在手機上就有（找到的鑰匙也記進去了），不用等後端
+    else if (v.stage >= 4) box.appendChild(hop('castle', '回到城堡', function () { draw(v, false); }));   // 畫面資料在手機上就有（找到的鑰匙也記進去了），不用等後端
     if (v.stage === 4) moonSeek(v);
   }
   /** 田園和城堡之間的小按鈕 */
-  function hop(icon, text, fn) { var b = el('button', 'pz-hop'); b.type = 'button'; b.appendChild(el('span', '', icon)); b.appendChild(el('span', '', text)); b.onclick = fn; return b; }
+  function hop(ic, text, fn) { var b = el('button', 'pz-hop'); b.type = 'button'; b.appendChild(pzIcon(ic, 18)); b.appendChild(el('span', '', text)); b.onclick = fn; return b; }
   /** 先把圖載進來（進大廳時） */
   function preload() { ['day.webp', 'night.webp', 'envelope.webp', 'letter.webp', 'pisces.webp', 'fish.webp', 'door-open.webp'].forEach(function (f) { var i = new Image(); i.src = IMG + f; }); }
   /** 田園的畫：白天、夜晚兩張疊著，天黑時夜晚那張慢慢浮上來；晚上有螢火蟲 */
@@ -547,12 +549,12 @@ var Puzzle = (function () {
 
   function medieval(v) {
     var M = v.med;
-    if (!M) { box.appendChild(el('div', 'pz-castle', '🏰')); return; }
-    box.appendChild(hop('🌙', '回星辰看線索', function () { draw(v, false, 'rural'); }));   // 解開中世紀後也留著（Daniel 11/30：入口都要保留）
+    if (!M) { box.appendChild(el('div', 'pz-castle', pzIcon('castle', 56))); return; }
+    box.appendChild(hop('moon', '回星辰看線索', function () { draw(v, false, 'rural'); }));   // 解開中世紀後也留著（Daniel 11/30：入口都要保留）
     if (v.stage >= 6) {   // 左下角：工業、科技（一組）
       var mh = el('div', 'pz-ihops pz-mhops');
-      var hi = hop('⚙', '回到工業', function () { draw(v, false, 'ind'); }); hi.classList.add('pz-hop2'); mh.appendChild(hi);
-      if (v.stage >= 7 && v.tech) { var ht = hop('💠', '科技', function () { draw(v, false, 'tech'); }); ht.classList.add('pz-hop3'); mh.appendChild(ht); }
+      var hi = hop('gear', '回到工業', function () { draw(v, false, 'ind'); }); hi.classList.add('pz-hop2'); mh.appendChild(hi);
+      if (v.stage >= 7 && v.tech) { var ht = hop('gem', '科技', function () { draw(v, false, 'tech'); }); ht.classList.add('pz-hop3'); mh.appendChild(ht); }
       box.appendChild(mh);
     }
     var root = el('div', 'pz-med' + (M.done ? ' pz-med-done' : '')), stg = el('div', 'pz-med-stage');
@@ -597,7 +599,7 @@ var Puzzle = (function () {
         var t8 = all8At(now);
         if (now - t8 < STUCK || now - t0 < 15000 || now - cur.tipAt < STUCK_AGAIN || !(M.next && M.next.length)) return;
         cur.tipAt = now;
-        tipShow(cur, '轉輪留下的三句話，還有一句在等你兌現。', '⚙ 再聽一次轉輪的話', function () { gallery('said'); });
+        tipShow(cur, '轉輪留下的三句話，還有一句在等你兌現。', '再聽一次轉輪的話', function () { gallery('said'); });
         return;
       }
       if (now - cur.lastGal < GAL_IDLE || now - cur.tipAt < GAL_AGAIN) return;
@@ -1003,7 +1005,7 @@ var Puzzle = (function () {
     if (M.done && M.next && M.next.length) {
       said = el('div', 'pz-gal-said');
       M.next.forEach(function (t, i) { var q = el('p', '', t); if (i === 0 || (i === 1 && all.length >= 8) || (i === 2 && stage() >= 6)) q.classList.add('pz-dim'); said.appendChild(q); });   // 第 1 句（門只開了一半）解開時就發生了
-      var sb = el('button', 'pz-gal-saybtn', '⚙ 轉輪的話'); sb.type = 'button';
+      var sb = el('button', 'pz-gal-saybtn', '轉輪的話'); sb.type = 'button';
       sb.onclick = function (e) { e.stopPropagation(); if (sel) unpick(); var on2 = !g.classList.contains('pz-gal-saying'); g.classList.toggle('pz-gal-saying', on2); sb.classList.toggle('on', on2); if (on2) tone(392, 900, 'triangle', 0.025); };
       g.appendChild(said); g.appendChild(sb);
       if (mode === 'said') { g.classList.add('pz-gal-saying'); sb.classList.add('on'); }
@@ -1185,7 +1187,7 @@ var Puzzle = (function () {
   /** 英文浮現完：浮出「要翻譯嗎」 */
   function ask(sc, cur, cb) {
     var a = el('div', 'pz-ask'), p = el('p', '', '這些古老的文字……要讓它化成你看得懂的語言嗎？');
-    var yes = el('button', 'pz-ask-yes', '✨ 翻譯'), no = el('button', 'pz-ask-no', '不用了');
+    var yes = el('button', 'pz-ask-yes', '翻譯'), no = el('button', 'pz-ask-no', '不用了');
     yes.type = no.type = 'button';
     a.appendChild(p); a.appendChild(yes); a.appendChild(no);
     function pick(v) { return function (e) { e.stopPropagation(); a.classList.add('off'); setTimeout(function () { a.remove(); }, 500); if (v) tone(659, 800, 'triangle', 0.035); cb(v); }; }
@@ -1456,18 +1458,18 @@ var Puzzle = (function () {
     var I = v.ind;
     if (I && I.gate) {   // 解題節奏：工業還沒到開放時間
       var gh = el('div', 'pz-ihops');
-      gh.appendChild(hop('🏰', '城堡', function () { draw(v, false, 'castle'); }));
-      var g2 = hop('🌙', '星辰', function () { draw(v, false, 'rural'); }); g2.classList.add('pz-hop2'); gh.appendChild(g2);
+      gh.appendChild(hop('castle', '城堡', function () { draw(v, false, 'castle'); }));
+      var g2 = hop('moon', '星辰', function () { draw(v, false, 'rural'); }); g2.classList.add('pz-hop2'); gh.appendChild(g2);
       box.appendChild(gh);
       paceGate(I.gate, box);
       return;
     }
-    if (!I || !I.periods) { box.appendChild(el('div', 'pz-castle', '⚙')); return; }
+    if (!I || !I.periods) { box.appendChild(el('div', 'pz-castle', pzIcon('gear', 56))); return; }
     TT0 = 0;   // 每次打開重讀（別的分頁可能改過）
     var hops = el('div', 'pz-ihops');   // 左上角：回城堡、回田園（一組）
-    hops.appendChild(hop('🏰', '城堡', function () { draw(v, false, 'castle'); }));
-    var h2 = hop('🌙', '星辰', function () { draw(v, false, 'rural'); }); h2.classList.add('pz-hop2'); hops.appendChild(h2);
-    if (v.stage >= 7 && v.tech) { var h3 = hop('💠', '科技', function () { draw(v, false, 'tech'); }); h3.classList.add('pz-hop3'); hops.appendChild(h3); }   // 進過科技：入口保留
+    hops.appendChild(hop('castle', '城堡', function () { draw(v, false, 'castle'); }));
+    var h2 = hop('moon', '星辰', function () { draw(v, false, 'rural'); }); h2.classList.add('pz-hop2'); hops.appendChild(h2);
+    if (v.stage >= 7 && v.tech) { var h3 = hop('gem', '科技', function () { draw(v, false, 'tech'); }); h3.classList.add('pz-hop3'); hops.appendChild(h3); }   // 進過科技：入口保留
     box.appendChild(hops);
     var root = el('div', 'pz-indw'), stg = el('div', 'pz-ind-stage');
     root.appendChild(stg); box.appendChild(root);
@@ -2468,9 +2470,9 @@ var Puzzle = (function () {
     var T = v.tech || {}, code = (E.state && E.state.chip) || ['--.', '-..', '-.-.'];
     if (v.ind && v.ind.legends && v.ind.legends.every(function (l) { return l.plate; })) code = v.ind.legends.map(function (l) { return l.plate.morse; });
     var hops = el('div', 'pz-ihops pz-thops');
-    hops.appendChild(hop('⚙', '動力', function () { draw(v, false, 'ind'); }));
-    var tc = hop('🏰', '城堡', function () { draw(v, false, 'castle'); }); tc.classList.add('pz-hop2'); hops.appendChild(tc);   // 已解開的世界互通（Daniel 12/04）
-    var tr = hop('🌙', '星辰', function () { draw(v, false, 'rural'); }); tr.classList.add('pz-hop3'); hops.appendChild(tr);
+    hops.appendChild(hop('gear', '動力', function () { draw(v, false, 'ind'); }));
+    var tc = hop('castle', '城堡', function () { draw(v, false, 'castle'); }); tc.classList.add('pz-hop2'); hops.appendChild(tc);   // 已解開的世界互通（Daniel 12/04）
+    var tr = hop('moon', '星辰', function () { draw(v, false, 'rural'); }); tr.classList.add('pz-hop3'); hops.appendChild(tr);
     box.appendChild(hops);
     var root = el('div', 'pz-techw'), city = el('i', 'pz-tech-city'), term = el('div', 'pz-tterm'), out = el('pre', 'pz-tterm-out');
     city.style.backgroundImage = 'url("' + (T.bg || IMG + 'tech/city.webp') + '")';
