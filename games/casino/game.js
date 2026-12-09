@@ -76,12 +76,14 @@ function csMix(s, seed) {
 function csHm(ms) { var d = new Date(ms + 8 * 3600000); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
 
 /* ---------------- 外殼：分頁 ---------------- */
+/** 線條圖示＋文字（工作人員端的標題、按鈕用） */
+CS.it = function (host, name, text) { return host.h('span', { class: 'cs-it' }, host.icon(name, 16), text); };
 CS.main = function (el, host) {
   var h = host.h, D = csCfg(host.data), master = host.mode === 'master', view = host.param('view');
   if (master && view === 'show') { CS.show(el, host, D); return; }
   if (master && view === 'print') { CS.horsePrint(el, host, D); return; }
   var all = master
-    ? [['bank', '🏦 銀行', CS.bankPanel], ['lotto', '🎱 樂透', CS.lottoPanel], ['horse', '🐎 賭馬', CS.horsePanel], ['stock', '📈 股市', CS.stockPanel], ['show', '📺 投影', CS.showLinks]]
+    ? [['bank', CS.it(host, 'bank', '銀行'), CS.bankPanel], ['lotto', CS.it(host, 'ticket', '樂透'), CS.lottoPanel], ['horse', CS.it(host, 'horse', '賭馬'), CS.horsePanel], ['stock', CS.it(host, 'chart', '股市'), CS.stockPanel], ['show', CS.it(host, 'screen', '投影'), CS.showLinks]]
     : [['lotto', '樂透', CS.lottoPlayer], ['horse', '賭馬單', CS.horsePlayer], ['stock', '股市', CS.stockPlayer]];
   var tabs = all.filter(function (t) { return t[0] === 'show' || D.parts.indexOf(t[0]) >= 0; });
   var who = master ? '工作人員' + (host.me.name ? '・' + host.me.name : '') : (host.me.name || '') + (host.me.squad ? '・' + csSq(host.me.squad) : '');
@@ -106,18 +108,18 @@ CS.main = function (el, host) {
 };
 
 /* ---------------- 投影 ---------------- */
-CS.SHOWS = [['stock', '📈 股市看板', '五支股票的即時股價、快訊、傳聞、下次開盤倒數'], ['lotto', '🎱 樂透開獎', '搖獎機、一顆一顆開球、中獎名單'], ['horse', '🐎 賭馬彩池與賽果', '各場次投注、彩池、名次與派彩'], ['rank', '🏆 小隊總資產排名', '銀行最後清點後的排名（可以先藏起來）']];
+CS.SHOWS = [['stock', '股市看板', '五支股票的即時股價、快訊、傳聞、下次開盤倒數', 'chart'], ['lotto', '樂透開獎', '搖獎機、一顆一顆開球、中獎名單', 'ticket'], ['horse', '賭馬彩池與賽果', '各場次投注、彩池、名次與派彩', 'horse'], ['rank', '小隊總資產排名', '銀行最後清點後的排名（可以先藏起來）', 'trophy']];
 CS.showLinks = function (box, host, D) {
-  var h = host.h, c = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, '📺 投影畫面'), h('div', { class: 'small muted' }, '用工作人員登入的電腦打開，按「全螢幕」。每個畫面自己更新，不用操作。'));
+  var h = host.h, c = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, CS.it(host, 'screen', '投影畫面')), h('div', { class: 'small muted' }, '用工作人員登入的電腦打開，按「全螢幕」。每個畫面自己更新，不用操作。'));
   CS.SHOWS.forEach(function (s) {
     if (s[0] !== 'rank' && D.parts.indexOf(s[0]) < 0) return;
     if (s[0] === 'rank' && D.parts.indexOf('bank') < 0) return;
     var url = host.link({ view: 'show', p: s[0] });
-    c.appendChild(h('div', { class: 'cs-row' }, h('div', { class: 'grow' }, h('b', null, s[1]), h('div', { class: 'small muted' }, s[2])),
+    c.appendChild(h('div', { class: 'cs-row' }, h('div', { class: 'grow' }, h('b', null, CS.it(host, s[3], s[1])), h('div', { class: 'small muted' }, s[2])),
       h('a', { class: 'btn sm primary', href: url, target: '_blank', rel: 'noopener' }, '打開'),
       h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CS.copy(host, url); } }, '複製連結')));
   });
-  if (D.parts.indexOf('horse') >= 0) c.appendChild(h('div', { class: 'cs-row' }, h('div', { class: 'grow' }, h('b', null, '🖨 空白賭馬單（四種）'), h('div', { class: 'small muted' }, '照現在的馬匹名單印紙本投注單，沒手機的人用；櫃檯用「代填」輸入。')),
+  if (D.parts.indexOf('horse') >= 0) c.appendChild(h('div', { class: 'cs-row' }, h('div', { class: 'grow' }, h('b', null, CS.it(host, 'print', '空白賭馬單（四種）')), h('div', { class: 'small muted' }, '照現在的馬匹名單印紙本投注單，沒手機的人用；櫃檯用「代填」輸入。')),
     h('a', { class: 'btn sm', href: host.link({ view: 'print' }), target: '_blank', rel: 'noopener' }, '列印')));
   box.appendChild(c);
 };
@@ -176,7 +178,7 @@ CS.pidInput = function (host, onPick, o) {
 /** 學員序號表（關主後台）：序號、姓名、小隊，可搜尋 */
 CS.codeList = function (host, D) {
   var h = host.h, box = h('div', { class: 'card cs-card cs-codes' }), q = h('input', { class: 'input', placeholder: '搜尋序號、姓名或小隊' }), list = h('div', { class: 'cs-codes-list' }), cnt = h('span', { class: 'small muted' }), R = [];
-  box.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '🔢 學員序號表'), cnt, h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CS._roster = null; load(); } }, '↻')));
+  box.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, CS.it(host, 'list', '學員序號表')), cnt, h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CS._roster = null; load(); } }, '↻')));
   box.appendChild(q); box.appendChild(list);
   function draw() {
     clear(list);

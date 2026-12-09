@@ -513,7 +513,25 @@ var ICON_PATHS = {
   sword: 'M19.5 3H21v1.5L10 15.5 8.5 14zM6 12.5l5.5 5.5M3.5 20.5L7 17',
   bolt: 'M13 2.5L4.5 14H11l-1 7.5L19.5 10H13z',
   music: 'M9 18V5.5L20 3.5V16M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
-  image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9h.01'
+  image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9h.01',
+  // 以下給管理端／關主端用（沒有中文名稱，不會出現在圖示挑選格子）
+  cross: 'M6 6l12 12M18 6L6 18',
+  ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8',
+  pause: 'M8.5 5v14M15.5 5v14',
+  wrench: 'M14.5 4.2a5 5 0 0 0-5.6 6.6L3.5 16.2a2.1 2.1 0 0 0 3 3l5.4-5.4a5 5 0 0 0 6.6-5.6l-3 3-2.8-.8-.8-2.8z',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  egg: 'M12 21.5c-3.9 0-6.5-2.7-6.5-6.5C5.5 9.5 8.6 2.5 12 2.5s6.5 7 6.5 12.5c0 3.8-2.6 6.5-6.5 6.5z',
+  mic: 'M9 4a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3.5 0h7',
+  print: 'M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z',
+  swap: 'M4 8h14l-3.5-3.5M20 16H6l3.5 3.5',
+  inbox: 'M3 13l3-8h12l3 8v6H3zM3 13h5l1.5 2.5h5L16 13h5',
+  box: 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9',
+  store: 'M4 9.5V20h16V9.5M3 5h18l-1 4.5a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0zM9.5 20v-5h5v5',
+  calc: 'M5 3h14v18H5zM8 6.5h8v3H8zM8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01',
+  search: 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.5 15.5L21 21',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  keyboard: 'M2.5 6h19v12h-19zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10'
 };
 /** 圖示中文名稱（頁面編輯器的挑選格子用） */
 var ICON_LABELS = { home: '首頁', user: '個人', users: '小隊', page: '頁面', info: '說明', more: '更多', flag: '旗子', pin: '地點', map: '地圖', clock: '時間', calendar: '日程', timer: '計時', sand: '倒數', bell: '通知', horn: '公告', chat: '對話', mail: '信件', phone: '電話', sos: '緊急', firstaid: '醫護', moon: '夜間', sun: '白天', cloud: '天氣', star: '星星', heart: '愛心', smile: '笑臉', tent: '帳篷', fire: '營火', compass: '指南針', mountain: '山', tree: '樹', leaf: '葉子', wave: '水', bus: '交通', food: '用餐', bed: '住宿', shirt: '服裝', bag: '行李', book: '課程', scroll: '卷軸', pencil: '筆記', bulb: '靈感', question: '問題', check: '完成', puzzle: '解謎', key: '鑰匙', lock: '上鎖', qr: 'QR', route: '路線', target: '目標', trophy: '獎盃', medal: '獎牌', crown: '王冠', gift: '禮物', ticket: '票券', coin: '錢幣', cash: '紙鈔', bank: '銀行', chart: '股市', dice: '骰子', cards: '撲克牌', horse: '馬', ballot: '投票', castle: '城堡', gem: '寶石', gear: '齒輪', flask: '實驗', shield: '盾牌', sword: '劍', bolt: '閃電', music: '音樂', camera: '相機', image: '照片', video: '影片', folder: '資料夾', file: '檔案', link: '連結', play: '開始', screen: '投影', upload: '上傳', refresh: '重新整理', back: '返回', expand: '全螢幕', wifi: '連線', wifioff: '離線' };
@@ -522,6 +540,8 @@ function icon(name, size) {
   var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (ICON_PATHS[name] || ICON_PATHS.page) + '"/></svg>';
   return h('span', { class: 'ico', html: svg, style: { display: 'inline-flex' } });
 }
+/** 線條圖示＋文字（管理端、關主端的標題與按鈕用）：iconText('flask', '測試中') */
+function iconText(name) { return h.apply(null, ['span', { class: 'ic-t' }, icon(name, 16)].concat([].slice.call(arguments, 1))); }
 /** 圖示挑選按鈕：按下去跳出所有線條圖示的格子。回傳的按鈕有 .value，選了會觸發 change 事件 */
 function iconPick(value, attrs) {
   attrs = Object.assign({}, attrs || {}); var none = !!attrs.none; delete attrs.none;

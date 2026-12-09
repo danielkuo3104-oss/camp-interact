@@ -374,7 +374,7 @@ function ltPanel(el, host, D) {
     if (c.phase === 'open') row.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { ctl.close(); } }, '停止下注'));
     if (c.phase === 'closed') row.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { ctl.reopen(); } }, '▶ 重新開放下注'));
     if (c.phase !== 'draw') row.appendChild(h('button', { class: 'btn primary lt-draw', type: 'button', onclick: function () { confirmDraw(null); } }, '隨機開獎'));
-    if (c.phase === 'draw') row.appendChild(h('button', { class: 'btn primary', type: 'button', onclick: function () { ctl.next(); load(); } }, '➡ 開下一期（第 ' + (c.round + 1) + ' 期）'));
+    if (c.phase === 'draw') row.appendChild(h('button', { class: 'btn primary', type: 'button', onclick: function () { ctl.next(); load(); } }, '開下一期（第 ' + (c.round + 1) + ' 期）→'));
     if (c.phase === 'draw' && host.activity && host.activity.test) row.appendChild(h('button', { class: 'btn ghost', type: 'button', onclick: function () { confirmDraw(null); } }, '同一期重開'));
     ctrl.appendChild(row);
     if (host.activity && host.activity.test) {
@@ -505,12 +505,12 @@ function ltShow(el, host, D) {
   function renderTools() {
     var c = ctl.cur();
     clear(tools);
-    tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } }, '⛶ 全螢幕'));
+    tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } }, '全螢幕'));
     tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { sound = !sound; host.save('sound', sound); renderTools(); } }, sound ? '聲音' : '靜音'));
     if (c.phase === 'open') tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { ctl.close(); renderTools(); } }, '停止下注'));
     if (c.phase !== 'draw') tools.appendChild(h('button', { class: 'btn sm primary lt-draw', type: 'button', onclick: function () { confirmDraw(null); } }, '開獎'));
     if (c.phase !== 'draw' && host.activity && host.activity.test) tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { var r = ltParse(D.preset, D); if (typeof r === 'string') { host.toast('預設號碼：' + r, true); return; } confirmDraw(r); } }, '照預設號碼開獎'));
-    if (c.phase === 'draw') tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { ctl.next(); renderTools(); } }, '➡ 下一期'));
+    if (c.phase === 'draw') tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { ctl.next(); renderTools(); } }, '下一期 →'));
   }
   var lastTools = '';
   setInterval(function () { render(); var s = ctl.cur().phase + ctl.cur().round; if (s !== lastTools) { lastTools = s; renderTools(); } }, 200);

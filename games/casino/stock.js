@@ -150,7 +150,7 @@ CS.stockPanel = function (box, host, D) {
   if (!S.stocks.length) { box.appendChild(h('div', { class: 'card cs-card' }, '還沒有股市劇本：到管理端「遊戲資源包」這個活動的設定填「股市劇本」。')); return null; }
   var seg = h('div', { class: 'cs-seg' }), body = h('div');
   box.appendChild(seg); box.appendChild(body);
-  [['desk', '💱 交易櫃檯'], ['host', '🎙 主控'], ['check', '🧮 劇本檢查']].forEach(function (x, k) { seg.appendChild(h('button', { type: 'button', class: 'cs-segb' + (mode === x[0] ? ' on' : ''), onclick: function () { mode = x[0]; host.save('smode', mode); [].forEach.call(seg.children, function (b, j) { b.classList.toggle('on', j === k); }); render(true); } }, x[1])); });
+  [['desk', '交易櫃檯', 'swap'], ['host', '主控', 'mic'], ['check', '劇本檢查', 'calc']].forEach(function (x, k) { seg.appendChild(h('button', { type: 'button', class: 'cs-segb' + (mode === x[0] ? ' on' : ''), onclick: function () { mode = x[0]; host.save('smode', mode); [].forEach.call(seg.children, function (b, j) { b.classList.toggle('on', j === k); }); render(true); } }, CS.it(host, x[2], x[1]))); });
   stage.on(function () { render(true); });
   function cur() { return stage.get() || { i: -1, lock: false, out: {} }; }
   function book() { return csStockBook(items.concat(pend)); }
@@ -172,7 +172,7 @@ CS.stockPanel = function (box, host, D) {
   function desk() {
     var st = cur(), P = csStockPrices(S, st.i, st.out).p, can = csStockCan(S, st), B = book(), my = B.hold[String(sq)] || {};
     var c = h('div', { class: 'card cs-card' });
-    c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '💱 交易櫃檯'), h('span', { class: 'cs-phase ' + (can.buy ? 'open' : can.sell ? 'closed' : 'draw') }, can.buy ? '交易中' : can.sell ? '只能賣出' : can.why)));
+    c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, CS.it(host, 'swap', '交易櫃檯')), h('span', { class: 'cs-phase ' + (can.buy ? 'open' : can.sell ? 'closed' : 'draw') }, can.buy ? '交易中' : can.sell ? '只能賣出' : can.why)));
     if (S.note) c.appendChild(h('div', { class: 'cs-note' }, S.note));
     c.appendChild(h('div', { class: 'cs-lbl' }, '學員序號（輸入就換到他的小隊）'));
     var sp = CS.pidInput(host, function (p) { if (!p.squad) return; sq = String(p.squad); who = p.name; host.save('ssq', sq); setTimeout(function () { render(true); }, 400); });
@@ -222,21 +222,21 @@ CS.stockPanel = function (box, host, D) {
   function ctrl() {
     var st = cur(), i = st.i, next = S.steps[i + 1], P = csStockPrices(S, i, st.out).p, P0 = csStockPrices(S, i - 1, st.out).p;
     var c = h('div', { class: 'card cs-card' });
-    c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '🎙 股市主控'), h('span', { class: 'cs-phase ' + (st.lock ? 'closed' : i >= 0 ? 'open' : '') }, i < 0 ? '還沒開盤' : st.lock ? '🔒 鎖盤中' : '交易中')));
+    c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, CS.it(host, 'mic', '股市主控')), h('span', { class: 'cs-phase ' + (st.lock ? 'closed' : i >= 0 ? 'open' : '') }, i < 0 ? '還沒開盤' : st.lock ? '鎖盤中' : '交易中')));
     if (i >= 0 && st.t0) {
       var nm = next ? csStockMin(next.at) : null;
       c.appendChild(h('div', { class: 'small' }, '開盤時間 ' + csHm(st.t0) + (next && nm !== null ? '・下一步「' + next.title + '」預定 ' + csHm(st.t0 + nm * 60000) : '')));
     }
     var row = h('div', { class: 'cs-row wrap' });
     if (next) row.appendChild(h('button', { class: 'btn primary big', type: 'button', onclick: function () { runNext(next); } }, (i < 0 ? '▶ 開盤：' : '▶ 執行：') + next.at + ' ' + next.title));
-    if (i >= 0 && (S.steps[i] || {}).kind !== 'final') row.appendChild(st.lock ? h('button', { class: 'btn', type: 'button', onclick: function () { stage.patch({ lock: false }); } }, '🔓 恢復交易') : h('button', { class: 'btn', type: 'button', onclick: function () { stage.patch({ lock: true }); } }, '🔒 鎖盤'));
-    row.appendChild(h('a', { class: 'btn ghost', href: host.link({ view: 'show', p: 'stock' }), target: '_blank', rel: 'noopener' }, '📺 看板投影'));
+    if (i >= 0 && (S.steps[i] || {}).kind !== 'final') row.appendChild(st.lock ? h('button', { class: 'btn', type: 'button', onclick: function () { stage.patch({ lock: false }); } }, CS.it(host, 'play', '恢復交易')) : h('button', { class: 'btn', type: 'button', onclick: function () { stage.patch({ lock: true }); } }, CS.it(host, 'lock', '鎖盤')));
+    row.appendChild(h('a', { class: 'btn ghost', href: host.link({ view: 'show', p: 'stock' }), target: '_blank', rel: 'noopener' }, CS.it(host, 'screen', '看板投影')));
     c.appendChild(row);
-    if (i >= 0) c.appendChild(h('div', { class: 'small muted' }, '「執行」會自動鎖盤、算新股價；照下面台詞播報完按「🔓 恢復交易」。這支手機會每 20 秒把各隊持股更新到學員手機（保持這一頁開著）。'));
+    if (i >= 0) c.appendChild(h('div', { class: 'small muted' }, '「執行」會自動鎖盤、算新股價；照下面台詞播報完按「恢復交易」。這支手機會每 20 秒把各隊持股更新到學員手機（保持這一頁開著）。'));
     body.appendChild(c);
     // 台詞
     if (i >= 0) {
-      var s = S.steps[i], tp = h('div', { class: 'card cs-card cs-prompt' }, h('div', { class: 'cs-t' }, '📜 台詞：' + s.at + ' ' + s.title));
+      var s = S.steps[i], tp = h('div', { class: 'card cs-card cs-prompt' }, h('div', { class: 'cs-t' }, CS.it(host, 'scroll', '台詞：' + s.at + ' ' + s.title)));
       s.settle.forEach(function (rid) { var r = S.rumors[rid], o = r && st.out && r.outcomes[st.out[rid]]; if (o) tp.appendChild(h('div', { class: 'cs-say res' }, h('small', null, '開獎：' + r.title + ' → ' + o.label), o.say)); });
       if (s.event) tp.appendChild(h('div', { class: 'cs-say ev' }, h('small', null, '確定事件：' + (s.event.head || '')), s.event.say || ''));
       if (s.kind === 'adj') tp.appendChild(h('div', { class: 'cs-say adj' }, h('small', null, '盤中快訊：' + s.head), s.say));
@@ -267,7 +267,7 @@ CS.stockPanel = function (box, host, D) {
       var r = S.rumors[rid]; if (!r) return;
       var row = h('div', { class: 'cs-marks' }), redraw = function () { [].forEach.call(row.children, function (x, k) { x.classList.toggle('on', pick[rid] === k); }); };
       r.outcomes.forEach(function (o, k) { row.appendChild(h('button', { type: 'button', class: 'cs-mark wide', onclick: function () { pick[rid] = k; redraw(); } }, o.label + '（×' + o.x + '）')); });
-      row.appendChild(h('button', { type: 'button', class: 'btn sm ghost', onclick: function () { var a = new Uint32Array(1); crypto.getRandomValues(a); pick[rid] = a[0] % r.outcomes.length; redraw(); host.fx.sound('drum'); } }, '🎲 隨機'));
+      row.appendChild(h('button', { type: 'button', class: 'btn sm ghost', onclick: function () { var a = new Uint32Array(1); crypto.getRandomValues(a); pick[rid] = a[0] % r.outcomes.length; redraw(); host.fx.sound('drum'); } }, CS.it(host, 'dice', '隨機')));
       b.appendChild(h('div', { class: 'cs-lbl' }, '傳聞開獎：' + r.title)); b.appendChild(row);
     });
     host.modal({ title: '▶ ' + next.title, body: b, actions: [{ text: '取消' }, { text: '執行', cls: 'primary', onClick: function () {
@@ -282,7 +282,7 @@ CS.stockPanel = function (box, host, D) {
   }
   /* ---- 劇本檢查：每條路徑的最後股價、有沒有零頭 ---- */
   function check() {
-    var c = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, '🧮 劇本檢查'));
+    var c = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, CS.it(host, 'calc', '劇本檢查')));
     var paths = csStockPaths(S), odd = [];
     S.steps.forEach(function (s, i) { csStockPaths(S).forEach(function (p) { var pr = csStockPrices(S, i, p.out).p; Object.keys(pr).forEach(function (k) { if (pr[k] % 100) odd.push(s.title + ' ' + k + ' ' + pr[k]); }); }); });
     c.appendChild(h('div', { class: odd.length ? 'cs-note warn' : 'cs-note' }, odd.length ? '有不是 100 倍數的股價：' + odd.slice(0, 6).join('、') + (odd.length > 6 ? '…' : '') : '✓ 每一步、每條路徑的股價都是 100 的倍數'));

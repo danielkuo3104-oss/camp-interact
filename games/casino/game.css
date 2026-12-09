@@ -32,7 +32,9 @@
 .cs-actgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .cs-act { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 12px; border: 1.5px solid var(--line, #ddd); background: var(--surface, #fff); color: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
 .cs-act:active { transform: scale(.97); }
-.cs-act-ic { font-size: 24px; }
+.cs-act-ic { font-size: 24px; display: inline-flex; }
+.cs-it { display: inline-flex; align-items: center; gap: .35em; vertical-align: -.12em; }
+.cs-it > .ico { flex: none; }
 .cs-act.k-issue { border-color: #8fd1a8; } .cs-act.k-loan { border-color: #9ab8e8; } .cs-act.k-relief { border-color: #f0b4b4; } .cs-act.k-count { border-color: #e0c36a; background: #fffaea; }
 .cs-check { display: flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
 .cs-scroll { overflow-x: auto; }

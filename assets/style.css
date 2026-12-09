@@ -2156,6 +2156,8 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pk-fold.folded > :not(.pk-fold-hd) { display: none; }
 
 /* 圖示挑選（頁面編輯器） */
+.ic-t { display: inline-flex; align-items: center; gap: .35em; vertical-align: -.12em; }
+.ic-t > .ico { flex: none; }
 .icon-pick { display: inline-flex; align-items: center; gap: 6px; }
 .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
 .icon-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; background: #fff; color: inherit; font-size: 12px; cursor: pointer; }

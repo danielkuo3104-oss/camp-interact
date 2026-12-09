@@ -1,7 +1,7 @@
 /* 營隊互動系統　© 2026 Daniel GUO. All rights reserved. */
 /**
  * 遊戲測試台（bench.html?c=營隊ID）：編輯者用，一頁同時看關主、玩家（1～3 位、可以選小隊）、投影畫面。
- *   選一個資源包 → 自動找（沒有就建立）名稱「🧪 測試台：資源包名稱」的活動（不公開）、連上資源包、開測試模式，
+ *   選一個資源包 → 自動找（沒有就建立）名稱「測試台：資源包名稱」（舊的「🧪 測試台：」也認得）的活動（不公開）、連上資源包、開測試模式，
  *   然後用 iframe 開 game.html：關主（s=worker）、玩家（as=player&vp=p1&sq=1，見 game.js 的 bench）、投影（view=show）。
  *   每一格用自己的裝置代號（dev=），玩家用後端的虛擬玩家身分（Sync.gs gameAs_），所以關主收得到每位玩家各自的資料。
  *   「重新開始」＝結束測試（資料歸零）再開一次。測試台的活動學員看不到；要改遊戲設定到管理端「流程與活動 → 遊戲」改這個活動。
@@ -14,7 +14,7 @@
   IA.onAuth = function () { store('ia_token', null); toLogin(); };
   var pref = jget(LS, {}) || {}, packs = [], cur = null, seq = 0;
   var save = function () { jset(LS, pref); };
-  var PREFIX = '🧪 測試台：';
+  var PREFIX = '測試台：', OLD = '🧪 測試台：';
   var sched = function (name, data, ver) { return op('pkg.data', { camp: camp, action: 'update', target: { pkg: 'schedule', op: name }, data: data, ver: ver }); };
   var acts = function () { return api('getPkgAdmin', camp, 'schedule').then(function (r) { return (r.data && r.data.activities) || []; }); };
 
@@ -25,14 +25,14 @@
   clear(root);
   root.appendChild(h('div', { class: 'bench-top' },
     h('a', { class: 'btn ghost sm', href: 'admin.html?c=' + encodeURIComponent(camp) + '#data/schedule/games' }, '‹ 管理端'),
-    h('b', { class: 'bench-title' }, '🧪 遊戲測試台'), pk, np, h('label', { class: 'bench-chk' }, showOn, ' 投影畫面'), again, status));
+    h('b', { class: 'bench-title' }, iconText('flask', '遊戲測試台')), pk, np, h('label', { class: 'bench-chk' }, showOn, ' 投影畫面'), again, status));
   root.appendChild(frames);
 
   function say(text, bad) { status.textContent = text || ''; status.classList.toggle('bad', !!bad); }
   /** 找到（或建立）這個資源包的測試台活動，連上資源包、開測試模式 → 活動 */
   function ensure(p, restart) {
     var name = PREFIX + p.name.replace(/（測試）$/, '');
-    var find = function () { return acts().then(function (list) { return list.filter(function (a) { return a.data.name === name || (a.data.name.indexOf(PREFIX) === 0 && a.data.game && a.data.game.pack === p.id); })[0]; }); };
+    var find = function () { return acts().then(function (list) { return list.filter(function (a) { return a.data.name === name || a.data.name === OLD + name.slice(PREFIX.length) || ((a.data.name.indexOf(PREFIX) === 0 || a.data.name.indexOf(OLD) === 0) && a.data.game && a.data.game.pack === p.id); })[0]; }); };
     return find().then(function (a) {
       if (a) return a;
       say('建立測試用的活動「' + name + '」…');
@@ -51,9 +51,9 @@
       return (on ? sched('activity.gameTest', { id: a.id, on: false }) : Promise.resolve()).then(function () { return sched('activity.gameTest', { id: a.id, on: true }); }).then(find);
     });
   }
-  function frame(title, src, extra) {
-    var f = h('iframe', { src: src, title: title, allow: 'camera; fullscreen; autoplay' });
-    return h('div', { class: 'bench-cell ' + (extra && extra.cls || '') }, h('div', { class: 'bench-bar' }, h('b', null, title), extra && extra.tools || null,
+  function frame(t, src, extra) {
+    var title = t[1], f = h('iframe', { src: src, title: title, allow: 'camera; fullscreen; autoplay' });
+    return h('div', { class: 'bench-cell ' + (extra && extra.cls || '') }, h('div', { class: 'bench-bar' }, h('b', null, iconText(t[0], title)), extra && extra.tools || null,
       h('button', { class: 'btn ghost sm', type: 'button', title: '重新整理這一格', onclick: function () { f.src = src; } }, '↻'),
       h('a', { class: 'btn ghost sm', href: src.replace(/&dev=[^&]*/, ''), target: '_blank', title: '在新分頁打開', onclick: function (ev) { var w = window.open(this.href, '_blank'); if (w) ev.preventDefault(); } }, '↗')), f);
   }
@@ -63,15 +63,15 @@
     var base = 'game.html?c=' + encodeURIComponent(camp) + '&g=' + encodeURIComponent(cur.pack.id) + '&a=' + encodeURIComponent(cur.act.id);
     var n = Number(np.value) || 1, sqs = pref.sq || [1, 2, 3];
     var phones = h('div', { class: 'bench-phones' });
-    phones.appendChild(frame('🎯 關主／主持人', base + '&s=worker&dev=m', { cls: 'master' }));
+    phones.appendChild(frame(['flag', '關主／主持人'], base + '&s=worker&dev=m', { cls: 'master' }));
     for (var i = 1; i <= n; i++) (function (i) {
       var sq = h('select', { class: 'input bench-sq', 'aria-label': '小隊' }, [1, 2, 3, 4, 5, 6, 7, 8].map(function (q) { return h('option', { value: String(q) }, '第 ' + q + ' 小隊'); }));
       sq.value = String(sqs[i - 1] || i);
       sq.addEventListener('change', function () { sqs[i - 1] = Number(sq.value); pref.sq = sqs; save(); draw(); });
-      phones.appendChild(frame('📱 玩家 ' + i, base + '&as=player&vp=p' + i + '&sq=' + sq.value + '&vn=' + encodeURIComponent('玩家 ' + i) + '&dev=p' + i, { tools: sq }));
+      phones.appendChild(frame(['user', '玩家 ' + i], base + '&as=player&vp=p' + i + '&sq=' + sq.value + '&vn=' + encodeURIComponent('玩家 ' + i) + '&dev=p' + i, { tools: sq }));
     })(i);
     frames.appendChild(phones);
-    if (showOn.checked) frames.appendChild(frame('📺 投影畫面', base + '&s=worker&view=show&dev=s', { cls: 'show' }));
+    if (showOn.checked) frames.appendChild(frame(['screen', '投影畫面'], base + '&s=worker&view=show&dev=s', { cls: 'show' }));
   }
   function open(restart) {
     var p = packs.filter(function (x) { return x.id === pk.value; })[0], my = ++seq;

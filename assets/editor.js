@@ -289,7 +289,7 @@ var Editor = (function () {
     if (A.info.status === 'ended') { el.appendChild(h('span', null, '營隊已結束（回憶模式），內容不能再修改。')); return; }
     if (E.cached) { el.appendChild(h('span', { class: 'muted' }, '顯示上次看到的內容，正在更新…')); return; }
     if (E.mine) {
-      el.appendChild(h('b', null, '✏️ 你正在編輯'));
+      el.appendChild(h('b', null, iconText('pencil', '你正在編輯')));
       el.appendChild(h('span', { class: 'small muted grow', id: 'edStatus' }));
       el.appendChild(h('button', { class: 'btn sm', onclick: function (e) { save(e.target); } }, '儲存'));
       el.appendChild(h('button', { class: 'btn sm', onclick: function (e) { release(e.target); } }, '結束編輯'));
@@ -297,10 +297,10 @@ var Editor = (function () {
       var req = waiting();
       if (L.takeable) {
         // 對方人不在：不用等回覆，直接接手
-        el.appendChild(h('span', { class: 'grow' }, '👀 ', h('b', null, L.name), L.takeable === 'offline' ? ' 開著編輯，但分頁已經沒有連線（可能關掉了）。' : ' 開著編輯，但已經 ' + L.idleMin + ' 分鐘沒有動作。', '你可以直接接手，對方改的內容都在草稿裡。'));
+        el.appendChild(h('span', { class: 'grow' }, icon('eye', 16), ' ', h('b', null, L.name), L.takeable === 'offline' ? ' 開著編輯，但分頁已經沒有連線（可能關掉了）。' : ' 開著編輯，但已經 ' + L.idleMin + ' 分鐘沒有動作。', '你可以直接接手，對方改的內容都在草稿裡。'));
         el.appendChild(h('button', { class: 'btn sm primary', onclick: function (e) { acquire(e.target); } }, '接手編輯'));
       } else {
-        el.appendChild(h('span', { class: 'grow' }, '👀 ', h('b', null, L.name), ' 正在編輯，你目前是唯讀。', req ? h('span', null, '已請求交接，對方接受就會自動換你編輯', h('span', { id: 'hoLeft' }, leftText())) : null));
+        el.appendChild(h('span', { class: 'grow' }, icon('eye', 16), ' ', h('b', null, L.name), ' 正在編輯，你目前是唯讀。', req ? h('span', null, '已請求交接，對方接受就會自動換你編輯', h('span', { id: 'hoLeft' }, leftText())) : null));
         if (!req) el.appendChild(h('button', { class: 'btn sm primary', onclick: function (e) {
           busy(e.target, function () { return op('handoff.request', { camp: A.camp, data: { side: E.side } }); }).then(function (r) { toast('已送出交接請求'); E.myReq = { status: 'pending', autoAt: r && typeof r.autoIn === 'number' ? Date.now() + r.autoIn * 1000 : 0 }; lockbar(); }, function () { watchLock(); });
         } }, '請求交接'));
