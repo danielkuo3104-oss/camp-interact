@@ -17,10 +17,11 @@
 .hr-lane.win { background: rgba(255,213,79,.28); }
 .hr-lname { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 11px; color: rgba(255,255,255,.75); white-space: nowrap; pointer-events: none; }
 .hr-horse { position: absolute; left: 0; top: 1px; width: 54px; height: 32px; display: flex; align-items: center; gap: 2px; z-index: 2; }
-.hr-emo { font-size: 24px; display: inline-block; transform: scaleX(-1); }
+.hr-emo { font-size: 26px; display: inline-flex; line-height: 1; color: #fffbe8; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.hr-emo svg { width: 1em; height: 1em; }
 .hr-horse b { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #fff; box-shadow: 0 0 0 2px #fff; }
 .hr-horse.run .hr-emo { animation: hr-gallop .28s steps(2) infinite; }
-@keyframes hr-gallop { 50% { transform: scaleX(-1) translateY(-3px) rotate(-6deg); } }
+@keyframes hr-gallop { 50% { transform: translateY(-3px) rotate(-6deg); } }
 .hr-rank { position: absolute; right: 62px; top: 50%; transform: translateY(-50%); font-weight: 900; font-size: 16px; color: #fff; text-shadow: 0 1px 2px #0008; z-index: 3; }
 .hr-finish { position: absolute; top: 0; bottom: 0; right: 0; width: 8px; background: repeating-linear-gradient(0deg, #fff 0 8px, #222 8px 16px); z-index: 1; }
 /* 下注 */
