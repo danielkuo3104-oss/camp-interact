@@ -99,7 +99,7 @@
 | `host.load(k)`、`host.save(k, v)` | 存在這支手機、這個人、這個活動的存檔 |
 | `host.qr(el, text)`、`host.link(params)` | 畫 QR code；產生這個遊戲頁的網址 |
 | `host.scan(title)` | 在遊戲裡開相機掃 QR code，回傳掃到的文字（取消是 null）。學員不要用手機相機 App 掃：相機 App 會用別的瀏覽器打開，又要重新登入 |
-| `host.h`、`host.toast`、`host.modal`、`host.fail` | 畫面小工具（和 App 同一套） |
+| `host.h`、`host.icon(名稱, 大小)`、`host.toast`、`host.modal`、`host.fail` | 畫面小工具（和 App 同一套）；`host.icon` 是線條圖示，名稱看 `assets/core.js` 的 `ICON_PATHS` |
 | `host.api` | 平台版本，現在是 `3`。要用新功能前可以先檢查 `host.api >= 3`（2：key／scoreSafe／every／fx；3：at／stage／pending、更多動畫與音效、連線提示） |
 | `host.key(text, n)` | 在手機上算密鑰（cyrb53，n 個字、不含容易看錯的 0/O/1/I）。關主和學員算出來一樣，斷網也能驗：`host.key('esc|' + salt + '|' + host.scope + '|' + 關卡 + '|' + 小隊, 8)` |
 | `host.scoreSafe(o)` | 跟 `host.score` 一樣，但沒網路、伺服器忙時先存在手機，連上自動補送（同一隊同一關只留最後一筆）。回傳 `{ sent, queued }`。關主過關按鈕建議用這個 |

@@ -458,14 +458,87 @@ var ICON_PATHS = {
   wifioff: 'M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.3M15 10.7A10 10 0 0 1 19 13M12 20h.01',
   wifi: 'M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a14 14 0 0 1 20 0M12 20h.01',
   upload: 'M12 16V4m-5 5l5-5 5 5M4 20h16',
-  expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
+  expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  tent: 'M12 4L2.5 20h19zM12 4l-1.5-2M12 4l1.5-2M9 20l3-6 3 6',
+  fire: 'M12 3c.5 3 4.5 4.5 4.5 8.5a4.5 4.5 0 0 1-9 0c0-2 1-3.2 2-4 .2 1.6 1 2.5 2 2.8-.4-2.6 0-5 .5-7.3zM5 21l14-3M5 18l14 3',
+  compass: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z',
+  mountain: 'M2.5 19.5l6.5-11 4 6.5 2.5-3.5 6 8zM7.2 10.7l1.8 1.3 1.6-1.4',
+  tree: 'M12 3l5 6.5h-3l4.5 6H5.5l4.5-6H7zM12 15.5V21',
+  leaf: 'M5 19C5 10 10 5 20 4c-.5 9.5-6 15-15 15zM5 19l8.5-8.5',
+  sun: 'M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2v2.2m0 15.6V22M2 12h2.2m15.6 0H22M4.9 4.9l1.6 1.6m11 11l1.6 1.6M4.9 19.1l1.6-1.6m11-11l1.6-1.6',
+  cloud: 'M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18.5z',
+  wave: 'M2 8c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 13c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 18c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2',
+  heart: 'M12 20s-7.5-4.6-9.2-9.4A4.6 4.6 0 0 1 12 7.2a4.6 4.6 0 0 1 9.2 3.4C19.5 15.4 12 20 12 20z',
+  smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
+  chat: 'M4 5h16v11H10l-5 4v-4H4z',
+  mail: 'M3 5.5h18v13H3zM3 6.5l9 6.5 9-6.5',
+  megaphone: 'M3 10v4h3l9 5V5l-9 5zM18.5 9a4 4 0 0 1 0 6M6 14l1.2 6h3l-1-5',
+  calendar: 'M4 5.5h16V21H4zM4 10h16M8 3v4.5m8-4.5v4.5M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01',
+  timer: 'M12 21.5a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9.5v4l2.5 2M9.5 2.5h5M12 2.5v3M19 6l1.5-1.5',
+  hourglass: 'M6 3h12M6 21h12M7.5 3v2.5c0 2.5 4.5 4 4.5 6.5s-4.5 4-4.5 6.5V21M16.5 3v2.5c0 2.5-4.5 4-4.5 6.5s4.5 4 4.5 6.5V21M9.5 18.5h5',
+  bus: 'M5 3.5h14v14H5zM5 11h14M8 17.5v3m8-3v3M8 14.5h.01M16 14.5h.01M9 6.5h6',
+  food: 'M7 3v7.5M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 10.5V21M17.5 21V3c-2.2 1.2-3.5 4.5-3.5 9h3.5',
+  bed: 'M3 5v15M3 16h18v4M21 16v-3.5a3 3 0 0 0-3-3h-7.5V16M6.8 13.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
+  firstaid: 'M3.5 7h17v13h-17zM9 7V4h6v3M12 10.5v6M9 13.5h6',
+  shirt: 'M8.5 3L12 5l3.5-2L21 6.5 18.5 10l-2-1.2V21h-9V8.8L5.5 10 3 6.5z',
+  bag: 'M5 8h14l-1 13H6zM9 8V6.5a3 3 0 0 1 6 0V8',
+  book: 'M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14c-3.5 0-6.5.5-8.5 2zM12 6.5v14',
+  scroll: 'M7 4h11.5a2 2 0 0 1 0 4H16v10a2 2 0 0 1-2 2H5a2 2 0 0 1 0-4h2zM7 4a2 2 0 0 0-2 2v10M10 9h3.5M10 12.5h3.5',
+  pencil: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  bulb: 'M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2v.5h5V16c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z',
+  question: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7m0 3v.5',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  puzzle: 'M5 5h4.5a2.2 2.2 0 1 1 4.4 0H18.5v4.5a2.2 2.2 0 1 1 0 4.4V19H14a2.2 2.2 0 1 0-4.4 0H5v-5.1a2.2 2.2 0 1 0 0-4.4z',
+  key: 'M8 16a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12.5 11.5H21M18 11.5v3M15 11.5v2',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM18.5 18.5H20V20h-1.5zM14 19.5h.01M19.5 14h.01M7 7h.01M17 7h.01M7 17h.01',
+  route: 'M6 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 7.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16.5V10a3.5 3.5 0 0 1 3.5-3.5H11M18 7.5V14a3.5 3.5 0 0 1-3.5 3.5H13',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12.5a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z',
+  medal: 'M8 3l2.5 6.2M16 3l-2.5 6.2M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 13v4',
+  crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5zM5 21.5h14',
+  gift: 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10.5 3 8.3 3a2 2 0 0 0 0 4M12 7s1.5-4 3.7-4a2 2 0 0 1 0 4',
+  ticket: 'M3 6.5h18V10a2 2 0 0 0 0 4v3.5H3V14a2 2 0 0 0 0-4zM15 6.5v2m0 3v1m0 3v2',
+  coin: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM14.5 9h-3.3a1.6 1.6 0 0 0 0 3.2h1.6a1.6 1.6 0 0 1 0 3.2H9.5M12 7.2V9m0 6.4v1.6',
+  cash: 'M2.5 6.5h19v11h-19zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM5.5 9.5v5M18.5 9.5v5',
+  bank: 'M3 9.5L12 4l9 5.5zM5.5 10v8m4.3-8v8m4.4-8v8m4.3-8v8M3 20.5h18',
+  chart: 'M3 20.5h18M5 16l4.5-5.5 4 3.5L19 6.5M15 6.5h4v4',
+  dice: 'M4.5 4.5h15v15h-15zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01',
+  cards: 'M8.5 3h10.5v14.5H8.5zM5 6.5v14.5h10.5M13.75 7.5l-2.2 2.75 2.2 2.75 2.2-2.75z',
+  horse: 'M7 21v-5.5L4 13l1.5-5.5L11 3l1.5 2.5 3.5.5 4 6.5-2 2-3.5-2-1.5 3.5V21M14.5 8h.01',
+  ballot: 'M4.5 11.5h15V21h-15zM8.5 11.5V3.5h7v8M10.5 7.5l1.2 1.2 2.3-2.4M8 16h8',
+  castle: 'M4 21V8h3v2.5h3V8h4v2.5h3V8h3v13zM10 21v-4a2 2 0 0 1 4 0v4',
+  gem: 'M6.5 3.5h11l3.5 5.5-9 12-9-12zM3 9h18M9.5 3.5L12 9l2.5-5.5M12 21L8 9m4 12l4-12',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2.5v3m0 13v3M2.5 12h3m13 0h3M5.3 5.3l2.1 2.1m9.2 9.2l2.1 2.1M5.3 18.7l2.1-2.1m9.2-9.2l2.1-2.1M12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z',
+  flask: 'M9 3h6M10 3v6.5L4.3 18.8A1.5 1.5 0 0 0 5.6 21h12.8a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3M7 15h10',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  sword: 'M19.5 3H21v1.5L10 15.5 8.5 14zM6 12.5l5.5 5.5M3.5 20.5L7 17',
+  bolt: 'M13 2.5L4.5 14H11l-1 7.5L19.5 10H13z',
+  music: 'M9 18V5.5L20 3.5V16M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9h.01'
 };
+/** 圖示中文名稱（頁面編輯器的挑選格子用） */
+var ICON_LABELS = { home: '首頁', user: '個人', users: '小隊', page: '頁面', info: '說明', more: '更多', flag: '旗子', pin: '地點', map: '地圖', clock: '時間', calendar: '日程', timer: '計時', hourglass: '倒數', bell: '通知', megaphone: '公告', chat: '對話', mail: '信件', phone: '電話', sos: '緊急', firstaid: '醫護', moon: '夜間', sun: '白天', cloud: '天氣', star: '星星', heart: '愛心', smile: '笑臉', tent: '帳篷', fire: '營火', compass: '指南針', mountain: '山', tree: '樹', leaf: '葉子', wave: '水', bus: '交通', food: '用餐', bed: '住宿', shirt: '服裝', bag: '行李', book: '課程', scroll: '卷軸', pencil: '筆記', bulb: '靈感', question: '問題', check: '完成', puzzle: '解謎', key: '鑰匙', lock: '上鎖', qr: 'QR', route: '路線', target: '目標', trophy: '獎盃', medal: '獎牌', crown: '王冠', gift: '禮物', ticket: '票券', coin: '錢幣', cash: '紙鈔', bank: '銀行', chart: '股市', dice: '骰子', cards: '撲克牌', horse: '馬', ballot: '投票', castle: '城堡', gem: '寶石', gear: '齒輪', flask: '實驗', shield: '盾牌', sword: '劍', bolt: '閃電', music: '音樂', camera: '相機', image: '照片', video: '影片', folder: '資料夾', file: '檔案', link: '連結', play: '開始', screen: '投影', upload: '上傳', refresh: '重新整理', back: '返回', expand: '全螢幕', wifi: '連線', wifioff: '離線' };
 function icon(name, size) {
   var s = size || 20;
   var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (ICON_PATHS[name] || ICON_PATHS.page) + '"/></svg>';
   return h('span', { class: 'ico', html: svg, style: { display: 'inline-flex' } });
 }
-var ICON_CHOICES = ['home', 'user', 'sos', 'flag', 'more', 'clock', 'users', 'page', 'star', 'moon', 'phone', 'map', 'info'];
+/** 圖示挑選按鈕：按下去跳出所有線條圖示的格子。回傳的按鈕有 .value，選了會觸發 change 事件 */
+function iconPick(value, attrs) {
+  var b = h('button', Object.assign({ type: 'button', class: 'btn icon-pick' }, attrs || {}));
+  var paint = function () { clear(b); b.appendChild(icon(b.value, 18)); b.appendChild(h('span', null, ICON_LABELS[b.value] || b.value)); };
+  b.value = value || 'page'; paint();
+  b.addEventListener('click', function () {
+    if (b.disabled) return;
+    var m, grid = h('div', { class: 'icon-grid' }, ICON_CHOICES.map(function (k) {
+      return h('button', { type: 'button', class: 'icon-cell' + (k === b.value ? ' on' : ''), title: ICON_LABELS[k] || k, onclick: function () {
+        b.value = k; paint(); m.close(); b.dispatchEvent(new Event('change'));
+      } }, icon(k, 24), h('span', null, ICON_LABELS[k] || k));
+    }));
+    m = modal({ title: '選圖示', body: grid, wide: true });
+  });
+  return b;
+}
+var ICON_CHOICES = Object.keys(ICON_LABELS).filter(function (k) { return ICON_PATHS[k] && ['refresh', 'back', 'expand', 'wifi', 'wifioff', 'upload'].indexOf(k) < 0; });
 
 /* ---------------- 匯出 .xlsx（Excel、Numbers、Google 試算表都打得開） ----------------
  * sheets: [{ name, cols: [寬度], rows: [[cell…]], merges: [[r0, c0, r1, c1]] }]
