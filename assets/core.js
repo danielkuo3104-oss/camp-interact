@@ -472,10 +472,10 @@ var ICON_PATHS = {
   smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
   chat: 'M4 5h16v11H10l-5 4v-4H4z',
   mail: 'M3 5.5h18v13H3zM3 6.5l9 6.5 9-6.5',
-  megaphone: 'M3 10v4h3l9 5V5l-9 5zM18.5 9a4 4 0 0 1 0 6M6 14l1.2 6h3l-1-5',
+  horn: 'M3 10v4h3l9 5V5l-9 5zM18.5 9a4 4 0 0 1 0 6M6 14l1.2 6h3l-1-5',
   calendar: 'M4 5.5h16V21H4zM4 10h16M8 3v4.5m8-4.5v4.5M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01',
   timer: 'M12 21.5a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9.5v4l2.5 2M9.5 2.5h5M12 2.5v3M19 6l1.5-1.5',
-  hourglass: 'M6 3h12M6 21h12M7.5 3v2.5c0 2.5 4.5 4 4.5 6.5s-4.5 4-4.5 6.5V21M16.5 3v2.5c0 2.5-4.5 4-4.5 6.5s4.5 4 4.5 6.5V21M9.5 18.5h5',
+  sand: 'M6 3h12M6 21h12M7.5 3v2.5c0 2.5 4.5 4 4.5 6.5s-4.5 4-4.5 6.5V21M16.5 3v2.5c0 2.5-4.5 4-4.5 6.5s4.5 4 4.5 6.5V21M9.5 18.5h5',
   bus: 'M5 3.5h14v14H5zM5 11h14M8 17.5v3m8-3v3M8 14.5h.01M16 14.5h.01M9 6.5h6',
   food: 'M7 3v7.5M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 10.5V21M17.5 21V3c-2.2 1.2-3.5 4.5-3.5 9h3.5',
   bed: 'M3 5v15M3 16h18v4M21 16v-3.5a3 3 0 0 0-3-3h-7.5V16M6.8 13.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
@@ -516,7 +516,7 @@ var ICON_PATHS = {
   image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9h.01'
 };
 /** 圖示中文名稱（頁面編輯器的挑選格子用） */
-var ICON_LABELS = { home: '首頁', user: '個人', users: '小隊', page: '頁面', info: '說明', more: '更多', flag: '旗子', pin: '地點', map: '地圖', clock: '時間', calendar: '日程', timer: '計時', hourglass: '倒數', bell: '通知', megaphone: '公告', chat: '對話', mail: '信件', phone: '電話', sos: '緊急', firstaid: '醫護', moon: '夜間', sun: '白天', cloud: '天氣', star: '星星', heart: '愛心', smile: '笑臉', tent: '帳篷', fire: '營火', compass: '指南針', mountain: '山', tree: '樹', leaf: '葉子', wave: '水', bus: '交通', food: '用餐', bed: '住宿', shirt: '服裝', bag: '行李', book: '課程', scroll: '卷軸', pencil: '筆記', bulb: '靈感', question: '問題', check: '完成', puzzle: '解謎', key: '鑰匙', lock: '上鎖', qr: 'QR', route: '路線', target: '目標', trophy: '獎盃', medal: '獎牌', crown: '王冠', gift: '禮物', ticket: '票券', coin: '錢幣', cash: '紙鈔', bank: '銀行', chart: '股市', dice: '骰子', cards: '撲克牌', horse: '馬', ballot: '投票', castle: '城堡', gem: '寶石', gear: '齒輪', flask: '實驗', shield: '盾牌', sword: '劍', bolt: '閃電', music: '音樂', camera: '相機', image: '照片', video: '影片', folder: '資料夾', file: '檔案', link: '連結', play: '開始', screen: '投影', upload: '上傳', refresh: '重新整理', back: '返回', expand: '全螢幕', wifi: '連線', wifioff: '離線' };
+var ICON_LABELS = { home: '首頁', user: '個人', users: '小隊', page: '頁面', info: '說明', more: '更多', flag: '旗子', pin: '地點', map: '地圖', clock: '時間', calendar: '日程', timer: '計時', sand: '倒數', bell: '通知', horn: '公告', chat: '對話', mail: '信件', phone: '電話', sos: '緊急', firstaid: '醫護', moon: '夜間', sun: '白天', cloud: '天氣', star: '星星', heart: '愛心', smile: '笑臉', tent: '帳篷', fire: '營火', compass: '指南針', mountain: '山', tree: '樹', leaf: '葉子', wave: '水', bus: '交通', food: '用餐', bed: '住宿', shirt: '服裝', bag: '行李', book: '課程', scroll: '卷軸', pencil: '筆記', bulb: '靈感', question: '問題', check: '完成', puzzle: '解謎', key: '鑰匙', lock: '上鎖', qr: 'QR', route: '路線', target: '目標', trophy: '獎盃', medal: '獎牌', crown: '王冠', gift: '禮物', ticket: '票券', coin: '錢幣', cash: '紙鈔', bank: '銀行', chart: '股市', dice: '骰子', cards: '撲克牌', horse: '馬', ballot: '投票', castle: '城堡', gem: '寶石', gear: '齒輪', flask: '實驗', shield: '盾牌', sword: '劍', bolt: '閃電', music: '音樂', camera: '相機', image: '照片', video: '影片', folder: '資料夾', file: '檔案', link: '連結', play: '開始', screen: '投影', upload: '上傳', refresh: '重新整理', back: '返回', expand: '全螢幕', wifi: '連線', wifioff: '離線' };
 function icon(name, size) {
   var s = size || 20;
   var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (ICON_PATHS[name] || ICON_PATHS.page) + '"/></svg>';
@@ -524,12 +524,14 @@ function icon(name, size) {
 }
 /** 圖示挑選按鈕：按下去跳出所有線條圖示的格子。回傳的按鈕有 .value，選了會觸發 change 事件 */
 function iconPick(value, attrs) {
-  var b = h('button', Object.assign({ type: 'button', class: 'btn icon-pick' }, attrs || {}));
-  var paint = function () { clear(b); b.appendChild(icon(b.value, 18)); b.appendChild(h('span', null, ICON_LABELS[b.value] || b.value)); };
-  b.value = value || 'page'; paint();
+  attrs = Object.assign({}, attrs || {}); var none = !!attrs.none; delete attrs.none;
+  var b = h('button', Object.assign({ type: 'button', class: 'btn icon-pick' }, attrs));
+  var paint = function () { clear(b); if (b.value && !ICON_PATHS[b.value]) b.value = iconName(b.value); if (!b.value) { b.appendChild(h('span', null, '不用圖示')); return; } b.appendChild(icon(b.value, 18)); b.appendChild(h('span', null, ICON_LABELS[b.value] || b.value)); };
+  b.value = value || (none ? '' : 'page'); paint();
   b.addEventListener('click', function () {
     if (b.disabled) return;
-    var m, grid = h('div', { class: 'icon-grid' }, ICON_CHOICES.map(function (k) {
+    var m, grid = h('div', { class: 'icon-grid' }, (none ? [''] : []).concat(ICON_CHOICES).map(function (k) {
+      if (!k) return h('button', { type: 'button', class: 'icon-cell' + (!b.value ? ' on' : ''), onclick: function () { b.value = ''; paint(); m.close(); b.dispatchEvent(new Event('change')); } }, h('span', { style: { height: '24px', display: 'grid', placeItems: 'center', fontSize: '20px', opacity: .5 } }, '—'), h('span', null, '不用'));
       return h('button', { type: 'button', class: 'icon-cell' + (k === b.value ? ' on' : ''), title: ICON_LABELS[k] || k, onclick: function () {
         b.value = k; paint(); m.close(); b.dispatchEvent(new Event('change'));
       } }, icon(k, 24), h('span', null, ICON_LABELS[k] || k));
@@ -538,6 +540,10 @@ function iconPick(value, attrs) {
   });
   return b;
 }
+/** 舊資料裡的表情 → 線條圖示名稱（簡介卡片、一次貼上用）；對不到的表情就不顯示 */
+var EMOJI_ICON = { '🎲': 'dice', '🃏': 'cards', '♠': 'cards', '♥': 'cards', '🎯': 'target', '🐎': 'horse', '🏇': 'horse', '📈': 'chart', '📊': 'chart', '🏦': 'bank', '💰': 'coin', '🪙': 'coin', '💵': 'cash', '🎟': 'ticket', '🎫': 'ticket', '🎱': 'ticket', '🎁': 'gift', '🏆': 'trophy', '🥇': 'medal', '🏅': 'medal', '👑': 'crown', '🗳': 'ballot', '🔑': 'key', '🔒': 'lock', '🧩': 'puzzle', '📖': 'book', '📜': 'scroll', '🔥': 'fire', '⛺': 'tent', '🧭': 'compass', '⛰': 'mountain', '🏔': 'mountain', '🌲': 'tree', '🌳': 'tree', '🍃': 'leaf', '☀': 'sun', '🌙': 'moon', '⭐': 'star', '🌟': 'star', '❤': 'heart', '😀': 'smile', '😊': 'smile', '💬': 'chat', '✉': 'mail', '📣': 'horn', '📢': 'horn', '📅': 'calendar', '⏱': 'timer', '⏳': 'sand', '⌛': 'sand', '🚌': 'bus', '🍜': 'food', '🍴': 'food', '🛏': 'bed', '🩹': 'firstaid', '🚨': 'sos', '⚠': 'sos', '👕': 'shirt', '🎒': 'bag', '✏': 'pencil', '💡': 'bulb', '❓': 'question', '✅': 'check', '📍': 'pin', '🗺': 'map', '🏰': 'castle', '💎': 'gem', '💠': 'gem', '⚙': 'gear', '🧪': 'flask', '🛡': 'shield', '⚔': 'sword', '🗡': 'sword', '⚡': 'bolt', '🎵': 'music', '🎶': 'music', '📷': 'camera', '🖼': 'image', '🎬': 'video', '🎮': 'play', '🏠': 'home', '👥': 'users', '🔔': 'bell', '📞': 'phone' };
+/** 圖示名稱或舊的表情 → 線條圖示名稱；對不到回 '' */
+function iconName(v) { v = String(v || '').replace(/[\uFE0F\u200D]/g, '').trim(); return ICON_PATHS[v] ? v : EMOJI_ICON[v] || EMOJI_ICON[Array.from(v)[0]] || ''; }
 var ICON_CHOICES = Object.keys(ICON_LABELS).filter(function (k) { return ICON_PATHS[k] && ['refresh', 'back', 'expand', 'wifi', 'wifioff', 'upload'].indexOf(k) < 0; });
 
 /* ---------------- 匯出 .xlsx（Excel、Numbers、Google 試算表都打得開） ----------------
