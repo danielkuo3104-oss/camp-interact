@@ -31,7 +31,7 @@ function csHorseCfg(data) {
   // 前三名預測：猜中幾匹（不管順序）／名次對幾個，各一張倍數表（一行一場，只寫一行＝每場一樣）
   // 前三名預測的獎金是「一張單」拿多少錢（不用選下注金額，每張單固定 horseUnit 元）
   var hitPays = tbl(data.horseHitPays === undefined ? '100, 200, 400' : data.horseHitPays), exactPays = tbl(data.horseExactPays === undefined ? '100, 200, 500' : data.horseExactPays);
-  return { horses: horses, HT: HT, pays: pays, rank: pays.length > 0, hitPays: hitPays, exactPays: exactPays, races: csInt(data.horseRaces, 2, 1, 20), unit: csInt(data.horseUnit, 100, 1, 100000), max: csInt(data.horseMax, 3000, 0, 1e7), take: Math.max(0, Math.min(90, csNum(data.horseTake, 20))),
+  return { free: data.horseFree !== false && String(data.horseFree) !== 'false', horses: horses, HT: HT, pays: pays, rank: pays.length > 0, hitPays: hitPays, exactPays: exactPays, races: csInt(data.horseRaces, 2, 1, 20), unit: csInt(data.horseUnit, 100, 1, 100000), max: csInt(data.horseMax, 3000, 0, 1e7), take: Math.max(0, Math.min(90, csNum(data.horseTake, 20))),
     placeN: csInt(data.horsePlaceN, 3, 1, 4), qinOdds: csNum(data.horseQinOdds, 0), triOdds: csNum(data.horseTriOdds, 0), types: types.length ? types : ['top3'] };
 }
 /** 一張單有幾注（複式自動展開） */
@@ -124,13 +124,14 @@ function csHorseSettle(slips, res, H, fixDiv) {
   return out;
 }
 /** 收件 → 所有單（含是否付款、是否派彩）。代填的紙本單直接算已付款 */
-function csHorseSlips(pitems, witems) {
+function csHorseSlips(pitems, witems, free) {
   var staff = csLive(csStaffItems(witems)), paid = {}, cash = {}, all = {};
   staff.forEach(function (x) { var d = x.d; if (d.k === 'pay') paid[d.code] = x; if (d.k === 'cash') cash[d.code] = x; });
   (pitems || []).forEach(function (x) { var d = x.d; if (d && d.k === 'slip' && d.code && !all[d.code]) all[d.code] = Object.assign({}, d, { t: x.t, name: x.name, squad: x.squad, c: x.c }); });
   staff.forEach(function (x) { var d = x.d; if (d.k === 'slip' && d.code && !all[d.code]) all[d.code] = Object.assign({}, d, { t: x.t, name: d.paper ? d.paper.name : x.name, squad: d.paper ? String(d.paper.sq || '') : '', c: x.c, paperBy: x.name, paidAt: x.t }); });
   Object.keys(all).forEach(function (k) {
     var s = all[k];
+    if (free) s.paid = true;   // 活動贈送：不用付款
     if (s.paper) { s.paid = true; s.payId = s.id; }
     else if (paid[k]) { s.paid = true; s.paidAt = paid[k].t; s.paidBy = paid[k].name; s.payId = paid[k].d.id; }
     if (cash[k]) { s.cashed = cash[k].d.amt; s.cashBy = cash[k].name; s.cashId = cash[k].d.id; }
@@ -179,7 +180,7 @@ CS.slipEditor = function (host, H, o) {
     var n = csHorseCombos(s).length, err = csHorseValid(s, H);
     if (one) slip.appendChild(h('div', { class: 'cs-slip-pay' }, '第 ' + s.race + ' 場獎金　' + csHorseTop3Text(H, s.race)));
     var pk = one ? s.legs.map(function (l, i) { var x = H.horses.filter(function (y) { return y.no === l[0]; })[0]; return h('span', { class: 'cs-pick' + (x ? '' : ' empty') }, h('i', null, ['一', '二', '三'][i]), x ? x.no + ' ' + x.name : '未選'); }) : null;
-    slip.appendChild(h('div', { class: 'cs-slip-total' }, one ? h('span', { class: 'cs-picks' }, pk) : h('span', null, n > 1 ? '複式 ' + n + ' 注 × ' + csMoney(s.unit) : n === 1 ? '1 注' : '還沒選'), h('b', null, csMoney((one ? 1 : n) * s.unit))));
+    slip.appendChild(h('div', { class: 'cs-slip-total' }, one ? h('span', { class: 'cs-picks' }, pk) : h('span', null, n > 1 ? '複式 ' + n + ' 注 × ' + csMoney(s.unit) : n === 1 ? '1 注' : '還沒選'), h('b', null, H.free ? '免費' : csMoney((one ? 1 : n) * s.unit))));
     if (s.type === 'qin' || s.type === 'tri') slip.appendChild(h('div', { class: 'small cs-slip-note' }, (s.type === 'qin' ? H.qinOdds : H.triOdds) > 0 ? '固定賠率 ' + (s.type === 'qin' ? H.qinOdds : H.triOdds) + ' 倍' : '彩池制：所有人押的錢扣掉 ' + H.take + '% 後，中獎的人照注數平分（開完名次才知道派彩）'));
     el.appendChild(slip);
     var ph0 = o.phase ? o.phase(s.race) : 'open';
@@ -220,12 +221,12 @@ CS.horsePlayer = function (box, host, D) {
   [top, ed, mine].forEach(function (x) { box.appendChild(x); });
   var phase = function (n) { return (st.ph || {})[n] || 'open'; };
   top.appendChild(h('div', { class: 'cs-t' }, '賭馬單'));
-  top.appendChild(h('div', { class: 'small muted' }, (H.types.length === 1 && H.types[0] === 'top3' ? '1. 選場次，照順序選第一、二、三名 → 2. 送出後拿到櫃檯付 ' + csMoney(H.unit) + '，櫃檯掃 QR 確認才算數 → 3. 比完到櫃檯掃同一張單領獎金。' : '1. 選一本單、填好 → 2. 拿到櫃檯付現金，櫃檯掃 QR 確認才算數 → 3. 比完到櫃檯掃同一張單領派彩。')));
+  top.appendChild(h('div', { class: 'small muted' }, H.free ? '活動贈送，免費。1. 選場次，照順序選第一、二、三名 → 2. 送出就完成 → 3. 比完中獎的獎金會直接存進小隊的銀行帳。' : (H.types.length === 1 && H.types[0] === 'top3' ? '1. 選場次，照順序選第一、二、三名 → 2. 送出後拿到櫃檯付 ' + csMoney(H.unit) + '，櫃檯掃 QR 確認才算數 → 3. 比完到櫃檯掃同一張單領獎金。' : '1. 選一本單、填好 → 2. 拿到櫃檯付現金，櫃檯掃 QR 確認才算數 → 3. 比完到櫃檯掃同一張單領派彩。')));
   ed.appendChild(CS.slipEditor(host, H, { phase: phase, org: D.title + '賽馬會', onSubmit: function (s) {
     s.k = 'slip'; s.code = csCode(6);
     local.push(Object.assign({ at: host.now() }, s)); host.save('slips', local.slice(-60));
     host.submit(ch, s).catch(function () {});
-    host.toast('投注單 ' + s.code + ' 已產生，拿去櫃檯付 ' + csMoney(csHorseTotal(s)));
+    host.toast(H.free ? '投注單 ' + s.code + ' 已送出' : '投注單 ' + s.code + ' 已產生，拿去櫃檯付 ' + csMoney(csHorseTotal(s)));
     render(true);
     setTimeout(function () { var x = mine.querySelector('.cs-slipc'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100);
   } }));
@@ -242,8 +243,8 @@ CS.horsePlayer = function (box, host, D) {
         var one = csHorseSettle([s], res, H, (st.div || {})[s.race] || { qin: 0, tri: 0 });
         var amt = one.pay[s.code] || 0;
         var t3 = s.type === 'top3' ? csHorseTop3(s, res) : null, t3t = t3 ? '猜中 ' + t3.hit + ' 匹、名次對 ' + t3.exact + ' 個・' : '';
-        extra.appendChild(h('div', { class: amt ? 'cs-win' : 'muted' }, amt ? t3t + '有付款的話可領 ' + csMoney(amt) + '（拿這張到櫃檯掃）' : '沒中・' + t3t + '名次 ' + res.slice(0, 3).join('－')));
-      } else extra.appendChild(h('div', { class: 'small' }, phase(s.race) === 'open' ? '還沒付款的話，拿去櫃檯付 ' + csMoney(csHorseTotal(s)) : '第 ' + s.race + ' 場已截止，等比賽'));
+        extra.appendChild(h('div', { class: amt ? 'cs-win' : 'muted' }, amt ? t3t + (H.free ? '中了 ' + csMoney(amt) + '，直接存進小隊的銀行帳' : '有付款的話可領 ' + csMoney(amt) + '（拿這張到櫃檯掃）') : '沒中・' + t3t + '名次 ' + res.slice(0, 3).join('－')));
+      } else extra.appendChild(h('div', { class: 'small' }, phase(s.race) === 'open' ? (H.free ? '已送出，等比賽' : '還沒付款的話，拿去櫃檯付 ' + csMoney(csHorseTotal(s))) : '第 ' + s.race + ' 場已截止，等比賽'));
       mine.appendChild(CS.slipCard(host, H, s, { qr: i < 3, extra: extra }));
     });
   }
@@ -261,7 +262,7 @@ CS.horsePanel = function (box, host, D) {
   function cur() { return stage.get() || { cur: 1, ph: {}, res: {}, div: {} }; }
   function phase(n) { return (cur().ph || {})[n] || 'open'; }
   function load() { return Promise.all([host.inbox(chP, 0), host.inbox(chW, 0)]).then(function (r) { pitems = r[0].items || []; witems = r[1].items || []; render(true); }, function () {}); }
-  function slips() { return csHorseSlips(pitems, witems); }
+  function slips() { return csHorseSlips(pitems, witems, H.free); }
   function settle(n) {
     var all = slips(), paid = Object.keys(all).map(function (k) { return all[k]; }).filter(function (s) { return s.paid && s.race === n; });
     return csHorseSettle(paid, (cur().res || {})[n], H, (cur().div || {})[n]);
@@ -316,6 +317,11 @@ CS.horsePanel = function (box, host, D) {
       stt.textContent = '💵 未付款：收 ' + csMoney(csHorseTotal(s));
       if (ph === 'open') btns.appendChild(h('button', { class: 'btn primary big', type: 'button', onclick: function () { put({ k: 'pay', code: code }); host.toast(code + ' 已收款 ' + csMoney(csHorseTotal(s))); } }, '已收 ' + csMoney(csHorseTotal(s)) + '，確認'));
       else stt.textContent = '⛔ 第 ' + s.race + ' 場已截止，這張沒付款，不能收';
+    } else if (H.free && (!res || !res.length)) {
+      stt.textContent = '活動贈送（免費），等比賽';
+    } else if (H.free) {
+      var fa = settle(s.race).pay[code] || 0, f3 = s.type === 'top3' ? csHorseTop3(s, res) : null;
+      stt.textContent = fa > 0 ? '中獎！' + (f3 ? '猜中 ' + f3.hit + ' 匹、名次對 ' + f3.exact + ' 個・' : '') + csMoney(fa) + ' 自動存進' + (s.squad ? csSq(s.squad) : '小隊') + '的銀行帳' : '沒中（名次 ' + res.slice(0, 3).join('－') + '）';
     } else if (!res || !res.length) {
       stt.textContent = '✅ 已付款（' + (s.paidBy || s.paperBy || '') + ' ' + csHm(s.paidAt || s.t) + '），等比賽';
       btns.appendChild(h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CS.confirm(host, '取消收款？', '單號 ' + code + ' 改回未付款（要退 ' + csMoney(csHorseTotal(s)) + ' 現金）。', '取消收款', function () { put({ k: 'void', ref: s.payId }); }); } }, '取消收款（退錢）'));
@@ -342,7 +348,9 @@ CS.horsePanel = function (box, host, D) {
       if (ph === 'closed') row.appendChild(h('button', { class: 'btn ghost', type: 'button', onclick: function () { setPh(n, 'open'); } }, '▶ 重新收注'));
       if (ph !== 'done') row.appendChild(h('button', { class: 'btn primary', type: 'button', onclick: function () { resultForm(n); } }, '🏁 輸入名次'));
       else row.appendChild(h('button', { class: 'btn ghost', type: 'button', onclick: function () { resultForm(n); } }, '改名次'));
+      if (ph === 'done' && H.free) row.appendChild(h('button', { class: 'btn ghost', type: 'button', onclick: function () { toBank(n, res, (c0.div || {})[n]); } }, '補送銀行'));
       card.appendChild(row);
+      if (ph === 'done' && H.free) card.appendChild(h('div', { class: 'small muted' }, '活動贈送：公布名次時中獎獎金已自動存進各小隊的銀行帳（帳上，不發紙鈔）。改名次的話，已存的獎金要到銀行作廢、再按「補送銀行」。'));
       if ((SC[n] || []).length && ph !== 'done') card.appendChild(h('div', { class: 'small muted' }, '📜 劇本：' + SC[n].join('－') + '（輸入名次時按「照劇本」自動填好）'));
       if (H.types.indexOf('top3') >= 0) card.appendChild(h('div', { class: 'small muted' }, '🏅 前三名：' + csHorseTop3Text(H, n)));
       if (H.rank) card.appendChild(h('div', { class: 'small muted' }, '🏅 押馬獎金：' + (csHorsePayText(H, n) || '（沒設）')));
@@ -386,6 +394,22 @@ CS.horsePanel = function (box, host, D) {
     c.addEventListener('toggle', function () { scOpen = c.open; });
     return c;
   }
+  /** 活動贈送：中獎的單直接記到銀行（kind horse，帳上獎金、不發紙鈔）；已經送過的單號不重送 */
+  function toBank(n, order, div) {
+    var chB = host.ch('w-bank');
+    return host.inbox(chB, 0).then(function (r) {
+      var done = {};
+      csLive(r.items || []).forEach(function (x) { var d = x.d || {}; if (d.k === 'tx' && d.kind === 'horse' && d.ref) done[d.ref] = 1; });
+      var all = slips(), list = Object.keys(all).map(function (k) { return all[k]; }).filter(function (s) { return s.paid && s.race === n; });
+      var S = csHorseSettle(list, order, H, div), win = list.filter(function (s) { return (S.pay[s.code] || 0) > 0; });
+      var todo = win.filter(function (s) { return !done[s.code] && s.squad; }), noSq = win.filter(function (s) { return !s.squad; }).length, sum = 0;
+      return Promise.all(todo.map(function (s) { sum += S.pay[s.code]; return host.submit(chB, { k: 'tx', id: csId('h'), to: 's' + s.squad, kind: 'horse', amt: S.pay[s.code], note: '賭馬第 ' + n + ' 場・單號 ' + s.code, ref: s.code, who: s.name || '' }); })).then(function () {
+        host.toast('第 ' + n + ' 場：' + todo.length + ' 張中獎單共 ' + csMoney(sum) + ' 已存進銀行' + (noSq ? '（' + noSq + ' 張沒有小隊，沒存）' : ''));
+        bankDone[n] = Object.keys(done).length + todo.length; render(true);
+      });
+    }, function () { host.toast('連不上銀行帳，稍後按「補送銀行」', true); });
+  }
+  var bankDone = {};
   function setPh(n, ph) { var c = cur(), p = Object.assign({}, c.ph || {}); p[n] = ph; stage.set(Object.assign({}, c, { cur: n, ph: p })); }
   function resultForm(n) {
     var order = ((cur().res || {})[n] || []).slice(), b = h('div', { class: 'cs-form' }), ol = h('div', { class: 'cs-order' }), grid = h('div', { class: 'cs-marks' });
@@ -407,6 +431,7 @@ CS.horsePanel = function (box, host, D) {
       dv[n] = csHorseSettle(paid, order, H).div;
       stage.set(Object.assign({}, c, { cur: n, ph: p, res: r, div: dv }));
       host.toast('第 ' + n + ' 場名次已公布');
+      if (H.free) toBank(n, order, dv[n]);
       return true;
     } }] });
   }
@@ -440,7 +465,7 @@ CS.horseShow = function (el, host, D) {
   el.appendChild(title); el.appendChild(main);
   function load() { Promise.all([host.inbox(host.ch('in-horse'), 0), host.inbox(host.ch('w-horse'), 0)]).then(function (r) { pitems = r[0].items || []; witems = r[1].items || []; last = ''; }, function () {}); }
   function render() {
-    var c = stage.get() || { cur: 1 }, n = c.cur || 1, ph = (c.ph || {})[n] || 'open', res = (c.res || {})[n] || [], all = csHorseSlips(pitems, witems);
+    var c = stage.get() || { cur: 1 }, n = c.cur || 1, ph = (c.ph || {})[n] || 'open', res = (c.res || {})[n] || [], all = csHorseSlips(pitems, witems, H.free);
     var paid = Object.keys(all).map(function (k) { return all[k]; }).filter(function (s) { return s.paid && s.race === n; }), S = csHorseSettle(paid, res, H, (c.div || {})[n]);
     var sig = JSON.stringify([c, paid.length, S.stake]);
     if (sig === last) return; last = sig;
