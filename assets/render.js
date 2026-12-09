@@ -110,7 +110,7 @@ var Front = (function () {
    */
   var ACT_GRADS = [['石墨藍', '#5d6f7b', '#36444e'], ['灰綠', '#6e7f73', '#45554b'], ['霧紫', '#77708a', '#4b465a'], ['暖灰棕', '#86796c', '#574d44'],
     ['灰藍', '#6a7d8d', '#40505f'], ['墨綠', '#5d7268', '#374a41'], ['乾燥玫瑰', '#866d71', '#594548'], ['米杏（淺色）', '#e2ddd3', '#c4bbac']];
-  var ACT_ELS = { text: '文字（格式工具列）', sub: '副標題', summary: '活動簡介', when: '時間', sessions: '所有時段', place: '地點', button: '按鈕', myrot: '我的小隊關卡順序', divider: '分隔線', image: '圖片', spacer: '空白' };
+  var ACT_ELS = { text: '文字（格式工具列）', sub: '副標題', summary: '活動簡介', when: '時間', sessions: '所有時段', place: '地點', button: '按鈕', intro: '📖 簡介卡片按鈕（左右滑）', myrot: '我的小隊關卡順序', divider: '分隔線', image: '圖片', spacer: '空白' };
   var ACT_VARS = ['姓名', '小隊', '活動名稱', '時間', '地點'];
   function actHash(id) { var n = 0; String(id || '').split('').forEach(function (c) { n = (n * 31 + c.charCodeAt(0)) % 9973; }); return n; }
   /** 沒設定過卡片的活動：依活動挑一個預設漸層（淺色那個不自動挑），內容放簡介、時間、地點、資源包 */
@@ -190,11 +190,57 @@ var Front = (function () {
         if (node) node = h('div', { class: 'ac-btns' }, node);
         break;
       }
+      case 'intro': { var ib = introBtn(info, e.text, ctx); if (ib) node = h('div', { class: 'ac-btns' }, ib); break; }
       case 'divider': node = h('hr', { class: 'ac-hr', style: e.c ? { borderTopColor: e.c, opacity: 1 } : null }); break;
       case 'image': if (okUrl(e.img)) node = h('img', { class: 'ac-img', src: e.img, alt: '', loading: 'lazy', style: { width: (e.r || 100) + '%' } }); break;
       case 'spacer': node = h('div', { style: { height: (e.n || 16) + 'px' } }); break;
     }
     return node ? h('div', { class: 'ac-el al-' + (e.al || 'l') + (ctx.edit ? ' ed' : ''), 'data-i': ctx.i }, node) : null;
+  }
+  /** 簡介卡片按鈕：活動卡片設定裡的 intro（例如賭場每個遊戲的規則），沒有卡片就不顯示（編輯預覽顯示提示） */
+  function introBtn(info, label, ctx) {
+    var c = (ctx && ctx.card) || info.card || {}, it = (c.intro && c.intro.items) || [];
+    if (!it.length) return ctx && ctx.edit && !ctx.auto ? h('button', { type: 'button', class: 'ac-btn' }, '📖 ' + (label || '簡介') + '（還沒有卡片）') : null;
+    var b = h('button', { type: 'button', class: 'ac-btn ac-intro-btn' }, '📖 ' + (label || c.intro.title || '看簡介') + '（' + it.length + '）');
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); if (ctx && ctx.edit) return; openIntro(c.intro, info, b); });
+    return b;
+  }
+  /** 簡介卡片：全螢幕左右滑（scroll-snap），上面一排名稱可以直接跳，下面點點、上一張／下一張 */
+  function openIntro(intro, info, from, start) {
+    var items = (intro && intro.items) || [];
+    if (!items.length) return null;
+    var root = (from && from.closest && from.closest('.phone')) || document.body;
+    var track = h('div', { class: 'ai-track' }), chips = h('div', { class: 'ai-chips' }), dots = h('div', { class: 'ai-dots' }), count = h('span', { class: 'ai-count' });
+    var x = h('button', { type: 'button', class: 'ai-x', 'aria-label': '關閉' }, '✕');
+    var prev = h('button', { type: 'button', class: 'ai-nav', 'aria-label': '上一張' }, '‹'), next = h('button', { type: 'button', class: 'ai-nav', 'aria-label': '下一張' }, '›');
+    var box = h('div', { class: 'ai-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': intro.title || info.name || '簡介' },
+      h('div', { class: 'ai-head' }, h('div', { class: 'ai-title' }, h('small', null, info.name || ''), h('b', null, intro.title || '簡介')), x), chips, track,
+      h('div', { class: 'ai-foot' }, prev, dots, count, next));
+    items.forEach(function (it, i) {
+      track.appendChild(h('section', { class: 'ai-slide', 'data-i': i }, h('div', { class: 'ai-card' },
+        h('div', { class: 'ai-top' }, it.ic ? h('span', { class: 'ai-ic' }, it.ic) : null, h('div', null, h('h3', null, it.name || '第 ' + (i + 1) + ' 張'), it.tag ? h('div', { class: 'ai-tag' }, it.tag) : null)),
+        it.img && okUrl(it.img) ? h('img', { class: 'ai-img', src: it.img, alt: '', loading: 'lazy' }) : null,
+        String(it.md || '').trim() ? h('div', { class: 'rt ai-body', html: RT.html(it.md, {}, {}) }) : null)));
+      chips.appendChild(h('button', { type: 'button', class: 'ai-chip', onclick: function () { go(i); } }, (it.ic ? it.ic + ' ' : '') + (it.name || i + 1)));
+      dots.appendChild(h('i', { onclick: function () { go(i); } }));
+    });
+    var cur = -1;
+    var mark = function (i) {
+      if (i === cur) return; cur = i;
+      [].forEach.call(chips.children, function (c, k) { c.classList.toggle('on', k === i); if (k === i && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+      [].forEach.call(dots.children, function (d, k) { d.classList.toggle('on', k === i); });
+      count.textContent = (i + 1) + ' / ' + items.length; prev.disabled = i === 0; next.disabled = i === items.length - 1;
+    };
+    var go = function (i) { i = Math.max(0, Math.min(items.length - 1, i)); track.scrollTo({ left: i * track.clientWidth, behavior: motionOk() ? 'smooth' : 'auto' }); mark(i); };
+    track.addEventListener('scroll', function () { mark(Math.round(track.scrollLeft / Math.max(1, track.clientWidth))); }, { passive: true });
+    prev.addEventListener('click', function () { go(cur - 1); }); next.addEventListener('click', function () { go(cur + 1); });
+    var close = function () { box.remove(); document.removeEventListener('keydown', onKey); };
+    var onKey = function (e) { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); };
+    x.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    root.appendChild(box);
+    mark(0); if (start) setTimeout(function () { go(start); }, 30);
+    return { close: close, go: go };
   }
   /** 遊戲按鈕：一般瀏覽器同一個分頁打開遊戲頁；加到主畫面的 App（捷徑）改用瀏覽器打開
    *  （有些手機的捷徑不能開相機），登入用一次性的交接碼帶過去（#h=，10 分鐘、只能用一次），不用重新登入。編輯預覽不跳走
@@ -274,7 +320,10 @@ var Front = (function () {
     var title = h(mode === 'detail' ? 'h2' : 'h3', { class: 'ac-title' }, mode === 'theme' ? waveText(info.name || '') : info.name || '');
     inner.appendChild(h('div', { class: 'ac-top' }, title, mode === 'detail' && t ? h('div', { class: 'ac-when' }, actTime(t, false)) : null));
     var list = (mode === 'detail' ? c.detail : c.cover) || [];
-    list.forEach(function (e, i) { var n = actEl(e, info, env, { fg: fg, edit: o.edit, i: i }); if (n) inner.appendChild(n); });
+    list.forEach(function (e, i) { var n = actEl(e, info, env, { fg: fg, edit: o.edit, i: i, card: c }); if (n) inner.appendChild(n); });
+    // 有簡介卡片、卡片裡又沒放簡介按鈕：點開後自動加一顆（在遊戲按鈕上面）
+    var ib = mode === 'detail' && !list.some(function (e) { return e.t === 'intro'; }) ? introBtn(info, '', { edit: o.edit, card: c, auto: true }) : null;
+    if (ib) inner.appendChild(h('div', { class: 'ac-el al-c' }, h('div', { class: 'ac-btns' }, ib)));
     // 活動連了遊戲資源包、卡片裡又沒放遊戲按鈕：點開後最下面自動加一顆
     var gb = mode === 'detail' && info.game && !list.some(function (e) { return e.t === 'button' && e.go === 'game'; }) ? gameBtn(info, '', { edit: o.edit }) : null;
     if (gb) inner.appendChild(h('div', { class: 'ac-el al-c' }, gb));
@@ -1219,5 +1268,5 @@ var Front = (function () {
   }
 
   return { gameBtn: gameBtn, page: page, block: block, liveBlocks: liveBlocks, tierLayer: tierLayer, VIEWS: VIEWS, kids: kids, pageById: pageById, flowChart: flowChart, markNow: markNow, centerNow: centerNow, actColor: actColor, mapView: mapView, detailTable: detailTable, rotTable: rotTable, MAP_ANGLES: MAP_ANGLES, CELL_COLORS: CELL_COLORS, photo: photo, FRAMES: FRAMES, COURSE_LAYOUTS: COURSE_LAYOUTS, courseCard: courseCard,
-    actCard: actCard, openAct: openAct, closeAct: closeAct, actCardOf: actCardOf, actDefault: actDefault, ACT_GRADS: ACT_GRADS, ACT_ELS: ACT_ELS, ACT_VARS: ACT_VARS };
+    actCard: actCard, openAct: openAct, closeAct: closeAct, openIntro: openIntro, actCardOf: actCardOf, actDefault: actDefault, ACT_GRADS: ACT_GRADS, ACT_ELS: ACT_ELS, ACT_VARS: ACT_VARS };
 })();

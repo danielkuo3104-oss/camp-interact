@@ -1524,7 +1524,7 @@ var PkgAdmin = (function () {
         return row;
       }
       function elHint(e) {
-        var t = e.t === 'sub' ? e.text : e.t === 'text' ? String(e.md || '').split('\n')[0] : e.t === 'button' ? (e.text || { res: '活動資源', map: '地圖', url: '前往', page: '前往', game: '開始遊戲' }[e.go || 'res']) : '';
+        var t = e.t === 'sub' ? e.text : e.t === 'intro' ? (e.text || (C.intro && C.intro.title) || '看簡介') : e.t === 'text' ? String(e.md || '').split('\n')[0] : e.t === 'button' ? (e.text || { res: '活動資源', map: '地圖', url: '前往', page: '前往', game: '開始遊戲' }[e.go || 'res']) : '';
         return t ? h('span', { class: 'muted', style: { fontWeight: 400 } }, '　' + String(t).slice(0, 24)) : null;
       }
       function elBody(e) {
@@ -1555,6 +1555,9 @@ var PkgAdmin = (function () {
           var dc = h('input', { type: 'color', value: e.c || '#ffffff' });
           dc.addEventListener('input', function () { e.c = dc.value; paint(); });
           b.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'small' }, '顏色'), segBtns([['', '跟文字一樣（淡）'], ['set', '指定']], e.c ? 'set' : '', function (v) { if (v) e.c = e.c || '#ffffff'; else delete e.c; }), e.c ? dc : null));
+        } else if (e.t === 'intro') {
+          b.appendChild(field('按鈕文字', live(inp(e.text || '', { placeholder: (C.intro && C.intro.title) || '看簡介', maxlength: '30' }), function (v) { e.text = v; })));
+          b.appendChild(h('div', { class: 'hint' }, '按了會打開下面「📖 簡介卡片」那一疊，左右滑著看。沒放這顆按鈕的話，有卡片時點開後也會自動加一顆。'));
         } else if (e.t === 'spacer') {
           b.appendChild(h('div', { class: 'row wrap' }, h('span', { class: 'small' }, '高度'), range(4, 80, 2, e.n || 16, function (v) { e.n = v; })));
         } else {
@@ -1592,6 +1595,72 @@ var PkgAdmin = (function () {
         return h('div', { class: 'acd-sec' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, title), add), lb);
       }
 
+      /** 簡介卡片：一張一個遊戲（或一個重點），學員點開活動後左右滑著看 */
+      var OPEN = -1;
+      function introSec() {
+        // 還沒有卡片時先不放進 C（不然一打開就算「有改動」）；打字或新增時才放進去
+        var I = C.intro || { title: '', items: [] }, sec = h('div', { class: 'acd-sec acd-intro' }), own = function () { C.intro = I; };
+        if (!I.items) I.items = [];
+        sec.appendChild(h('div', { class: 'row' }, h('h3', { class: 'grow' }, '📖 簡介卡片（左右滑）'),
+          I.items.length ? h('button', { class: 'btn sm', type: 'button', onclick: function (ev) { Front.openIntro(I, { name: a.data.name }, ev.target); } }, '▶ 預覽') : null));
+        sec.appendChild(h('div', { class: 'hint' }, '內容太長不想全塞在卡片裡時用：例如賭場每個遊戲一張（名稱、人數與賠率、規則），學員點開活動按「📖」左右滑著看，上面一排名稱可以直接跳。學員要在活動公開後才看得到，想讓大家先看規則就提早公開活動。'));
+        var tt = inp(I.title || '', { placeholder: '這一疊的標題，例如：賭場遊戲規則', maxlength: '30' });
+        tt.addEventListener('input', function () { own(); I.title = tt.value; paint(); });
+        sec.appendChild(field('標題', tt));
+        var list = h('div', { class: 'acd-ilist' });
+        I.items.forEach(function (it, i) {
+          var open = OPEN === i;
+          var mv = function (d) { var j = i + d; if (j < 0 || j >= I.items.length) return; I.items.splice(j, 0, I.items.splice(i, 1)[0]); OPEN = j; draw(); };
+          var row = h('div', { class: 'acd-el' + (open ? ' sel' : '') }, h('div', { class: 'acd-eh' },
+            h('b', { class: 'grow small', style: { cursor: 'pointer' }, onclick: function () { OPEN = open ? -1 : i; draw(); } }, (i + 1) + '. ' + (it.ic ? it.ic + ' ' : '') + (it.name || '（沒有名稱）'), it.tag ? h('span', { class: 'muted', style: { fontWeight: 400 } }, '　' + it.tag.slice(0, 24)) : null),
+            h('button', { type: 'button', class: 'btn sm ghost', title: '上移', onclick: function () { mv(-1); } }, '↑'), h('button', { type: 'button', class: 'btn sm ghost', title: '下移', onclick: function () { mv(1); } }, '↓'),
+            h('button', { type: 'button', class: 'btn sm ghost', title: '複製一張', onclick: function () { I.items.splice(i + 1, 0, JSON.parse(JSON.stringify(it))); OPEN = i + 1; draw(); } }, '⧉'),
+            h('button', { type: 'button', class: 'btn sm ghost', style: { color: 'var(--bad)' }, title: '刪除', onclick: function () { I.items.splice(i, 1); OPEN = -1; draw(); } }, '✕')));
+          if (open) {
+            var eb = h('div', { class: 'acd-eb' });
+            var ic = inp(it.ic || '', { placeholder: '🎲', maxlength: '8', style: { width: '70px' } }), nm = inp(it.name || '', { placeholder: '名稱，例如：百家樂', maxlength: '40' }), tg = inp(it.tag || '', { placeholder: '一行重點，例如：2～6 人｜賠率 1:1｜最低 100', maxlength: '80' });
+            var md = area(it.md || '', { rows: 8, placeholder: '規則、流程、注意事項…（上面的按鈕可以加粗、換色、條列）' }), im = inp(it.img || '', { placeholder: '圖片網址 https://（選填）' });
+            [[ic, 'ic'], [nm, 'name'], [tg, 'tag'], [md, 'md'], [im, 'img']].forEach(function (x) { x[0].addEventListener('input', function () { it[x[1]] = x[0].value; if (x[1] !== 'md') paint(); }); });
+            [ic, nm].forEach(function (x) { x.addEventListener('change', draw); });
+            eb.appendChild(h('div', { class: 'row' }, field('圖示', ic), h('div', { class: 'grow' }, field('名稱', nm))));
+            eb.appendChild(field('重點', tg));
+            eb.appendChild(RT.toolbar(md, {})); eb.appendChild(md);
+            eb.appendChild(field('圖片', im));
+            row.appendChild(eb);
+          }
+          list.appendChild(row);
+        });
+        if (!I.items.length) list.appendChild(h('div', { class: 'small muted', style: { padding: '6px 8px' } }, '還沒有卡片'));
+        sec.appendChild(list);
+        sec.appendChild(h('div', { class: 'row wrap' },
+          h('button', { class: 'btn sm', type: 'button', onclick: function () { own(); I.items.push({ ic: '', name: '', tag: '', md: '' }); OPEN = I.items.length - 1; draw(); } }, '＋ 新增一張'),
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: bulk }, '📋 從文字一次貼上')));
+        return sec;
+      }
+      /** 一次貼上：「## 名稱」開始一張；名稱前面可以放一個表情當圖示；緊接的「> 」那一行當重點 */
+      function bulk() {
+        var ta = area('', { rows: 14, placeholder: '## 🎲 百家樂\n> 2～6 人｜賠率 1:1\n規則第一行…\n規則第二行…\n\n## 🃏 十點半\n> 最低下注 100\n…' });
+        var mode = sel([{ value: 'add', label: '加在後面' }, { value: 'replace', label: '取代全部' }], 'add');
+        modal({ title: '從文字一次貼上', wide: true, body: h('div', null, h('p', { class: 'small muted' }, '從 Google 文件或企劃書複製過來，每個遊戲前面加一行「## 名稱」。名稱前面可以放一個表情（🎲）當圖示；下一行用「> 」開頭的會當成重點（人數、賠率）。'), ta, field('貼上的卡片', mode)),
+          actions: [{ text: '取消' }, { text: '加入', cls: 'primary', onClick: function () {
+            var out = [], cur = null;
+            String(ta.value).split(/\r?\n/).forEach(function (line) {
+              var m = line.match(/^\s*#{1,3}\s+(.+)$/);
+              if (m) { var t = m[1].trim(), em = t.match(/^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*(.*)$/u); cur = { ic: em ? em[1] : '', name: (em ? em[2] : t).slice(0, 40), tag: '', md: '' }; out.push(cur); return; }
+              if (!cur) return;
+              var q = line.match(/^\s*>\s?(.*)$/);
+              if (q && !cur.tag && !cur.md.trim()) { cur.tag = q[1].trim().slice(0, 80); return; }
+              cur.md += (cur.md ? '\n' : '') + line;
+            });
+            out.forEach(function (x) { x.md = x.md.replace(/^\s+|\s+$/g, ''); });
+            if (!out.length) { toast('沒有找到「## 名稱」開頭的行', true); return false; }
+            var I = C.intro || (C.intro = { title: '', items: [] });
+            I.items = mode.value === 'replace' ? out : (I.items || []).concat(out);
+            if (I.items.length > 40) { toast('最多 40 張', true); I.items = I.items.slice(0, 40); }
+            OPEN = -1; draw(); toast('加入 ' + out.length + ' 張，記得按「儲存卡片」');
+            return true;
+          } }] });
+      }
       function draw() {
         var y = window.scrollY;
         clear(ed);
@@ -1600,6 +1669,7 @@ var PkgAdmin = (function () {
         ed.appendChild(lookSec());
         ed.appendChild(listBox('cover', '封面'));
         ed.appendChild(listBox('detail', '點開後'));
+        ed.appendChild(introSec());
         if (R.canEdit) ed.appendChild(h('div', { class: 'row wrap', style: { marginTop: '16px' } }, saveBtn,
           a.data.card ? h('button', { class: 'btn ghost', onclick: function (ev) { confirmBox('恢復預設樣式', '「' + a.data.name + '」的卡片會回到預設的漸層和內容，你做的設定會不見。', '恢復預設').then(function (ok) { if (ok) busy(ev.target, function () { return run('activity.card', { id: a.id, reset: true }, { ver: a.version, msg: '已恢復預設' }); }); }); } }, '恢復預設') : null,
           h('span', { class: 'grow' }), T.status));
