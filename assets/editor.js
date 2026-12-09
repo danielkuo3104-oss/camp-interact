@@ -35,7 +35,7 @@ var Editor = (function () {
     A.leaving = leave;
     window.addEventListener('beforeunload', beacon);
     // 活動 Package 的頁面可以連到「活動」：先讀活動清單
-    if (A.pool.some(function (p) { return p.pkg === 'schedule'; })) api('getPkgAdmin', A.camp, 'schedule').then(function (r) { if (E && E.m === m) E.acts = r.data.activities || []; }, function () {});
+    if (A.pool.some(function (p) { return p.pkg === 'schedule'; })) apiCached('getPkgAdmin', [A.camp, 'schedule', pageTab()], function (r) { if (E && E.m === m) E.acts = r.data.activities || []; }).then(null, function () {});
   }
 
   function stop() {
@@ -49,6 +49,7 @@ var Editor = (function () {
 
   function load() {
     var side = E.side;
+    var pub = refreshPub();   // 預覽用的發布資料和頁面資料同時抓（原本要等頁面抓完才開始）
     return api('getEditor', A.camp, side).then(function (d) {
       if (!E || E.side !== side) return;
       apiCachePut('getEditor', [A.camp, side], d);
@@ -64,7 +65,7 @@ var Editor = (function () {
           if (!r.mine && r.lock && r.lock.held && r.lock.holder === me && !r.lock.claimPending && r.lock.seenAgo > 150) return takeHere();
         }, function () {});
       }
-    }).then(refreshPub);
+    }).then(function () { return pub; });
   }
   function apply(d) {
     E.d = d;
@@ -79,7 +80,8 @@ var Editor = (function () {
   /** 預覽用：草稿快照裡的 Package 發布資料（例如學員行程） */
   function refreshPub() {
     if (!E) return;   // 載入途中已經離開編輯器
-    return api('frontBoot', A.camp, E.side, 'draft').then(function (b) { if (E && b.snapshot) { E.pkgPub = b.snapshot.packages || {}; E.me = b.me; } }, function () {});
+    var side = E.side;
+    return apiCached('frontBoot', [A.camp, side, 'draft'], function (b) { if (E && E.side === side && b.snapshot) { E.pkgPub = b.snapshot.packages || {}; E.me = b.me; } }).then(null, function () {});
   }
 
   /* ---------------- 資料操作 ---------------- */

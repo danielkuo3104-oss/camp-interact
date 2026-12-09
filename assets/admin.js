@@ -19,24 +19,66 @@ var A = {
 
 A.start = function () {
   if (!A.camp) { location.href = 'camps.html'; return; }
-  Staff.init().then(function () { return A.reload(); }).then(function () {
+  // 帳號、營隊、Package 三個請求同時送（原本一個接一個）；這個分頁看過的話先用上次的資料馬上畫出來，背景再更新
+  var who = Staff.init();
+  if (!IA.token) { who.then(null, function () {}); return; }
+  var hit = A.bootGet(), booted = false;
+  var boot = function () {
+    if (booted) return; booted = true;
     $('#top').appendChild(Staff.topbar(h('span', null, h('a', { href: 'camps.html' }, '我的營隊'), ' / ', h('b', { id: 'campName' }, A.info.name)), A.bell()));
     A.navBuild();
     window.addEventListener('hashchange', A.route);
     A.route();
     A.poll();
     setInterval(A.poll, 60000);
-  }, function (e) { if (e && e.message !== '未登入') clear(A.main()).appendChild(h('div', { class: 'card' }, h('h2', null, '無法開啟營隊'), h('p', null, e.message), h('a', { class: 'btn', href: 'camps.html' }, '回我的營隊'))); });
+    setTimeout(A.prefetch, 2500);
+  };
+  if (hit) { IA.user = hit.user; A.setInfo(hit.info, hit.pkgs); boot(); }
+  Promise.all([who, A.fetchInfo()]).then(function (r) {
+    var changed = !hit || JSON.stringify([hit.info, hit.pkgs]) !== JSON.stringify([r[1][0], r[1][1]]);
+    IA.user = r[0];
+    A.setInfo(r[1][0], r[1][1]);
+    A.bootPut();
+    if (!booted) boot();
+    else if (changed) A.navBuild();
+  }, function (e) {
+    if (booted) { if (e && e.code !== 'AUTH') toast('無法更新營隊資料，畫面是上次的資料：' + (e && e.message), true); return; }
+    if (e && e.message !== '未登入') clear(A.main()).appendChild(h('div', { class: 'card' }, h('h2', null, '無法開啟營隊'), h('p', null, e.message), h('a', { class: 'btn', href: 'camps.html' }, '回我的營隊')));
+  });
 };
 
+/** 開過的營隊：帳號、營隊設定、Package 清單存在這個分頁（sessionStorage），重新整理或從別頁回來不用等 */
+A.bootKey = function () { return 'ia_boot|' + A.camp + '|' + String(IA.token || '').slice(-10); };
+A.bootGet = function () { try { return JSON.parse(sessionStorage.getItem(A.bootKey()) || 'null'); } catch (e) { return null; } };
+A.bootPut = function () { try { sessionStorage.setItem(A.bootKey(), JSON.stringify({ user: IA.user, info: A.info, pkgs: A.pkgs })); } catch (e) {} };
+A.fetchInfo = function () { return Promise.all([api('getCamp', A.camp), api('getPackages', A.camp)]); };
+A.setInfo = function (info, pkgs) {
+  A.info = info;
+  A.pkgs = pkgs;
+  A.pool = pkgs.installed.filter(function (s) { return s.active; });
+  if ($('#campName')) $('#campName').textContent = A.info.name;
+  homeName('管理', A.info.name); document.title = '管理｜' + A.info.name;
+};
 A.reload = function () {
-  return Promise.all([api('getCamp', A.camp), api('getPackages', A.camp)]).then(function (r) {
-    A.info = r[0];
-    A.pkgs = r[1];
-    A.pool = r[1].installed.filter(function (s) { return s.active; });
-    if ($('#campName')) $('#campName').textContent = A.info.name;
-    homeName('管理', A.info.name); document.title = '管理｜' + A.info.name;
-  });
+  return A.fetchInfo().then(function (r) { A.setInfo(r[0], r[1]); A.bootPut(); });
+};
+
+/**
+ * 進來後趁空檔把左邊選單每個 Package 的資料先抓一份（一次一個、有其他請求在跑就等），
+ * 第一次點到也是馬上出現，背景再換成最新的。
+ */
+A.prefetch = function () {
+  if (A.prefetched) return; A.prefetched = true;
+  var list = A.pool.map(function (p) { return ['getPkgAdmin', [A.camp, p.pkg, pageTab()]]; });
+  if (A.isManager()) list.push(['listMembers', [A.camp]]);
+  var next = function () {
+    if (!list.length) return;
+    if (document.hidden || API_Q_.busy > 0) { setTimeout(next, 1500); return; }
+    var x = list.shift();
+    if (apiCacheGet(x[0], x[1])) { next(); return; }
+    api.apply(null, [x[0]].concat(x[1])).then(function (d) { if (!apiCacheGet(x[0], x[1])) apiCachePut(x[0], x[1], d); }, function () {}).then(function () { setTimeout(next, 300); });
+  };
+  next();
 };
 
 A.bell = function () {
@@ -47,15 +89,20 @@ A.bell = function () {
 A.poll = function () {
   if (document.hidden || navigator.onLine === false || API_Q_.busy >= 3) return;
   Promise.all([api('listEvents', A.camp, false), api('listNotifications', A.camp)]).then(function (r) {
-    A.counts = { warnings: r[0].warnings, reminders: r[0].reminders, unread: r[1].unread };
-    var bd = $('#bellBadge');
-    var n = r[0].warnings || r[1].unread;
-    bd.classList.toggle('hidden', !n);
-    bd.classList.toggle('w', !r[0].warnings);
-    bd.textContent = r[0].warnings ? '⚠' + r[0].warnings : r[1].unread;
-    var ev = $('#navEvents');
-    if (ev) ev.textContent = '警示與通知' + (r[0].warnings ? '（⚠️' + r[0].warnings + '）' : '');
+    A.badge({ warnings: r[0].warnings, reminders: r[0].reminders, unread: r[1].unread });
   }, function () {});
+};
+/** 更新鈴鐺與選單上的數字（已經有最新的數字時直接用，不用再問一次伺服器） */
+A.badge = function (c) {
+  A.counts = Object.assign(A.counts, c);
+  var bd = $('#bellBadge'), w = A.counts.warnings, u = A.counts.unread;
+  if (bd) {
+    bd.classList.toggle('hidden', !(w || u));
+    bd.classList.toggle('w', !w);
+    bd.textContent = w ? '⚠' + w : u;
+  }
+  var ev = $('#navEvents');
+  if (ev) ev.textContent = '警示與通知' + (w ? '（⚠️' + w + '）' : '');
 };
 
 A.navBuild = function () {
@@ -112,12 +159,41 @@ A.route = function () {
     else if (p[0] === 'data' && p[1]) PkgAdmin.open(m, p[1], p[2] || '', q);
     else if (A.views[p[0]]) A.views[p[0]](m, q);
     else A.views.home(m, q);
+    A.foldHints(m);
   };
   if (A.leaving) {
     var l = A.leaving;
     A.leaving = null;
     Promise.resolve(l()).then(go, function (e) { fail(e); go(); });
   } else go();
+};
+
+/**
+ * 長說明收起來：只留第一句，後面按「更多」才展開（只處理純文字的 .hint，裡面有按鈕或連結的不動）。
+ * 展開過的說明記在這台裝置，下次直接展開。
+ */
+A.foldHints = function (root) {
+  var seen = {}; try { seen = JSON.parse(localStorage.getItem('ia_hint_open') || '{}'); } catch (e) {}
+  $all('.hint, .lead', root).forEach(function (el) {
+    if (el.dataset.fold || el.children.length) return;
+    var t = el.textContent, k = t.length + ':' + t.slice(0, 12);
+    if (t.length <= 70 || seen[k]) return;
+    var m = t.slice(0, 64).match(/^.{12,}?[。；！？]/), cut = m ? m[0].length : 48;
+    el.dataset.fold = '1';
+    var more = h('span', { class: 'hint-rest' }, t.slice(cut));
+    var btn = h('button', { type: 'button', class: 'hint-more' }, '更多');
+    el.textContent = '';
+    el.appendChild(document.createTextNode(m ? t.slice(0, cut) : t.slice(0, cut) + '…'));
+    el.appendChild(more); el.appendChild(btn);
+    el.classList.add('folded');
+    btn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var open = el.classList.toggle('folded') === false;
+      if (!m) el.firstChild.textContent = open ? t.slice(0, cut) : t.slice(0, cut) + '…';
+      btn.textContent = open ? '收起' : '更多';
+      try { if (open) seen[k] = 1; else delete seen[k]; localStorage.setItem('ia_hint_open', JSON.stringify(seen)); } catch (x) {}
+    });
+  });
 };
 
 A.title = function (m, title, lead, actions) {
@@ -230,32 +306,33 @@ A.eventRow = function (e, after, hideIgnored) {
 };
 
 A.views.events = function (m) {
-  A.title(m, '警示與通知', '⚠️ 警示要處理掉才會消失（有發布權限的人看過後可以強制發布）；💡 提醒可以釘選或忽略，只對你自己有效。');
+  A.title(m, '警示與通知', '警示處理掉才會消失，會擋住發布；提醒可以釘選或忽略（只影響你自己）。');
   var evBox = h('div', { class: 'section' }, h('div', { class: 'empty loading' }, '檢查中…'));
   var ntBox = h('div', { class: 'section' });
   m.appendChild(evBox);
   m.appendChild(ntBox);
-  var showIgnored = false;
+  var showIgnored = false, sentRead = {};
   var loadEv = function () {
     apiCached('listEvents', [A.camp, true], function (r) {
       clear(evBox).appendChild(h('h2', null, '目前的警示與提醒', h('button', { class: 'btn sm ghost', onclick: function () { showIgnored = !showIgnored; loadEv(); } }, showIgnored ? '隱藏已忽略' : '顯示已忽略')));
       var list = r.events.filter(function (e) { return showIgnored || e.state !== 'ignore'; });
       if (!list.length) evBox.appendChild(h('div', { class: 'card empty' }, '目前沒有需要處理的事 👍'));
       list.forEach(function (e) { evBox.appendChild(A.eventRow(e, loadEv, !showIgnored)); });
-      A.poll();
+      A.badge({ warnings: r.warnings, reminders: r.reminders });
     }).then(null, fail);
   };
   var loadNt = function () {
-    api('listNotifications', A.camp).then(function (r) {
+    apiCached('listNotifications', [A.camp], function (r) {
       clear(ntBox).appendChild(h('h2', null, '通知', r.unread ? h('span', { class: 'tag bad' }, r.unread + ' 則未讀') : null));
       if (!r.list.length) { ntBox.appendChild(h('div', { class: 'card empty' }, '沒有通知')); return; }
       ntBox.appendChild(h('div', { class: 'card', style: { padding: '6px 14px' } }, r.list.map(function (n) {
         var href = n.link ? A.linkOf({ link: n.link }) : '';
         return h('div', { class: 'contact' }, h('span', { class: 'tag ' + (n.read ? '' : 'info') }, n.kindName), h('div', { class: 'who' }, n.text, h('small', null, fmt(n.at))), href ? h('a', { class: 'btn sm', href: href }, '前往') : null);
       })));
-      var unread = r.list.filter(function (n) { return !n.read; }).map(function (n) { return n.id; });
-      if (unread.length) op('notify.read', { data: { ids: unread } }).then(A.poll, function () {});   // 查看即已讀
-    }, fail);
+      var unread = r.list.filter(function (n) { return !n.read && !sentRead[n.id]; }).map(function (n) { sentRead[n.id] = 1; return n.id; });
+      A.badge({ unread: r.unread });
+      if (unread.length) op('notify.read', { data: { ids: unread } }).then(function () { A.badge({ unread: 0 }); }, function () {});   // 查看即已讀
+    }).then(null, fail);
   };
   loadEv();
   loadNt();
@@ -263,7 +340,7 @@ A.views.events = function (m) {
 
 /* ---------------- 成員與權限 ---------------- */
 A.views.members = function (m) {
-  A.title(m, '成員與權限', '專案管理員 → 協作管理員 → 協作者；發布是特殊權限。上游失去權限時，下游由他授出的同一權限會一起收回。');
+  A.title(m, '成員與權限', '誰能編輯哪些地方。撤銷一個人時，他授出去的權限也會一起收回。');
   var box = h('div');
   m.appendChild(box);
   var load = function () {
@@ -384,11 +461,11 @@ A.views.members = function (m) {
 
 /* ---------------- 操作紀錄 ---------------- */
 A.views.log = function (m) {
-  A.title(m, '操作紀錄', '所有寫入都會留下紀錄（自動儲存與心跳除外）。Package 的細節依操作 ID 關聯在同一列。');
+  A.title(m, '操作紀錄', '每一次儲存、發布、權限變更都記在這裡（自動儲存除外）。');
   var q = inp('', { placeholder: '搜尋操作者、類型、對象' }), res = sel([{ value: '', label: '全部結果' }, { value: 'ok', label: '成功' }, { value: 'error', label: '失敗' }], '');
   var box = h('div');
   var load = function () {
-    api('getOpLog', A.camp, { search: q.value, result: res.value, limit: 300 }).then(function (r) {
+    apiCached('getOpLog', [A.camp, { search: q.value, result: res.value, limit: 300 }], function (r) {
       clear(box).appendChild(h('div', { class: 'hint', style: { marginBottom: '6px' } }, '保留 ' + r.retentionDays + ' 天；顯示最新 ' + r.rows.length + ' 筆'));
       box.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['時間', '操作者', '類型', '對象', '結果'].map(function (x) { return h('th', null, x); }))),
         h('tbody', null, r.rows.map(function (x) {
@@ -396,7 +473,7 @@ A.views.log = function (m) {
             h('td', { class: 'small' }, x.target, x.details.map(function (d) { return h('div', { class: 'muted' }, '↳ ' + d.pkg + '：' + d.detail); })),
             h('td', null, x.result === 'ok' ? h('span', { class: 'tag ok' }, '成功') : h('span', { class: 'tag bad' }, '失敗'), x.error ? h('div', { class: 'small muted' }, x.error) : null));
         })))));
-    }, fail);
+    }).then(null, fail);
   };
   var t;
   q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(load, 400); });
@@ -879,7 +956,7 @@ A.views.settings = function (m) {
 
 /* ---------------- Package 管理 ---------------- */
 A.views.packages = function (m) {
-  A.title(m, 'Package 管理', '營隊不能改 Package 程式，但可以調整設定。更新一律在新副本上進行：準備 → 測試環境測試 → 專案管理員正式採用；舊版副本保留。');
+  A.title(m, 'Package 管理', '調整每個 Package 的設定；有新版時先測試再採用，舊版會保留。');
   var box = h('div');
   m.appendChild(box);
   var load = function () { A.reload().then(function () { render(A.pkgs); A.navBuild(); }, fail); };

@@ -263,6 +263,7 @@ var PkgAdmin = (function () {
     m.appendChild(box);
     var fn = (VIEWS[R.pkg] || {})[tab] || (tab === 'config' ? config : null);
     if (fn) fn(box, R.data); else box.appendChild(h('div', { class: 'empty' }, '沒有這個分頁'));
+    A.foldHints(box);
     lockBar();
   }
 
@@ -1580,6 +1581,11 @@ var PkgAdmin = (function () {
         prev.appendChild(h('div', { class: 'small muted' }, '點開後'));
         prev.appendChild(h('div', { class: 'ac-sheet-in' }, pick(Front.actCard(inf, env, 'detail', { edit: true, card: C }), 'detail')));
         if (!info.times.length) prev.appendChild(h('div', { class: 'hint' }, '這個活動還沒排進總流程，時間先空著；學員端會用學員行程或流程裡的時間。'));
+        var its0 = (C.intro && C.intro.items) || [];
+        if (OPEN >= 0 && its0[OPEN]) {
+          prev.appendChild(h('div', { class: 'small muted' }, '簡介卡片第 ' + (OPEN + 1) + ' 張（學員左右滑看到的樣子）'));
+          prev.appendChild(h('div', { class: 'acd-ipv' }, Front.introCard(its0[OPEN], OPEN)));
+        }
       };
 
       var segBtns = function (opts, val, onPick) {
@@ -1608,7 +1614,7 @@ var PkgAdmin = (function () {
         var pick = h('input', { type: 'file', accept: 'image/*', class: 'hidden' });
         pick.addEventListener('change', function () { if (pick.files[0]) upload(pick.files[0], note).then(function (r) { b.img = r.img || r.url; b.pos = { x: 50, y: 50, z: 1 }; draw(); }, fail); });
         var url = inp(b.img || '', { placeholder: '或貼圖片網址 https://（雲端硬碟分享連結也可以）' });
-        url.addEventListener('change', function () { var v = url.value.trim(), m = v.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/); b.img = m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600' : v; draw(); });
+        url.addEventListener('change', function () { b.img = driveImg(url.value); draw(); });
         sec.appendChild(h('div', { class: 'row wrap' }, pick, h('button', { class: 'btn sm', type: 'button', onclick: function () { pick.click(); } }, b.img ? '換圖片' : '上傳圖片'), h('div', { class: 'grow', style: { minWidth: '220px' } }, url)));
         sec.appendChild(note);
         if (b.img) {
@@ -1741,6 +1747,8 @@ var PkgAdmin = (function () {
         return h('div', { class: 'acd-sec' }, h('div', { class: 'row' }, h('h3', { class: 'grow' }, title), add), lb);
       }
 
+      /** 雲端硬碟分享連結 → 可以直接當圖片的網址 */
+      function driveImg(v) { v = String(v || '').trim(); var m = v.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/); return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600' : v; }
       /** 簡介卡片：一張一個遊戲（或一個重點），學員點開活動後左右滑著看 */
       var OPEN = -1;
       function introSec() {
@@ -1749,7 +1757,7 @@ var PkgAdmin = (function () {
         if (!I.items) I.items = [];
         sec.appendChild(h('div', { class: 'row' }, h('h3', { class: 'grow' }, '📖 簡介卡片（左右滑）'),
           I.items.length ? h('button', { class: 'btn sm', type: 'button', onclick: function (ev) { Front.openIntro(I, { name: a.data.name }, ev.target); } }, '▶ 預覽') : null));
-        sec.appendChild(h('div', { class: 'hint' }, '內容太長不想全塞在卡片裡時用：例如賭場每個遊戲一張（名稱、人數與賠率、規則），學員點開活動按「📖」左右滑著看，上面一排名稱可以直接跳。學員要在活動公開後才看得到，想讓大家先看規則就提早公開活動。'));
+        sec.appendChild(h('div', { class: 'hint' }, '規則太長時用：一張放一個遊戲或重點，學員點開活動後左右滑著看。活動公開後學員才看得到。'));
         var tt = inp(I.title || '', { placeholder: '這一疊的標題，例如：賭場遊戲規則', maxlength: '30' });
         tt.addEventListener('input', function () { own(); I.title = tt.value; paint(); });
         sec.appendChild(field('標題', tt));
@@ -1758,21 +1766,28 @@ var PkgAdmin = (function () {
           var open = OPEN === i;
           var mv = function (d) { var j = i + d; if (j < 0 || j >= I.items.length) return; I.items.splice(j, 0, I.items.splice(i, 1)[0]); OPEN = j; draw(); };
           var row = h('div', { class: 'acd-el' + (open ? ' sel' : '') }, h('div', { class: 'acd-eh' },
-            h('b', { class: 'grow small', style: { cursor: 'pointer' }, onclick: function () { OPEN = open ? -1 : i; draw(); } }, (i + 1) + '. ', iconName(it.ic) ? icon(iconName(it.ic), 14) : null, ' ' + (it.name || '（沒有名稱）'), it.tag ? h('span', { class: 'muted', style: { fontWeight: 400 } }, '　' + it.tag.slice(0, 24)) : null),
+            h('b', { class: 'grow small', style: { cursor: 'pointer' }, title: open ? '收起' : '展開編輯', onclick: function () { OPEN = open ? -1 : i; draw(); } }, (i + 1) + '. ', iconName(it.ic) ? icon(iconName(it.ic), 14) : null, ' ' + (it.name || '（沒有名稱）'), it.tag ? h('span', { class: 'muted', style: { fontWeight: 400 } }, '　' + it.tag.slice(0, 24)) : null),
             h('button', { type: 'button', class: 'btn sm ghost', title: '上移', onclick: function () { mv(-1); } }, '↑'), h('button', { type: 'button', class: 'btn sm ghost', title: '下移', onclick: function () { mv(1); } }, '↓'),
             h('button', { type: 'button', class: 'btn sm ghost', title: '複製一張', onclick: function () { I.items.splice(i + 1, 0, JSON.parse(JSON.stringify(it))); OPEN = i + 1; draw(); } }, '⧉'),
             h('button', { type: 'button', class: 'btn sm ghost', style: { color: 'var(--bad)' }, title: '刪除', onclick: function () { I.items.splice(i, 1); OPEN = -1; draw(); } }, '✕')));
           if (open) {
             var eb = h('div', { class: 'acd-eb' });
             var ic = iconPick(it.ic || '', { none: true }), nm = inp(it.name || '', { placeholder: '名稱，例如：百家樂', maxlength: '40' }), tg = inp(it.tag || '', { placeholder: '一行重點，例如：2～6 人｜賠率 1:1｜最低 100', maxlength: '80' });
-            var md = area(it.md || '', { rows: 8, placeholder: '規則、流程、注意事項…（上面的按鈕可以加粗、換色、條列）' }), im = inp(it.img || '', { placeholder: '圖片網址 https://（選填）' });
+            var md = area(it.md || '', { rows: 8, placeholder: '規則、流程、注意事項…（「- 」開頭會變條列）' }), im = inp(it.img || '', { placeholder: '或貼圖片網址 https://（雲端硬碟分享連結也可以）' });
+            var mdT = 0;
             ic.addEventListener('change', function () { it.ic = ic.value; paint(); draw(); });
-            [[nm, 'name'], [tg, 'tag'], [md, 'md'], [im, 'img']].forEach(function (x) { x[0].addEventListener('input', function () { it[x[1]] = x[0].value; if (x[1] !== 'md') paint(); }); });
+            [[nm, 'name'], [tg, 'tag'], [md, 'md']].forEach(function (x) { x[0].addEventListener('input', function () { it[x[1]] = x[0].value; clearTimeout(mdT); mdT = setTimeout(paint, x[1] === 'md' ? 250 : 0); }); });
+            im.addEventListener('change', function () { it.img = driveImg(im.value); im.value = it.img; paint(); draw(); });
             nm.addEventListener('change', draw);
+            var ipick = h('input', { type: 'file', accept: 'image/*', class: 'hidden' }), inote = h('div', { class: 'small', style: { color: 'var(--warn)' } });
+            ipick.addEventListener('change', function () { if (ipick.files[0]) upload(ipick.files[0], inote).then(function (r) { it.img = r.img || r.url; paint(); draw(); }, fail); });
             eb.appendChild(h('div', { class: 'row' }, field('圖示', ic), h('div', { class: 'grow' }, field('名稱', nm))));
-            eb.appendChild(field('重點', tg));
+            eb.appendChild(field('重點（一行，顯示在名稱下面）', tg));
             eb.appendChild(RT.toolbar(md, {})); eb.appendChild(md);
-            eb.appendChild(field('圖片', im));
+            eb.appendChild(field('圖片（選填）', h('div', { class: 'col', style: { gap: '6px' } }, h('div', { class: 'row wrap' }, ipick,
+              h('button', { class: 'btn sm', type: 'button', onclick: function () { ipick.click(); } }, it.img ? '換圖片' : '上傳圖片'),
+              it.img ? h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { it.img = ''; paint(); draw(); } }, '拿掉圖片') : null,
+              h('div', { class: 'grow', style: { minWidth: '200px' } }, im)), inote)));
             row.appendChild(eb);
           }
           list.appendChild(row);
@@ -1781,20 +1796,28 @@ var PkgAdmin = (function () {
         sec.appendChild(list);
         sec.appendChild(h('div', { class: 'row wrap' },
           h('button', { class: 'btn sm', type: 'button', onclick: function () { own(); I.items.push({ ic: '', name: '', tag: '', md: '' }); OPEN = I.items.length - 1; draw(); } }, '＋ 新增一張'),
-          h('button', { class: 'btn sm ghost', type: 'button', onclick: bulk }, '📋 從文字一次貼上')));
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { bulk(false); } }, '從文字一次貼上'),
+          I.items.length ? h('button', { class: 'btn sm ghost', type: 'button', title: '把所有卡片變成一段文字，一次改完再套用', onclick: function () { bulk(true); } }, '用文字編輯全部') : null));
         return sec;
       }
       /** 一次貼上：「## 名稱」開始一張；名稱前面可以放一個表情當圖示；緊接的「> 」那一行當重點 */
-      function bulk() {
-        var ta = area('', { rows: 14, placeholder: '## 🎲 百家樂\n> 2～6 人｜賠率 1:1\n規則第一行…\n規則第二行…\n\n## 🃏 十點半\n> 最低下注 100\n…' });
-        var mode = sel([{ value: 'add', label: '加在後面' }, { value: 'replace', label: '取代全部' }], 'add');
-        modal({ title: '從文字一次貼上', wide: true, body: h('div', null, h('p', { class: 'small muted' }, '從 Google 文件或企劃書複製過來，每個遊戲前面加一行「## 名稱」。名稱前面放的表情（例如骰子、撲克牌）會自動換成對應的線條圖示；下一行用「> 」開頭的會當成重點（人數、賠率）。'), ta, field('貼上的卡片', mode)),
+      function bulk(all) {
+        var cur0 = (C.intro && C.intro.items) || [];
+        var text = all ? cur0.map(function (it) {
+          var ic = iconName(it.ic);
+          return '## ' + (ic ? '[' + ic + '] ' : '') + (it.name || '') + (it.tag ? '\n> ' + it.tag : '') + (it.img ? '\n!圖 ' + it.img : '') + (String(it.md || '').trim() ? '\n' + String(it.md).trim() : '');
+        }).join('\n\n') : '';
+        var ta = area(text, { rows: all ? 20 : 14, placeholder: '## 🎲 百家樂\n> 2～6 人｜賠率 1:1\n規則第一行…\n規則第二行…\n\n## 🃏 十點半\n> 最低下注 100\n…' });
+        var mode = sel([{ value: 'add', label: '加在後面' }, { value: 'replace', label: '取代全部' }], all ? 'replace' : 'add');
+        modal({ title: all ? '用文字編輯全部卡片' : '從文字一次貼上', wide: true, body: h('div', null, h('p', { class: 'small muted' }, '每張卡片用「## 名稱」開頭；下一行「> 」開頭是重點；其餘是內容。名稱前面的表情或 [dice] 這種寫法會變成線條圖示。'), ta, all ? null : field('貼上的卡片', mode)),
           actions: [{ text: '取消' }, { text: '加入', cls: 'primary', onClick: function () {
             var out = [], cur = null;
             String(ta.value).split(/\r?\n/).forEach(function (line) {
               var m = line.match(/^\s*#{1,3}\s+(.+)$/);
-              if (m) { var t = m[1].trim(), em = t.match(/^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*(.*)$/u); cur = { ic: em ? iconName(em[1]) : '', name: (em ? em[2] : t).slice(0, 40), tag: '', md: '' }; out.push(cur); return; }
+              if (m) { var t = m[1].trim(), em = t.match(/^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*(.*)$/u) || t.match(/^\[([\w-]+)\]\s*(.*)$/); cur = { ic: em ? iconName(em[1]) : '', name: (em ? em[2] : t).slice(0, 40), tag: '', md: '' }; out.push(cur); return; }
               if (!cur) return;
+              var pic = line.match(/^\s*!圖\s+(\S+)\s*$/);
+              if (pic && !cur.md.trim()) { cur.img = driveImg(pic[1]); return; }
               var q = line.match(/^\s*>\s?(.*)$/);
               if (q && !cur.tag && !cur.md.trim()) { cur.tag = q[1].trim().slice(0, 80); return; }
               cur.md += (cur.md ? '\n' : '') + line;
@@ -1802,16 +1825,16 @@ var PkgAdmin = (function () {
             out.forEach(function (x) { x.md = x.md.replace(/^\s+|\s+$/g, ''); });
             if (!out.length) { toast('沒有找到「## 名稱」開頭的行', true); return false; }
             var I = C.intro || (C.intro = { title: '', items: [] });
-            I.items = mode.value === 'replace' ? out : (I.items || []).concat(out);
+            I.items = all || mode.value === 'replace' ? out : (I.items || []).concat(out);
             if (I.items.length > 40) { toast('最多 40 張', true); I.items = I.items.slice(0, 40); }
-            OPEN = -1; draw(); toast('加入 ' + out.length + ' 張，記得按「儲存卡片」');
+            OPEN = -1; draw(); toast((all ? '已套用 ' : '加入 ') + out.length + ' 張，記得按「儲存卡片」');
             return true;
           } }] });
       }
       function draw() {
         var y = window.scrollY;
         clear(ed);
-        ed.appendChild(h('div', { class: 'row wrap', style: { marginBottom: '10px' } }, h('h2', { class: 'grow' }, a.data.name), a.data.card ? h('span', { class: 'tag ok' }, '已自訂') : h('span', { class: 'tag' }, '預設樣式')));
+        ed.appendChild(h('div', { class: 'row wrap', style: { marginBottom: '10px' } }, h('h2', { class: 'grow' }, a.data.name), a.data.card ? h('span', { class: 'tag ok acd-custom' }, '已自訂') : h('span', { class: 'tag acd-custom' }, '預設樣式')));
         ed.appendChild(bgSec());
         ed.appendChild(lookSec());
         ed.appendChild(listBox('cover', '封面'));
@@ -1824,9 +1847,28 @@ var PkgAdmin = (function () {
         window.scrollTo(0, y);
         T.check();
       }
+      // 背景儲存：按下去馬上可以繼續改，上傳排隊進行；失敗時改動還在、會再變成「尚未儲存」
+      var SAVING = 0;
       saveBtn.addEventListener('click', function () {
-        var card = JSON.parse(JSON.stringify(C));
-        busy(saveBtn, function () { return run('activity.card', { id: a.id, card: card }, { ver: a.version, msg: '已儲存「' + a.data.name + '」的卡片' }); }).then(null, function () {});
+        var card = JSON.parse(JSON.stringify(C)), prev = T.accept(), pkg = R.pkg;
+        SAVING++; UPLOADING_++; saveBtn.textContent = '儲存中…';
+        var end = function () { SAVING--; UPLOADING_--; if (!SAVING) saveBtn.textContent = '儲存卡片'; };
+        UPQ = UPQ.then(function () {
+          return A.op('pkg.data', { action: 'update', target: { pkg: pkg, op: 'activity.card', tab: pageTab(), fresh: true }, data: { id: a.id, card: card }, ver: a.version }).then(function (x) {
+            end();
+            var ad = x && x._extra && x._extra.admin, cur = ad && (ad.data.activities || []).filter(function (y) { return y.id === a.id; })[0];
+            if (cur) { a.version = cur.version; a.data = cur.data; } else a.version = (Number(a.version) || 0) + 1;
+            LK.mine = true;
+            applyAdmin(pkg, ad, false);
+            var tg = ed.querySelector('.acd-custom'); if (tg) { tg.className = 'tag ok acd-custom'; tg.textContent = '已自訂'; }
+            toast('已儲存「' + a.data.name + '」的卡片');
+          }, function (e) {
+            end(); T.restore(prev);
+            if (e.code === 'CONFLICT') { toast(e.message + '（重新載入最新的卡片）', true); reload(); return; }
+            if (e.code === 'LOCK') { LK.other = true; LK.mine = false; R.canEdit = false; lockBar(); }
+            toast('卡片沒存成功，改動還在畫面上，請再按一次儲存：' + e.message, true);
+          });
+        });
       });
       var T = track(ed, function () { return C; }, saveBtn);
       draw();
