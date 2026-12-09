@@ -2061,3 +2061,9 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-pace-go { opacity: 0 !important; transition: opacity 1.4s ease 0.6s; }
 @media (prefers-reduced-motion: reduce) { .pz-pace-s { animation: none; } }
 .pz-lobby:has(.pz-pace) .pz-close { z-index: 13; }
+/* 窄螢幕（Daniel 12/09 Safari）：八格鑰匙袋一排會蓋住左上角回星辰、右上角 ✕：改成兩排四格，夾在兩個按鈕中間 */
+@media (max-width: 419px) { .pz-tray-8 { flex-wrap: wrap; justify-content: center; width: calc(4 * 30px + 3 * 4px + 16px); box-sizing: border-box; } }
+@media (max-width: 349px) { .pz-tray:not(.pz-tray-8) .pz-pouch { width: 38px; height: 38px; } .pz-tray:not(.pz-tray-8) { gap: 6px; padding: 5px 8px; } }
+/* 關掉瀏覽器「點兩下放大」（Daniel 12/09）：manipulation＝可以捲、可以兩指縮放，但不會因為連點兩下而放大。
+   用 * 的權重是 0：各元件自己寫的 touch-action（例如拖曳用的 none）照樣有效 */
+* { touch-action: manipulation; }
