@@ -214,6 +214,23 @@ var Puzzle = (function () {
     return { el: w, stop: stop };
   }
 
+  /** 全部攔截（Daniel 12/09，像系統維護）：同一個停住的時鐘，沒有時間線；每分鐘問一次，解除了就照常打開 */
+  function holdScreen() {
+    var w = el('div', 'pz-pace pz-maint'), clk = el('div', 'pz-pace-clock');
+    ['h', 'm', 's'].forEach(function (k) { clk.appendChild(el('i', 'pz-pace-' + k)); });
+    clk.appendChild(el('b'));
+    w.appendChild(clk);
+    w.appendChild(el('div', 'pz-pace-t1', '時間暫停了。'));
+    w.appendChild(el('div', 'pz-pace-t2', '世界正在維護，稍後再回來。'));
+    box.appendChild(w);
+    requestAnimationFrame(function () { w.classList.add('on'); });
+    var iv = setInterval(function () {
+      if (!w.isConnected) { clearInterval(iv); return; }
+      if (document.hidden) return;
+      call('view').then(function (v) { if (!v.hold && w.isConnected) { clearInterval(iv); setStage(v.stage); open(v); } }, function () {});
+    }, 60000);
+  }
+
   /* ---------------- 大廳 ---------------- */
   var onShut = null;   // 大廳關掉時要做的事（從假登出進工業：關掉就回到 App）
   function close() {
@@ -260,6 +277,7 @@ var Puzzle = (function () {
     if (v.stage < 7) lsSet('tech', '');
     purgeStop();
     [].slice.call(box.children).forEach(function (c) { if (!c.classList.contains('pz-close')) c.remove(); });
+    if (v.hold) { box.className = 'pz-lobby pz-ind'; curW = ''; holdScreen(); return; }   // 全部攔截（像系統維護）
     if (v.stage === 7 && lsGet('fin') === 'pending' && v.tech) { v.stage = 8; v.tech.fin = true; fnSend(); }   // 看完了但後端還沒記到：一樣算第 8 關
     if (v.stage < 7) lsSet('fin', '');
     curW = v.stage >= 8 ? '' : v.stage === 7 ? 'tech' : v.stage === 6 ? 'gear' : v.stage >= 4 ? 'rune' : 'star';   // 遊玩秒數記在「正在破的那個世界」（回去看舊世界也算這一關的時間；虛無之地不算）
@@ -810,7 +828,13 @@ var Puzzle = (function () {
   }
   function shadowEl(c) {
     var b = el('button', 'pz-shadow'); b.type = 'button'; b.setAttribute('aria-label', '一個影子');
-    b.style.left = pct(c.at[0]); b.style.top = pct(c.at[1]); b.style.width = pct(c.at[2]);
+    /** 矮螢幕（Safari）底圖下緣被裁掉：影子不要走到看不到的地方（12/09 順流程） */
+    function visY(y) {
+      if (!med) return y; var sr = med.stg.getBoundingClientRect(), rr = med.root.getBoundingClientRect(); if (!sr.height) return y;
+      var lo = (rr.top - sr.top) / sr.height + 0.08, hi = (rr.bottom - sr.top) / sr.height - 0.07;
+      return Math.max(lo, Math.min(hi, y));
+    }
+    b.style.left = pct(c.at[0]); b.style.top = pct(visY(c.at[1])); b.style.width = pct(c.at[2]);
     var im = el('img'); im.src = c.src; im.alt = ''; im.draggable = false; b.appendChild(im);
     // 影子到處飄（Daniel 11/30）：在地面一帶慢慢遊走，換方向時轉身
     var x0 = c.at[0];
@@ -819,7 +843,7 @@ var Puzzle = (function () {
       var nx = 0.14 + Math.random() * 0.72, ny = 0.62 + Math.random() * 0.3;
       if (Math.abs(nx - x0) < 0.12) nx = nx < 0.5 ? nx + 0.25 : nx - 0.25;   // 每次都走遠一點，看得出在動
       b.classList.toggle('pz-shadow-l', nx < x0); x0 = nx;
-      b.style.left = pct(nx); b.style.top = pct(ny);
+      b.style.left = pct(nx); b.style.top = pct(visY(ny));
       setTimeout(roam, 5200 + Math.random() * 2600);
     }
     if (!reduced()) setTimeout(roam, 2600);
@@ -2074,8 +2098,12 @@ var Puzzle = (function () {
   }
   function afterText(cur, still) {
     if (cur.afterEl || !cur.I.after) return;
-    cur.afterEl = nextHint(cur.I.after, still || reduced(), cur.dial.lay);
-    cur.afterEl.classList.add('pz-ind-after');
+    var n = cur.afterEl = nextHint(cur.I.after, still || reduced(), cur.dial.lay);
+    n.classList.add('pz-ind-after');
+    // 提示詞很長，矮螢幕會蓋住確認、水晶、地圖（12/09 順流程）：點一下收成小標籤，再點打開；再進來而且螢幕矮就先收著
+    n.setAttribute('role', 'button'); n.setAttribute('aria-label', '提示');
+    n.onclick = function (e) { e.stopPropagation(); n.classList.toggle('pz-after-min'); };
+    if (still && window.innerHeight < 760) n.classList.add('pz-after-min');
   }
   /** 背景故事（組好時自動出現；之後從地圖上的按鈕再看） */
   function storyOpen(cur, first, onEnd) {

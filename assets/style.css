@@ -2067,3 +2067,10 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 /* 關掉瀏覽器「點兩下放大」（Daniel 12/09）：manipulation＝可以捲、可以兩指縮放，但不會因為連點兩下而放大。
    用 * 的權重是 0：各元件自己寫的 touch-action（例如拖曳用的 none）照樣有效 */
 * { touch-action: manipulation; }
+/* 機關輪召喚出來時，暗幕蓋住了右上角 ✕（12/09 順流程）：✕ 留在最上面，隨時能離開（再進來會重新召喚） */
+.pz-lobby:has(.pz-summoning) .pz-close { z-index: 13; }
+/* 工業看完三組密碼後的提示詞：可以收成小標籤（12/09） */
+.pz-ind-after.pz-after-min { width: auto; padding: 6px 16px; font-size: 14px; line-height: 1.4; }
+.pz-ind-after.pz-after-min p { display: none; }
+.pz-ind-after.pz-after-min::before { content: '📜 提示'; letter-spacing: .15em; }
+.pz-ind-after:not(.pz-after-min)::after { content: '點一下收起'; display: block; margin-top: 6px; font-size: 11px; letter-spacing: .1em; opacity: .55; }

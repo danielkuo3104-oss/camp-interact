@@ -508,12 +508,21 @@ function paceCard(cfg, at, start, reload) {
   var ri = row('ind', '工業', '星辰、中世紀不受限；這之前輸入暗號進到工業，只看到攔截畫面'), rs = row('sig', '最後一關「訊號」', '三個世界的 bug 都能找，找齊後要等到這個時間才播最後一關');
   var save = h('button', { class: 'btn sm primary', onclick: function () {
     var g = function (r) { return { day: Number(r.d.value), at: r.t.value || '00:00' }; };
-    var d = { on: on.firstChild.checked, staff: staff.firstChild.checked, show: show.firstChild.checked, ind: g(ri), sig: g(rs) };
+    var d = { on: on.firstChild.checked, staff: staff.firstChild.checked, show: show.firstChild.checked, hold: !!cfg.hold, ind: g(ri), sig: g(rs) };
     save.disabled = true;
     A.op('egg.settings', { data: { pace: d } }).then(function () { save.disabled = false; toast('已儲存'); reload(); }, function (e) { save.disabled = false; fail(e); });
   } }, '儲存');
+  var hold = !!cfg.hold;
+  var holdBtn = h('button', { class: 'btn sm' + (hold ? ' primary' : ''), style: hold ? {} : { borderColor: '#dc2626', color: '#dc2626' }, onclick: function () {
+    confirmBox(hold ? '解除全部攔截' : '全部攔截', hold ? '讓大家回到隱藏解謎？' : '所有學員、工作人員打開隱藏解謎都只看到「時間暫停了。世界正在維護，稍後再回來。」，什麼都不能做（進度不會掉，解除後照常）。你自己和預覽不受影響。', hold ? '解除' : '全部攔截', !hold).then(function (ok) {
+      if (!ok) return;
+      var d = JSON.parse(JSON.stringify(cfg)); d.hold = !hold; holdBtn.disabled = true;
+      A.op('egg.settings', { data: { pace: d } }).then(function () { toast(!hold ? '已全部攔截' : '已解除'); reload(); }, function (e) { holdBtn.disabled = false; fail(e); });
+    });
+  } }, hold ? '▶ 解除全部攔截' : '⛔ 全部攔截（像系統維護）');
   return h('div', { class: 'card col', style: { gap: '12px', padding: '18px 20px' } },
-    h('b', null, '⏳ 解題節奏'),
+    h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { class: 'grow' }, '⏳ 解題節奏'), holdBtn),
+    hold ? h('div', { class: 'small', style: { color: '#b91c1c', fontWeight: 600 } }, '⛔ 全部攔截中：所有人打開隱藏解謎只看到維護畫面') : null,
     h('div', { class: 'small muted' }, '怕玩家解太快、沒有體驗：還沒到開放時間的人只看到停住的時鐘「你超前你的時代。時間還沒走到這。」和一條跟著營期走的時間線，時間到自動打開。進度照樣保留，停在這裡的時間不算遊玩時間；你（系統終端、預覽）不受限。' + (start ? '天數從營期開始日 ' + start + ' 算。' : '營隊設定還沒填營期開始日：不會擋。')),
     on, staff, show, ri.el, rs.el, h('div', null, save));
 }
@@ -686,7 +695,7 @@ function puzzleCard(list, pv, reload) {
     list.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['誰', '到哪', '點錯／點擊次數', '進星辰', '最後', ''].map(function (x) { return h('th', null, x); }))),
       h('tbody', null, list.map(function (x) {
         var nm = x.kind === 'root' ? '你的預覽' : (x.name || x.who) + (x.kind === 'worker' ? '（工作人員）' : '');
-        return h('tr', null, h('td', null, nm), h('td', null, h('b', null, ST[x.stage] || ('第 ' + x.stage + ' 關')), x.stage === 4 || x.stage === 5 ? h('span', { class: 'small muted' }, '（鑰匙 ' + (x.keys || 0) + '/' + (x.stage === 4 ? 4 : 8) + '）') : x.stage === 6 ? h('span', { class: 'small muted' }, x.asm ? '（密碼 ' + (x.solved || 0) + '/3，轉了 ' + (x.dtries || 0) + ' 次）' : '（環 ' + (x.rings || 0) + '/3）') : x.stage === 7 ? h('span', { class: 'small muted' }, x.breach ? '（bug ' + (x.bugs || 0) + '/16）' : '（屏障還沒破）') : x.stage >= 8 && x.seam ? h('span', { class: 'small muted' }, '（夾層 ' + (x.seam.trips || 0) + ' 趟、最多亮到 ' + 'DANIEL'.slice(0, x.seam.best || 0) + (x.seam.best ? '' : '0') + '）') : null, x.calt ? h('div', { class: 'small', style: 'color:#b8860b;font-weight:600' }, '✨ 用 TO WISH ME 解開暗號（SHOWTIME 的重組）') : null, x.replays ? h('div', { class: 'small muted' }, '重新啟動 ' + x.replays + ' 次' + (x.fin9 ? '・第一次浮上 ' + fmt(x.fin9) : '') + '（重玩不列入結算）') : null), h('td', null, x.tries || 0),
+        return h('tr', null, h('td', null, nm), h('td', null, h('b', null, ST[x.stage] || ('第 ' + x.stage + ' 關')), x.stage === 4 || x.stage === 5 ? h('span', { class: 'small muted' }, '（鑰匙 ' + (x.keys || 0) + '/' + (x.stage === 4 ? 4 : 8) + '）') : x.stage === 6 ? h('span', { class: 'small muted' }, x.asm ? '（密碼 ' + (x.solved || 0) + '/3，轉了 ' + (x.dtries || 0) + ' 次）' : '（環 ' + (x.rings || 0) + '/3）') : x.stage === 7 ? h('span', { class: 'small muted' }, x.breach ? '（bug ' + (x.bugs || 0) + '/16）' : '（屏障還沒破）') : x.stage >= 8 && x.seam ? h('span', { class: 'small muted' }, '（夾層 ' + (x.seam.trips || 0) + ' 趟、最多亮到 ' + 'DANIEL'.slice(0, x.seam.best || 0) + (x.seam.best ? '' : '0') + '）') : null, x.calt ? h('div', { class: 'small', style: 'color:#b8860b;font-weight:600' }, '✨ 用 TO WISH ME 解開暗號（SHOWTIME 的重組）') : null, x.gh ? h('div', { class: 'small', style: 'color:#7c3aed;font-weight:600' }, '⏳ 解很快：' + [x.gh.ind ? '碰到工業攔截 ' + fmt(x.gh.ind) : '', x.gh.sig ? '碰到最後一關攔截 ' + fmt(x.gh.sig) : ''].filter(Boolean).join('・')) : null, x.replays ? h('div', { class: 'small muted' }, '重新啟動 ' + x.replays + ' 次' + (x.fin9 ? '・第一次浮上 ' + fmt(x.fin9) : '') + '（重玩不列入結算）') : null), h('td', null, x.tries || 0),
           h('td', { class: 'small' }, x.t1 ? fmt(x.t1) : ''), h('td', { class: 'small' }, x.at ? fmt(x.at) : ''),
           h('td', null, h('div', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } }, restore(x.who, nm), h('button', { class: 'btn sm', onclick: function () { reset(x.who, nm); } }, '重設'))));
       })))) : h('div', { class: 'muted' }, '還沒有人進來。'),
