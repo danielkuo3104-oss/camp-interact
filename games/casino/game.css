@@ -77,6 +77,14 @@
 .cs-balls.sm .cs-ball { width: 30px; height: 30px; font-size: 13px; }
 .cs-ball.mine { --b: #ececec; color: #555; box-shadow: none; }
 .cs-ball.mine.hit { --b: #ffd166; color: #222; box-shadow: 0 0 0 3px rgba(255,209,102,.5); }
+.cs-ball.sp { outline: 3px solid #8b2c22; outline-offset: 2px; } .cs-ball.mine.hit.sp { --b: #f3d2cc; }
+.cs-sp-lbl { font-size: 12px; font-weight: 800; color: #8b2c22; margin-left: 6px; padding-left: 8px; border-left: 2px solid rgba(0,0,0,.15); }
+.cs-balls.big .cs-sp-lbl { font-size: clamp(14px, 1.6vw, 24px); color: #ffd98a; border-left-color: rgba(255,255,255,.25); }
+.cs-lt-table { margin-top: 8px; border: 1px solid var(--line, #eee); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.cs-lt-row { display: grid; grid-template-columns: 3.2em 1fr auto; gap: 8px; padding: 5px 10px; align-items: baseline; }
+.cs-lt-row + .cs-lt-row { border-top: 1px solid var(--line, #eee); }
+.cs-lt-row.top { background: rgba(139,44,34,.06); } .cs-lt-row.top .cs-lt-amt { color: #8b2c22; }
+.cs-lt-amt { font-weight: 800; font-variant-numeric: tabular-nums; }
 .cs-balls.big .cs-ball { width: clamp(54px, 7vw, 110px); height: clamp(54px, 7vw, 110px); font-size: clamp(22px, 3vw, 46px); }
 .cs-drawbox { border: 2px solid #ffd166; background: linear-gradient(180deg, #fffaf0, var(--surface, #fff)); }
 .cs-tk { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line, #eee); flex-wrap: wrap; }
@@ -174,6 +182,8 @@ body.cs-showing .game-bar a, body.cs-showing .game-act { color: #fff; }
 .cs-s-opt { display: flex; flex-direction: column; gap: 6px; padding: 22px; border-radius: 18px; background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,215,120,.4); color: #fff; text-decoration: none; }
 .cs-s-opt b { font-size: 26px; color: #ffd978; } .cs-s-opt span { opacity: .8; }
 .cs-s-wait { font-size: clamp(20px, 2.6vw, 40px); text-align: center; opacity: .85; padding: 4vh 0; }
+.cs-s-pot { margin-top: 2vh; font-size: clamp(26px, 3.4vw, 54px); font-weight: 900; color: #ffd98a; }
+.cs-s-prow small { font-size: .65em; opacity: .75; }
 .cs-s-main { display: flex; gap: 3vw; align-items: center; justify-content: center; flex: 1; flex-wrap: wrap; }
 .cs-s-drumwrap { position: relative; width: min(40vw, 58vh); flex: none; transition: width .8s; }
 .cs-stage.done .cs-s-drumwrap { width: min(22vw, 32vh); }
@@ -183,7 +193,7 @@ body.cs-showing .game-bar a, body.cs-showing .game-act { color: #fff; }
 .cs-s-side { display: flex; flex-direction: column; gap: 2vh; min-width: min(50vw, 700px); }
 .cs-s-sorted { font-size: clamp(16px, 1.8vw, 26px); opacity: .85; }
 .cs-s-res { display: flex; flex-direction: column; gap: 1vh; }
-.cs-s-prow { display: grid; grid-template-columns: auto auto 1fr; gap: 1.5vw; align-items: baseline; font-size: clamp(18px, 2vw, 30px); padding: 1vh 1vw; border-radius: 12px; background: rgba(255,255,255,.06); }
+.cs-s-prow { display: grid; grid-template-columns: auto auto auto 1fr; gap: 1.5vw; align-items: baseline; font-size: clamp(18px, 2vw, 30px); padding: 1vh 1vw; border-radius: 12px; background: rgba(255,255,255,.06); }
 .cs-s-prow.has { background: rgba(255,209,102,.18); } .cs-s-prow.has.jackpot { background: rgba(255,209,102,.35); }
 .cs-s-names { opacity: .9; }
 /* 股市看板 */
