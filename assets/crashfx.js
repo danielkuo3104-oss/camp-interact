@@ -83,7 +83,7 @@ var CrashFx = (function () {
   function run(kind, force, after) {
     if (running) return false;
     var left = coolLeft();
-    if (left && !force) { if (!after && window.toast) toast('系統正在自我修復，' + left + ' 秒後再試 🔧'); return false; }
+    if (left && !force) { if (!after && window.toast) toast('系統正在自我修復，' + left + ' 秒後再試'); return false; }
     var root = document.getElementById('root') || document.body;
     var list = reduced() ? ['popups', 'bsod'] : KINDS;
     kind = FX[kind] ? kind : pick(list);
@@ -119,7 +119,7 @@ var CrashFx = (function () {
       if (o.first) {   // 第一位報名：一樣會壞掉（假當機還是同一個彩蛋），修好之後多一場金色彩帶；冷卻中或假當機關掉就直接金色彩帶
         var gold = function () {
           confetti(true);
-          if (window.toast) toast('✨ 你果然是第一個發現的');
+          if (window.toast) toast('你果然是第一個發現的');
           if (o.found) o.found('first-copy');
         };
         if (o.crash && run(null, false, gold)) { if (o.found) o.found('crash'); } else gold();
@@ -139,7 +139,7 @@ var CrashFx = (function () {
     try { if (!preview) localStorage.setItem(k, '1'); } catch (e) {}
     setTimeout(function () {
       confetti(false);
-      if (window.modal) modal({ title: '🥇 謝謝你第一個報名！', body: el('p', 'fe-thx', '你是這一屆第一位報名的學員。這個營隊裡藏了幾個只有你看得到的小東西，慢慢找吧 😉'), actions: [{ text: '好，我去找找', cls: 'primary' }] });
+      if (window.modal) modal({ title: '謝謝你第一個報名！', body: el('p', 'fe-thx', '你是這一屆第一位報名的學員。這個營隊裡藏了幾個只有你看得到的小東西，慢慢找吧 😉'), actions: [{ text: '好，我去找找', cls: 'primary' }] });
       if (found) found('first-thanks');
     }, 600);
     return true;

@@ -89,7 +89,7 @@ var CampGame = (function () {
   for (var i = 0; i < sides.length && !side; i++) if (store('ia_f_' + camp + '_' + sides[i])) side = sides[i];
   function needLogin() {
     var s = want === 'worker' ? 'worker' : 'student';
-    msg('請先登入', '這個瀏覽器還沒登入營隊互動（' + (s === 'worker' ? '工作人員端' : '學員端') + '）。登入後會自動回到遊戲。下次請用遊戲裡的「📷 掃描」，就不會跑到別的瀏覽器。',
+    msg('請先登入', '這個瀏覽器還沒登入營隊互動（' + (s === 'worker' ? '工作人員端' : '學員端') + '）。登入後會自動回到遊戲。下次請用遊戲裡的「掃描」，就不會跑到別的瀏覽器。',
       h('div', { class: 'col', style: { gap: '8px' } },
         h('a', { class: 'btn primary', href: 'app.html?c=' + encodeURIComponent(camp) + '&s=' + s + '&back=' + encodeURIComponent(location.pathname.split('/').pop() + location.search) }, '前往登入'),
         // 編輯者（管理端帳號）：用管理端登入，登入後直接回到這個遊戲（關主連結是關主畫面，其他是試玩）
@@ -131,7 +131,7 @@ var CampGame = (function () {
     var ring = svgEl('circle', { class: 'gd-bar', cx: 60, cy: 60, r: R, 'stroke-dasharray': C, 'stroke-dashoffset': C });
     var svg = svgEl('svg', { class: 'gd-ring', viewBox: '0 0 120 120' }, [svgEl('circle', { class: 'gd-track', cx: 60, cy: 60, r: R }), ring]);
     var pct = h('div', { class: 'gd-pct' }, '0%'), status = h('div', { class: 'gd-note' }, note || '下載遊戲到手機…'), file = h('div', { class: 'gd-file muted' }, '');
-    var box = h('div', { class: 'gd' }, h('div', { class: 'gd-icon' }, '🎮'), h('div', { class: 'gd-name' }, name),
+    var box = h('div', { class: 'gd' }, h('div', { class: 'gd-icon' }, icon('play', 44)), h('div', { class: 'gd-name' }, name),
       h('div', { class: 'gd-wrap' }, svg, pct), status, file);
     screen(h('div', { class: 'login-wrap' }, h('div', { class: 'card login-card col' }, box)));
     dl = {
@@ -218,7 +218,7 @@ var CampGame = (function () {
   function camHelp() {
     var ua = navigator.userAgent, ios = isIos_(), android = /Android/i.test(ua);
     var steps = ios ? ['打開手機的「設定」App', '往下找到「App」→「Safari」（舊版 iOS 直接在設定裡找「Safari」）', '在「網站設定」裡點「相機」，改成「允許」', '回到這一頁，重新整理後再按一次掃描']
-      : android ? ['點網址列左邊的圖示（鎖頭或「⚙」）→「權限」→「相機」，改成「允許」', '如果那裡沒有：Chrome 右上「⋮」→「設定」→「網站設定」→「相機」，把這個網站從「已封鎖」改成「允許」', '還是不行：打開手機的「設定」→「應用程式」→「Chrome」→「權限」→「相機」，改成「允許」', '回到這一頁，重新整理後再按一次掃描']
+      : android ? ['點網址列左邊的圖示（鎖頭或「」）→「權限」→「相機」，改成「允許」', '如果那裡沒有：Chrome 右上「⋮」→「設定」→「網站設定」→「相機」，把這個網站從「已封鎖」改成「允許」', '還是不行：打開手機的「設定」→「應用程式」→「Chrome」→「權限」→「相機」，改成「允許」', '回到這一頁，重新整理後再按一次掃描']
       : ['點網址列左邊的圖示，把「相機」改成「允許」', '回到這一頁，重新整理後再按一次掃描'];
     return h('div', null, h('b', null, ios ? 'iPhone 打開相機權限' : android ? 'Android 打開相機權限' : '打開相機權限'),
       h('ol', null, steps.map(function (t) { return h('li', null, t); })),
@@ -306,7 +306,7 @@ var CampGame = (function () {
           ticket = r.ticket; store(MK, ticket, true); act.master.ok = true; done(info);
         }, function (e) { go.disabled = false; err.textContent = e.message; pass.select(); });
       });
-      msg('🎯 關主登入', '「' + act.name + '」需要關主通行碼（問活動負責人）。', h('div', { class: 'col', style: { gap: '10px' } }, form,
+      msg('關主登入', '「' + act.name + '」需要關主通行碼（問活動負責人）。', h('div', { class: 'col', style: { gap: '10px' } }, form,
         h('a', { class: 'btn', href: homeHref }, homeText)));
       setTimeout(function () { pass.focus(); }, 50);
     });
@@ -322,7 +322,7 @@ var CampGame = (function () {
     return new Promise(function (done) {
       var grid = h('div', { class: 'game-sq' });
       for (var i = 1; i <= n; i++) (function (q) { grid.appendChild(h('button', { class: 'btn', onclick: function () { store(TQ, String(q)); done(String(q)); } }, '第 ' + q + ' 小隊')); })(i);
-      msg('🎮 試玩「' + info.activity.name + '」', '用玩家身分試玩：選一個小隊。試玩的資料跟正式分開，不會影響學員。', h('div', { class: 'col', style: { gap: '10px' } }, grid,
+      msg('試玩「' + info.activity.name + '」', '用玩家身分試玩：選一個小隊。試玩的資料跟正式分開，不會影響學員。', h('div', { class: 'col', style: { gap: '10px' } }, grid,
         h('a', { class: 'btn ghost', href: homeHref }, homeText)));
     });
   }
@@ -477,14 +477,14 @@ var CampGame = (function () {
     var back = h('a', { class: 'game-back', href: homeHref }, homeText);
     var boardBtn = scoring && view !== 'board' ? h('button', { class: 'game-chip', type: 'button', onclick: function () {
       var body = h('div'), w = host.scoreboard(body, { tabs: true });
-      modal({ title: '🏆 即時分數', body: h('div', null, body, crew ? h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } },
-        h('a', { class: 'btn', href: host.link({ view: 'board' }), target: '_blank' }, '📺 投影分數榜')) : null), onClose: function () { w.stop(); } });
-    } }, '🏆 分數') : null;
+      modal({ title: '即時分數', body: h('div', null, body, crew ? h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } },
+        h('a', { class: 'btn', href: host.link({ view: 'board' }), target: '_blank' }, '投影分數榜')) : null), onClose: function () { w.stop(); } });
+    } }, '分數') : null;
     // 投影畫面（view=show／board）：右上角直接回主持人畫面、全螢幕、結束投影，不用回主頁再從活動進來
     var showBar = view === 'show' || view === 'board' ? gameShowBar(host) : null;
     screen(h('div', null, h('div', { class: 'game-bar' }, back, act && !showBar ? h('span', { class: 'game-act' }, act.name) : null, boardBtn), showBar,
-      act && act.test ? h('div', { class: 'game-testbar' }, '🧪 測試模式：跟正式一樣（日期當作今天），結束測試後全部歸零') : null,
-      bench ? h('div', { class: 'game-testbar' }, '🧪 測試台：' + VP.name + '・第 ' + trialSq + ' 小隊') : trial ? h('div', { class: 'game-testbar' }, '🎮 試玩：第 ' + trialSq + ' 小隊（資料跟正式分開）　', h('a', { href: '#', onclick: function (ev) { ev.preventDefault(); store(TQ, null); location.reload(); } }, '換小隊')) : null, el));
+      act && act.test ? h('div', { class: 'game-testbar' }, '測試模式：跟正式一樣（日期當作今天），結束測試後全部歸零') : null,
+      bench ? h('div', { class: 'game-testbar' }, '測試台：' + VP.name + '・第 ' + trialSq + ' 小隊') : trial ? h('div', { class: 'game-testbar' }, '試玩：第 ' + trialSq + ' 小隊（資料跟正式分開）　', h('a', { href: '#', onclick: function (ev) { ev.preventDefault(); store(TQ, null); location.reload(); } }, '換小隊')) : null, el));
     if (view === 'board' && scoring) { document.body.classList.add('gb-showbody'); host.scoreboard(el, { big: true, tabs: true }); return; }
     gameNetPill(host);
     try { d.mount(el, host); } catch (e) { msg('遊戲出錯了', e.message); return; }
@@ -519,7 +519,7 @@ function gameBoardView(box, host, o) {
   clear(box); box.appendChild(head); box.appendChild(list); box.appendChild(foot);
   function tabs() {
     clear(head);
-    head.appendChild(h('div', { class: 'gb-title' }, '🏆 ' + (last && last.name ? last.name : '即時分數')));
+    head.appendChild(h('div', { class: 'gb-title' }, (last && last.name ? last.name : '即時分數')));
     if (o.tabs !== false) head.appendChild(h('div', { class: 'gb-tabs' },
       [['act', '這個活動'], ['total', '總排名']].map(function (t) { return h('button', { type: 'button', class: 'gb-tab' + (tab === t[0] ? ' on' : ''), onclick: function () { tab = t[0]; prev = {}; draw(); } }, t[1]); })));
   }
@@ -533,7 +533,7 @@ function gameBoardView(box, host, o) {
       var key = tab + r.no, old = prev[key], sc = h('b', { class: 'gb-sc' }, String(r.score));
       var medal = r.rank <= 3 && r.score > 0;   // 還沒得分的不給獎牌
       var row = h('div', { class: 'gb-row' + (String(r.no) === mine ? ' me' : '') + (medal ? ' r' + r.rank : '') },
-        h('span', { class: 'gb-rk' }, medal ? ['🥇', '🥈', '🥉'][r.rank - 1] : String(r.rank)),
+        h('span', { class: 'gb-rk' }, medal ? ['1', '2', '3'][r.rank - 1] : String(r.rank)),
         h('span', { class: 'gb-nm' }, r.name + (String(r.no) === mine ? '（我們）' : ''), tab === 'act' && r.stages ? h('small', null, '　' + r.stages + ' 關') : null),
         h('span', { class: 'gb-bar' }, h('i', { style: { width: Math.max(0, r.score) / max * 100 + '%' } })), sc);
       list.appendChild(row);
@@ -631,7 +631,7 @@ function gameNetPill(host) {
     var off = navigator.onLine === false, weak = gameSync.fails >= 2, n = 0;
     try { n = host.pending(); } catch (e) {}
     var kind = off ? 'off' : weak ? 'weak' : n ? 'wait' : '';
-    var text = off ? '📡 離線中' + (n ? '・' + n + ' 筆連上後自動送出' : '・連上後自動更新') : weak ? '📶 連線不穩，自動重試中' + (n ? '・' + n + ' 筆等待送出' : '') : n ? '⏳ ' + n + ' 筆送出中…' : '';
+    var text = off ? '離線中' + (n ? '・' + n + ' 筆連上後自動送出' : '・連上後自動更新') : weak ? '連線不穩，自動重試中' + (n ? '・' + n + ' 筆等待送出' : '') : n ? n + ' 筆送出中…' : '';
     if (off || weak) bad = true;
     if (kind) { clearTimeout(hideT); okUntil = 0; pill.textContent = text; pill.className = 'game-net on ' + kind; return; }
     if (bad) {   // 剛從離線／不穩恢復，而且東西都送出去了
@@ -772,7 +772,7 @@ var GameFx = (function () {
     rain: function (emoji, o) {
       o = o || {}; css();
       if (still()) return;
-      var list = Array.isArray(emoji) ? emoji : [emoji || '🎉'], layer = document.createElement('div'); layer.className = 'gfx-layer';
+      var list = Array.isArray(emoji) ? emoji : [emoji || ''], layer = document.createElement('div'); layer.className = 'gfx-layer';
       for (var i = 0; i < Math.min(80, o.n || 28); i++) {
         var e = document.createElement('span'); e.className = 'gfx-rain'; e.textContent = list[i % list.length];
         e.style.left = Math.random() * 96 + '%'; e.style.fontSize = (20 + Math.random() * 22) + 'px';

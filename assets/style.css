@@ -2103,7 +2103,7 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 /* 工業看完三組密碼後的提示詞：可以收成小標籤（12/09） */
 .pz-ind-after.pz-after-min { width: auto; padding: 6px 16px; font-size: 14px; line-height: 1.4; }
 .pz-ind-after.pz-after-min p { display: none; }
-.pz-ind-after.pz-after-min::before { content: '📜 提示'; letter-spacing: .15em; }
+.pz-ind-after.pz-after-min::before { content: '提示'; letter-spacing: .15em; }
 .pz-ind-after:not(.pz-after-min)::after { content: '點一下收起'; display: block; margin-top: 6px; font-size: 11px; letter-spacing: .1em; opacity: .55; }
 
 /* 遊戲資源包分頁：每個活動可收合、設定分組收合 */

@@ -111,7 +111,7 @@ function hdHost(host, D, onChange) {
     }
   };
 }
-function hdAckText(a) { return a ? '📶 ' + a.n + ' 支手機收到：從按抽獎到收到中位數 ' + hdSec(a.p50) + '、90% 在 ' + hdSec(a.p90) + ' 內、最慢 ' + hdSec(a.max) + '；揭曉前收到 ' + a.before + '/' + a.n : '📶 等手機回報…'; }
+function hdAckText(a) { return a ? a.n + ' 支手機收到：從按抽獎到收到中位數 ' + hdSec(a.p50) + '、90% 在 ' + hdSec(a.p90) + ' 內、最慢 ' + hdSec(a.max) + '；揭曉前收到 ' + a.before + '/' + a.n : '等手機回報…'; }
 
 /* ---------------- 跑燈：名字一個一個亮，越來越慢，揭曉時停在中獎的人 ---------------- */
 function hdRoll(getChips, d, now0, nowFn, onDone) {
@@ -151,7 +151,7 @@ function hdStage(host, D, opts) {
   function markWins() { Object.keys(chips).forEach(function (w) { chips[w].classList.remove('win'); }); if (active && host.now() >= active.at) active.w.forEach(function (x) { if (chips[x[0]]) chips[x[0]].classList.add('win'); }); }
   function showWinners(d) {
     clear(wins);
-    wins.appendChild(h('div', { class: 'hd-wins-t' }, '🏆 ' + d.p + ' 得主'));
+    wins.appendChild(h('div', { class: 'hd-wins-t' }, d.p + ' 得主'));
     var row = h('div', { class: 'hd-wins-list' });
     d.w.forEach(function (x, i) { row.appendChild(h('span', { class: 'hd-winner' + (x[0] === me ? ' me' : ''), style: { animationDelay: (i * 0.12) + 's' } }, x[1], x[2] ? h('i', null, x[2] + ' 隊') : null)); });
     wins.appendChild(row);
@@ -162,11 +162,11 @@ function hdStage(host, D, opts) {
     setRoster(lastRoster, d);
     clear(wins); grid.classList.remove('done');
     var now = host.now();
-    hdFill(banner, h('div', { class: 'hd-prize' }, '🎁 ' + d.p), h('div', { class: 'hd-sub' }, '抽 ' + d.w.length + ' 位' + (d.n ? '（' + d.n + ' 人參加）' : '')));
+    hdFill(banner, h('div', { class: 'hd-prize' }, d.p), h('div', { class: 'hd-sub' }, '抽 ' + d.w.length + ' 位' + (d.n ? '（' + d.n + ' 人參加）' : '')));
     function reveal(late) {
       markWins(); grid.classList.add('done'); showWinners(d);
       var mine = d.w.some(function (x) { return x[0] === me; });
-      hdFill(banner, h('div', { class: 'hd-prize' }, '🎁 ' + d.p), h('div', { class: 'hd-sub' }, mine ? '🎉 你被抽中了！' : opts.big ? '恭喜以下得主！' : '這次沒抽到，下次加油'));
+      hdFill(banner, h('div', { class: 'hd-prize' }, d.p), h('div', { class: 'hd-sub' }, mine ? '你被抽中了！' : opts.big ? '恭喜以下得主！' : '這次沒抽到，下次加油'));
       if (opts.onReveal) opts.onReveal(d, mine, late);
     }
     if (now < d.at) {
@@ -182,11 +182,11 @@ function hdStage(host, D, opts) {
     roster: function (list) { setRoster(list, active); },
     /** 有新的抽獎：沒播過的、而且還沒揭曉太久的才播；其他的直接顯示最後一個結果 */
     draws: function (list, gotAt) {
-      if (!list.length) { if (!active) { hdFill(banner, h('div', { class: 'hd-prize' }, opts.big ? '🎁 ' + D.title : '🎁 等主持人抽獎')); clear(wins); } return; }
+      if (!list.length) { if (!active) { hdFill(banner, h('div', { class: 'hd-prize' }, opts.big ? D.title : '等主持人抽獎')); clear(wins); } return; }
       var last = list[list.length - 1];
       if (active && active.id === last.id) return;
       if (!played[last.id] && host.now() < last.at + 30000) play(last, gotAt);
-      else { active = last; setRoster(lastRoster, last); markWins(); grid.classList.add('done'); showWinners(last); hdFill(banner, h('div', { class: 'hd-prize' }, '🎁 ' + last.p), h('div', { class: 'hd-sub' }, last.w.some(function (x) { return x[0] === me; }) ? '🎉 你被抽中了！' : '上一輪結果')); }
+      else { active = last; setRoster(lastRoster, last); markWins(); grid.classList.add('done'); showWinners(last); hdFill(banner, h('div', { class: 'hd-prize' }, last.p), h('div', { class: 'hd-sub' }, last.w.some(function (x) { return x[0] === me; }) ? '你被抽中了！' : '上一輪結果')); }
     },
     active: function () { return active; }
   };
@@ -198,7 +198,7 @@ function hdPlayer(el, host, D) {
   el.classList.add('hd-root');
   var head = h('div', { class: 'card hd-card' }), hist = h('div', { class: 'card hd-card' });
   var stage = hdStage(host, D, { me: me, onReveal: function (d, mine) {
-    if (mine) hdFx(host, 'win', '🎉 你抽中了！', d.p);
+    if (mine) hdFx(host, 'win', '你抽中了！', d.p);
     renderHist();
   } });
   el.appendChild(head); el.appendChild(h('div', { class: 'card hd-card' }, stage.el)); el.appendChild(hist);
@@ -221,7 +221,7 @@ function hdPlayer(el, host, D) {
   function renderHead() {
     var n = room.present().length, sig = String(n);
     if (sig === headSig) return; headSig = sig;
-    clear(head).appendChild(h('div', { class: 'hd-hd' }, h('div', null, h('div', { class: 'hd-name' }, '🎁 ' + D.title), h('div', { class: 'small muted' }, (host.me.name || '') + (host.me.squad ? '・第 ' + host.me.squad + ' 小隊' : ''))),
+    clear(head).appendChild(h('div', { class: 'hd-hd' }, h('div', null, h('div', { class: 'hd-name' }, D.title), h('div', { class: 'small muted' }, (host.me.name || '') + (host.me.squad ? '・第 ' + host.me.squad + ' 小隊' : ''))),
       h('span', { class: 'hd-in' }, '● 在房間裡（' + n + ' 人）')));
     head.appendChild(h('div', { class: 'small muted' }, '畫面開著就算在房間裡，主持人抽獎時被抽到名字會亮起來。切到別的 App 太久會離開房間。'));
   }
@@ -233,7 +233,7 @@ function hdPlayer(el, host, D) {
     if (!list.length) { hist.appendChild(h('div', { class: 'small muted' }, '還沒有抽獎')); return; }
     list.slice().reverse().forEach(function (d) {
       var mine = d.w.some(function (x) { return x[0] === me; });
-      hist.appendChild(h('div', { class: 'hd-hrow' + (mine ? ' me' : '') }, h('b', null, d.p), h('span', { class: 'small' }, d.w.map(function (x) { return x[1]; }).join('、')), mine ? h('span', { class: 'hd-mine' }, '🎉 我') : null));
+      hist.appendChild(h('div', { class: 'hd-hrow' + (mine ? ' me' : '') }, h('b', null, d.p), h('span', { class: 'small' }, d.w.map(function (x) { return x[1]; }).join('、')), mine ? h('span', { class: 'hd-mine' }, '我') : null));
     });
   }
   renderHead(); renderHist(); stage.roster(room.present()); stage.draws([], 0);
@@ -247,9 +247,9 @@ function hdPanel(el, host, D) {
   var top = h('div', { class: 'card hd-card' }), form = h('div', { class: 'card hd-card' }), people = h('div', { class: 'card hd-card' }), hist = h('div', { class: 'card hd-card' });
   el.appendChild(top); el.appendChild(form); el.appendChild(people); el.appendChild(hist);
   var show = host.link({ view: 'show' });
-  top.appendChild(h('div', { class: 'hd-hd' }, h('div', { class: 'hd-name' }, '🎁 ' + D.title + '（主持人）')));
+  top.appendChild(h('div', { class: 'hd-hd' }, h('div', { class: 'hd-name' }, D.title + '（主持人）')));
   top.appendChild(h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
-    h('a', { class: 'btn primary', href: show, target: '_blank', rel: 'noopener' }, '📽 投影畫面'),
+    h('a', { class: 'btn primary', href: show, target: '_blank', rel: 'noopener' }, '投影畫面'),
     h('button', { class: 'btn ghost', type: 'button', onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(show) : Promise.reject()).then(function () { host.toast('已複製連結'); }, function () { host.toast(show); }); } }, '複製連結')));
   top.appendChild(h('div', { class: 'small muted', style: { marginTop: '6px' } }, '學員打開這個活動的遊戲就會進房間。按「抽獎」後 ' + D.lead + ' 秒揭曉，這段時間大家的手機和投影一起跑燈。'));
   hdForm(host, D, H, form);
@@ -282,7 +282,7 @@ function hdForm(host, D, H, box, compact) {
     if (r.err) { host.toast(r.err, true); return; }
     host.toast(r.short ? '人數不夠，只抽到 ' + r.d.w.length + ' 位' : '抽好了！' + D.lead + ' 秒後揭曉');
     go.disabled = true; setTimeout(function () { go.disabled = false; }, D.lead * 1000);
-  } }, '🎲 抽獎');
+  } }, '抽獎');
   clear(box);
   if (!compact) box.appendChild(h('div', { class: 'hd-t' }, '抽獎'));
   box.appendChild(h('div', { class: 'hd-form' + (compact ? ' compact' : '') }, dl,
@@ -297,8 +297,8 @@ function hdShow(el, host, D) {
   document.body.classList.add('hd-showing');
   el.classList.add('hd-proj');
   var count = h('div', { class: 'hd-p-count' }), info = h('div', { class: 'hd-p-info' }), tools = h('div', { class: 'hd-p-tools' }), formBox = h('div');
-  var stage = hdStage(host, D, { big: true, saveKey: 'played-show', onReveal: function (d) { fanfare(); hdFx(host, 'show', '🎉 ' + d.p, d.w.map(function (x) { return x[1]; }).join('、')); } });
-  el.appendChild(h('div', { class: 'hd-p-top' }, h('div', { class: 'hd-p-title' }, '🎁 ' + D.title), count));
+  var stage = hdStage(host, D, { big: true, saveKey: 'played-show', onReveal: function (d) { fanfare(); hdFx(host, 'show', d.p, d.w.map(function (x) { return x[1]; }).join('、')); } });
+  el.appendChild(h('div', { class: 'hd-p-top' }, h('div', { class: 'hd-p-title' }, D.title), count));
   el.appendChild(stage.el); el.appendChild(info); el.appendChild(tools);
   function beep(f, d, type) {
     if (!sound) return;
@@ -326,7 +326,7 @@ function hdShow(el, host, D) {
   clear(tools);
   tools.appendChild(formBox); hdForm(host, D, H, formBox, true);
   tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } }, '⛶ 全螢幕'));
-  var sb = tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { sound = !sound; host.save('sound', sound); sb.textContent = sound ? '🔊 聲音' : '🔇 靜音'; } }, sound ? '🔊 聲音' : '🔇 靜音'));
+  var sb = tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { sound = !sound; host.save('sound', sound); sb.textContent = sound ? '聲音' : '靜音'; } }, sound ? '聲音' : '靜音'));
   update(); setInterval(update, 1000);
 }
 

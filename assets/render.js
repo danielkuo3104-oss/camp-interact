@@ -200,8 +200,8 @@ var Front = (function () {
   /** 簡介卡片按鈕：活動卡片設定裡的 intro（例如賭場每個遊戲的規則），沒有卡片就不顯示（編輯預覽顯示提示） */
   function introBtn(info, label, ctx) {
     var c = (ctx && ctx.card) || info.card || {}, it = (c.intro && c.intro.items) || [];
-    if (!it.length) return ctx && ctx.edit && !ctx.auto ? h('button', { type: 'button', class: 'ac-btn' }, '📖 ' + (label || '簡介') + '（還沒有卡片）') : null;
-    var b = h('button', { type: 'button', class: 'ac-btn ac-intro-btn' }, '📖 ' + (label || c.intro.title || '看簡介') + '（' + it.length + '）');
+    if (!it.length) return ctx && ctx.edit && !ctx.auto ? h('button', { type: 'button', class: 'ac-btn' }, (label || '簡介') + '（還沒有卡片）') : null;
+    var b = h('button', { type: 'button', class: 'ac-btn ac-intro-btn' }, (label || c.intro.title || '看簡介') + '（' + it.length + '）');
     b.addEventListener('click', function (ev) { ev.stopPropagation(); if (ctx && ctx.edit) return; openIntro(c.intro, info, b); });
     return b;
   }
@@ -244,7 +244,7 @@ var Front = (function () {
   }
   /** 遊戲按鈕：一般瀏覽器同一個分頁打開遊戲頁；加到主畫面的 App（捷徑）改用瀏覽器打開
    *  （有些手機的捷徑不能開相機），登入用一次性的交接碼帶過去（#h=，10 分鐘、只能用一次），不用重新登入。編輯預覽不跳走
-   *  學員端：「🎮 開始遊戲」。工作人員端：「🎮 開始遊戲」（用玩家身分試玩，資料跟正式分開）＋「🎯 關主登入」（管理端可以關掉） */
+   *  學員端：「開始遊戲」。工作人員端：「開始遊戲」（用玩家身分試玩，資料跟正式分開）＋「關主登入」（管理端可以關掉） */
   function gameBtn(info, label, ctx) {
     var worker = document.documentElement.classList.contains('side-worker') && !(ctx && ctx.edit);
     var text = label || (info.game && info.game.label) || '開始遊戲';
@@ -300,10 +300,10 @@ var Front = (function () {
       });
       wrap.appendChild(b);
     };
-    if (!worker) mk('🎮 ' + text);
+    if (!worker) mk(text);
     else {
-      mk('🎮 ' + text, '&as=player');
-      if (info.game && info.game.master !== false) mk('🎯 關主登入');
+      mk(text, '&as=player');
+      if (info.game && info.game.master !== false) mk('關主登入');
     }
     return wrap;
   }
@@ -334,17 +334,17 @@ var Front = (function () {
     return el;
   }
   /** 回顧彩蛋：營隊結束後首頁換成回顧卡（影片、照片、雲端資料夾）；還沒到時間的只顯示幾點開放 */
-  var RECAP_IC = { video: '🎬', photo: '📷', folder: '📁', link: '🔗' };
+  var RECAP_IC = { video: 'video', photo: 'camera', folder: 'folder', link: 'link' };
   function recapCard(d) {
     var links = (d.links || []).filter(function (x) { return /^https:/i.test(String(x.url || '')); });
     return h('div', { class: 'theme-card recap-card' },
-      h('div', { class: 'k' }, '✨ 營隊彩蛋'), h('h2', null, waveText(d.title || '營隊回顧')),
+      h('div', { class: 'k' }, '營隊彩蛋'), h('h2', null, waveText(d.title || '營隊回顧')),
       d.note ? h('div', { class: 'rc-note' }, d.note) : null,
       links.length ? h('div', { class: 'rc-links' }, links.map(function (x) {
-        return h('a', { class: 'rc-link', href: x.url, target: '_blank', rel: 'noopener' }, h('span', { class: 'rc-ic', 'aria-hidden': 'true' }, RECAP_IC[x.kind] || '🔗'), h('span', { class: 'grow' }, x.label), h('span', { class: 'rc-go', 'aria-hidden': 'true' }, '↗'));
+        return h('a', { class: 'rc-link', href: x.url, target: '_blank', rel: 'noopener' }, h('span', { class: 'rc-ic', 'aria-hidden': 'true' }, icon(RECAP_IC[x.kind] || 'link', 20)), h('span', { class: 'grow' }, x.label), h('span', { class: 'rc-go', 'aria-hidden': 'true' }, '↗'));
       })) : null,
       (d.soon || []).length ? h('div', { class: 'rc-soon' }, d.soon.map(function (x) {
-        return h('div', { class: 'rc-lock' }, h('span', { 'aria-hidden': 'true' }, '🔒'), h('span', { class: 'grow' }, x.label), h('span', { class: 'small' }, x.at ? x.at.slice(5) + ' 開放' : '整理中'));
+        return h('div', { class: 'rc-lock' }, icon('lock', 18), h('span', { class: 'grow' }, x.label), h('span', { class: 'small' }, x.at ? x.at.slice(5) + ' 開放' : '整理中'));
       })) : null,
       !links.length && !(d.soon || []).length ? h('div', { class: 'rc-note' }, '回顧整理中，敬請期待') : null);
   }
@@ -424,7 +424,7 @@ var Front = (function () {
     var files = (c.files || []).filter(function (f) { return okUrl(f.url); });
     var more = c.desc || files.length;
     var body = more ? h('div', { class: 'cs-body' }, c.desc ? h('div', { class: 'rich', html: md(c.desc) }) : null,
-      files.length ? h('div', { class: 'cs-files' }, files.map(function (f) { return h('a', { class: 'btn sm', href: f.url, target: '_blank', rel: 'noopener' }, (f.kind === 'pdf' ? '📄 ' : f.kind === 'slides' ? '📊 ' : '📎 ') + (f.name || '檔案')); })) : null) : null;
+      files.length ? h('div', { class: 'cs-files' }, files.map(function (f) { return h('a', { class: 'btn sm', href: f.url, target: '_blank', rel: 'noopener' }, icon(f.kind === 'slides' ? 'screen' : 'file', 15), ' ' + (f.name || '檔案')); })) : null) : null;
     var head;
     if (lay === 'cover') {
       head = h('div', { class: 'cs-head' }, pic ? photo(c.photo, c.photoPos, 'wide') : null, h('div', { class: 'cs-txt' }, h('div', { class: 'cs-title' }, c.title), who, meta));
@@ -817,7 +817,7 @@ var Front = (function () {
       // 工作人員的遊戲入口：連了遊戲的活動，每個都有「開始遊戲」（試玩）和「關主登入」，不用先找活動卡片
       games: function (d, b, env) {
         var list = d.list || [];
-        return h('div', { class: 'fb wk-games' }, h('h2', null, '🎮 遊戲'),
+        return h('div', { class: 'fb wk-games' }, h('h2', null, '遊戲'),
           list.length ? list.map(function (a) { return h('div', { class: 'wk-game' }, h('div', { class: 'wk-game-name' }, a.name), gameBtn(a, '', {})); })
             : h('div', { class: 'muted small' }, '還沒有活動連遊戲（到「活動」設定裡選遊戲）'));
       },

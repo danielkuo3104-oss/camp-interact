@@ -66,7 +66,7 @@ function vtBars(host, opts, o) {
 /* ---------------- 學員 ---------------- */
 function vtPlayer(el, host, D) {
   var h = host.h, ch = host.ch('in-vote'), mine = host.load('votes', {}) || {}, st = null, key = '', bars = null;
-  var head = h('div', { class: 'card vt-head' }, h('div', { class: 'vt-title' }, '🗳️ ' + D.title)), body = h('div', { class: 'card vt-card' });
+  var head = h('div', { class: 'card vt-head' }, h('div', { class: 'vt-title' }, D.title)), body = h('div', { class: 'card vt-card' });
   el.appendChild(head); el.appendChild(body);
   function pick(i, row) {
     if (!st || st.phase !== 'open') return;
@@ -82,7 +82,7 @@ function vtPlayer(el, host, D) {
     var k = !st || !st.k ? 'idle' : st.k + ':' + st.phase + ':' + st.v;
     if (k === key) return;
     key = k; vtClear(body);
-    if (k === 'idle') { body.appendChild(h('div', { class: 'vt-wait' }, h('div', { class: 'vt-wicon' }, '🗳️'), h('div', { class: 'vt-wt' }, '等主持人開始投票'))); return; }
+    if (k === 'idle') { body.appendChild(h('div', { class: 'vt-wait' }, h('div', { class: 'vt-wt' }, '等主持人開始投票'))); return; }
     bars = vtBars(host, st.opts, { pick: st.phase === 'open' ? pick : null });
     body.appendChild(h('div', { class: 'vt-q' }, st.q)); body.appendChild(bars.el); body.appendChild(noteEl);
     if (mine[st.k] >= 0) bars.mine(mine[st.k]);
@@ -118,10 +118,10 @@ function vtPanel(el, host, D) {
   }
   function render() {
     var st = cur(), open = st && st.phase === 'open', row = h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } });
-    vtClear(top).appendChild(h('div', null, h('div', { class: 'vt-title dark' }, '🗳️ ' + D.title + '・主持人'), h('div', { class: 'small muted' }, open ? '投票中' : st && st.k ? '上一題已結束' : '還沒開始' + (D.anon ? '・匿名（只看票數）' : '・記名'))));
+    vtClear(top).appendChild(h('div', null, h('div', { class: 'vt-title dark' }, D.title + '・主持人'), h('div', { class: 'small muted' }, open ? '投票中' : st && st.k ? '上一題已結束' : '還沒開始' + (D.anon ? '・匿名（只看票數）' : '・記名'))));
     if (open) row.appendChild(h('button', { class: 'btn primary', onclick: close }, '結束投票並公布結果'));
     if (st && st.k && !open) row.appendChild(h('button', { class: 'btn', onclick: function () { start({ q: st.q, opts: st.opts }); } }, '同一題重投'));
-    row.appendChild(h('a', { class: 'btn', href: host.link({ view: 'show' }), target: '_blank' }, '📺 投影畫面'));
+    row.appendChild(h('a', { class: 'btn', href: host.link({ view: 'show' }), target: '_blank' }, '投影畫面'));
     top.appendChild(row);
     drawLive();
     vtClear(list).appendChild(h('div', { class: 'vt-t' }, '準備好的題目'));
@@ -151,7 +151,7 @@ function vtShow(el, host, D) {
     var k = !st || !st.k ? 'idle' : st.k;
     if (k !== key) {
       key = k; vtClear(box); bars = null;
-      if (k === 'idle') { box.appendChild(h('div', { class: 'vt-showtitle' }, '🗳️ ' + D.title)); box.appendChild(h('div', { class: 'vt-showsub' }, '拿出手機，等主持人開始投票')); return; }
+      if (k === 'idle') { box.appendChild(h('div', { class: 'vt-showtitle' }, D.title)); box.appendChild(h('div', { class: 'vt-showsub' }, '拿出手機，等主持人開始投票')); return; }
       bars = vtBars(host, st.opts, { big: true }); cnt = h('div', { class: 'vt-showsub' });
       box.appendChild(h('div', { class: 'vt-showq' }, st.q)); box.appendChild(bars.el); box.appendChild(cnt);
       bars.set([], false);
