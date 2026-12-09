@@ -97,7 +97,8 @@ CS.bankPanel = function (box, host, D) {
   var top = h('div', { class: 'card cs-card' }), acts = h('div', { class: 'card cs-card' }), table = h('div', { class: 'card cs-card' }), detail = h('div'), stations = h('div', { class: 'card cs-card' }), log = h('div', { class: 'card cs-card cs-log' });
   // 電腦版：上面總覽＋快速記帳列，下面左邊各小隊表格＋明細、右邊按鈕／攤位／最近紀錄（手機自動變一欄）
   var quick = h('div', { class: 'card cs-card cs-quick' }), mainCol = h('div', { class: 'cs-bank-main' }), sideCol = h('div', { class: 'cs-bank-side' });
-  [table, detail].forEach(function (x) { mainCol.appendChild(x); }); [acts, stations, log].forEach(function (x) { sideCol.appendChild(x); });
+  var codes = CS.codeList(host, D);
+  [table, detail].forEach(function (x) { mainCol.appendChild(x); }); [acts, stations, codes, log].forEach(function (x) { sideCol.appendChild(x); });
   box.appendChild(h('div', { class: 'cs-bank' }, top, quick, h('div', { class: 'cs-bank-cols' }, mainCol, sideCol)));
   var Q = { kind: 'issue', to: '', all: false };
   var sw = CS.stockWatch ? CS.stockWatch(host) : null;

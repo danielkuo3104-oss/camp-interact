@@ -1,28 +1,28 @@
 /* 營隊互動系統　© 2026 Daniel GUO. All rights reserved. */
 /**
- * 賭場・樂透（縮小版大樂透）：從 1～20 選 4 個號碼（設定可改）；開獎開 4 個號碼＋1 個特別號，
- *   獎項照大樂透分等：頭獎 4 個、貳獎 3 個＋特別號、參獎 3 個、肆獎 2 個＋特別號、伍獎 2 個、普獎 1 個＋特別號。
+ * 賭場・樂透（縮小版威力彩）：第一區從 1～20 選 4 個、第二區從 1～8 選 1 個（設定可改）；開獎第一區 4 個＋第二區 1 個，
+ *   獎項照威力彩分等：頭獎 4＋第二區、貳獎 4、參獎 3＋第二區、肆獎 3、伍獎 2＋第二區、陸獎 2、普獎 1＋第二區。
  *   頭獎沒人中，下一期累積（加 lottoRoll）。主持人開獎（隨機或輸入現場抽出的號碼），手機和投影同步一顆一顆開。
  *   狀態  host.stage('lotto')：{ round, phase: open｜closed｜draw, closedAt, pot, draw: { n, sp, at, gap, hand } }
- *   簽注  收件 in-lotto：學員 { r, n, k }；櫃檯代填紙本券 { r, n, k, paper: { name, sq } }（學員看不到別人的）
+ *   簽注  收件 in-lotto：學員 { r, n, z（第二區）, k }；櫃檯代填紙本券 { r, n, k, paper: { name, sq } }（學員看不到別人的）
  *   兌獎  收件 w-lotto-pay：{ k:'paid', key, amt }｜{ k:'void', ref }
  */
-var CS_LT_PRIZES = '4 頭獎 20000\n3+特 貳獎 8000\n3 參獎 2000\n2+特 肆獎 1000\n2 伍獎 300\n1+特 普獎 200';
+var CS_LT_PRIZES = '4+2 頭獎 50000\n4 貳獎 20000\n3+2 參獎 8000\n3 肆獎 2000\n2+2 伍獎 1000\n2 陸獎 300\n1+2 普獎 200';
 function csLottoCfg(data) {
   data = data || {};
-  var pick = csInt(data.lottoPick, 4, 1, 10), max = csInt(data.lottoMax, 20, pick + 2, 99), special = data.lottoSpecial !== false && String(data.lottoSpecial) !== 'false';
+  var pick = csInt(data.lottoPick, 4, 1, 10), max = csInt(data.lottoMax, 20, pick + 1, 99), zone = csInt(data.lottoZone2, 8, 0, 20), special = zone > 1;
   var prizes = [];
   csLines(data.lottoPrizes || CS_LT_PRIZES).forEach(function (l) {
-    // 「3 參獎 2000」或「3+特 貳獎 8000」（中 3 個＋特別號）
-    var m = /^(\d{1,2})\s*(\+\s*特?|特|＋\s*特?)?\s+(\S+)\s+(\d+)/.exec(l.replace(/[,，$]/g, '').trim());
+    // 「3 肆獎 2000」或「3+2 參獎 8000」（第一區中 3 個＋第二區對；也可以寫 3+特、3+二）
+    var m = /^(\d{1,2})\s*([+＋]\s*[2二特]?)?\s+(\S+)\s+(\d+)/.exec(l.replace(/[,，$]/g, '').trim());
     if (!m || Number(m[1]) > pick) return;
     var sp = !!m[2];
-    if (sp && (!special || Number(m[1]) >= pick)) return;
+    if (sp && !special) return;
     prizes.push({ m: Number(m[1]), sp: sp, name: m[3].slice(0, 10), amt: Number(m[4]) });
   });
   prizes.sort(function (a, b) { return b.m - a.m || (b.sp ? 1 : 0) - (a.sp ? 1 : 0); });
   prizes.forEach(function (p, i) { p.lv = i === 0 ? 'jackpot' : i === 1 ? 'big' : 'small'; });
-  return { pick: pick, max: max, special: special, prizes: prizes, roll: csInt(data.lottoRoll, 10000, 0, 1e7), tickets: csInt(data.lottoTickets, 1, 1, 20), countdown: csInt(data.lottoCountdown, 10, 3, 60), gap: csInt(data.lottoGap, 3, 1, 10) };
+  return { pick: pick, max: max, zone: special ? zone : 0, special: special, prizes: prizes, roll: csInt(data.lottoRoll, 10000, 0, 1e7), tickets: csInt(data.lottoTickets, 1, 1, 20), countdown: csInt(data.lottoCountdown, 10, 3, 60), gap: csInt(data.lottoGap, 3, 1, 10) };
 }
 /** 這一期的獎項：頭獎換成累積後的金額 */
 function csLottoFor(L, st) {
@@ -31,24 +31,29 @@ function csLottoFor(L, st) {
   var P = L.prizes.map(function (p, i) { return i === 0 ? Object.assign({}, p, { amt: pot, base: p.amt }) : p; });
   return Object.assign({}, L, { prizes: P });
 }
-function csLottoRule(p) { return '中 ' + p.m + ' 個' + (p.sp ? '＋特別號' : ''); }
+/** 兌獎碼：券的 k 取後 5 碼，一定英數混合 */
+function csLottoCode(k) { return csMix(String(k).slice(-5).toUpperCase(), 0); }
+function csLottoRule(p) { return '中 ' + p.m + ' 個' + (p.sp ? '＋第二區' : ''); }
 function csLottoValid(n, L, k) {
   if (!Array.isArray(n) || n.length !== (k || L.pick)) return false;
   var seen = {};
   return n.every(function (x) { x = Number(x); if (!(x >= 1 && x <= L.max) || x !== Math.floor(x) || seen[x]) return false; seen[x] = 1; return true; });
 }
 function csLottoMatch(n, dr) { return n.filter(function (x) { return dr.n.indexOf(Number(x)) >= 0; }).length; }
-function csLottoSpHit(n, dr) { return !!(dr && dr.sp && n.map(Number).indexOf(Number(dr.sp)) >= 0); }
-/** 中了哪個獎（回傳獎項，沒中 null）：有特別號先看「＋特別號」那一等 */
-function csLottoPrize(n, dr, L) {
-  var m = csLottoMatch(n, dr), hs = csLottoSpHit(n, dr);
+function csLottoSpHit(z, dr) { return !!(dr && dr.sp && Number(z) === Number(dr.sp)); }
+/** 券對不對：第一區 pick 個不重複、第二區 1～zone */
+function csLottoOk(d, L) { return csLottoValid(d.n, L) && (!L.zone || (Number(d.z) >= 1 && Number(d.z) <= L.zone && Number(d.z) === Math.floor(d.z))); }
+/** 中了哪個獎（回傳獎項，沒中 null）：第二區對了先看「＋第二區」那一等 */
+function csLottoPrize(n, dr, L, z) {
+  var m = csLottoMatch(n, dr), hs = csLottoSpHit(z, dr);
   return (hs && L.prizes.filter(function (p) { return p.m === m && p.sp; })[0]) || L.prizes.filter(function (p) { return p.m === m && !p.sp; })[0] || null;
 }
-/** 「3 8 15 22」→ [3,8,15,22]；不對回傳錯誤字串。draw＝開獎號碼（最後一個是特別號） */
-function csLottoParse(text, L, draw) {
-  var k = L.pick + (draw && L.special ? 1 : 0), n = (String(text || '').match(/\d+/g) || []).map(Number);
-  if (n.length !== k) return '要剛好 ' + k + ' 個號碼' + (draw && L.special ? '（最後一個是特別號）' : '') + '（現在 ' + n.length + ' 個）';
-  if (!csLottoValid(n, L, k)) return '號碼要在 1～' + L.max + '，不能重複';
+/** 「3 8 15 12 5」→ [3,8,15,12,5]（有第二區時最後一個是第二區）；不對回傳錯誤字串 */
+function csLottoParse(text, L) {
+  var k = L.pick + (L.zone ? 1 : 0), n = (String(text || '').match(/\d+/g) || []).map(Number);
+  if (n.length !== k) return '要剛好 ' + k + ' 個號碼' + (L.zone ? '（第一區 ' + L.pick + ' 個＋最後一個是第二區）' : '') + '（現在 ' + n.length + ' 個）';
+  if (!csLottoValid(n.slice(0, L.pick), L)) return '第一區號碼要在 1～' + L.max + '，不能重複';
+  if (L.zone && !(n[L.pick] >= 1 && n[L.pick] <= L.zone)) return '第二區要在 1～' + L.zone;
   return n;
 }
 function csLottoRand(k, max) {
@@ -58,7 +63,7 @@ function csLottoRand(k, max) {
   for (var j = 0; j < k; j++) out.push(pool.splice(r[j] % pool.length, 1)[0]);
   return out;
 }
-/** 開出來的球（特別號排最後） */
+/** 開出來的球（第二區排最後） */
 function csLottoAll(dr) { return dr.sp ? dr.n.concat([dr.sp]) : dr.n; }
 function csLottoProg(dr, now) {
   if (!dr) return null;
@@ -75,13 +80,13 @@ function csLottoTally(items, st, L) {
   items.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (x) {
     var d = x.d; if (!d || d.r !== st.round || !d.k) return;
     var key = x.c + '|' + d.k; if (seen[key]) return; seen[key] = 1;
-    if (!csLottoValid(d.n, L)) { out.bad++; return; }
+    if (!csLottoOk(d, L)) { out.bad++; return; }
     if (x.t > cut) { out.late++; return; }
     var paper = d.paper && /^[wu]/.test(String(x.c)), owner = paper ? 'p:' + d.paper.name + '|' + d.paper.sq : x.c;
     per[owner] = (per[owner] || 0) + 1;
     if (per[owner] > L.tickets) { out.over++; return; }
-    var tk = { key: key, c: x.c, name: paper ? d.paper.name : x.name, squad: paper ? String(d.paper.sq || '') : x.squad, paper: !!paper, n: csLottoSort(d.n), t: x.t, code: String(d.k).slice(-5).toUpperCase() };
-    if (dr) { tk.m = csLottoMatch(d.n, dr); tk.sp = csLottoSpHit(d.n, dr); tk.prize = csLottoPrize(d.n, dr, L); if (tk.prize) { out.win.push(tk); out.payout += tk.prize.amt; } }
+    var tk = { key: key, c: x.c, name: paper ? d.paper.name : x.name, squad: paper ? String(d.paper.sq || '') : x.squad, paper: !!paper, n: csLottoSort(d.n), z: d.z, t: x.t, code: csLottoCode(d.k) };
+    if (dr) { tk.m = csLottoMatch(d.n, dr); tk.sp = csLottoSpHit(d.z, dr); tk.prize = csLottoPrize(d.n, dr, L, d.z); if (tk.prize) { out.win.push(tk); out.payout += tk.prize.amt; } }
     out.tickets.push(tk);
   });
   out.win.sort(function (a, b) { return L.prizes.indexOf(a.prize) - L.prizes.indexOf(b.prize) || a.t - b.t; });
@@ -94,7 +99,7 @@ function csLottoBalls(host, dr, pr, o) {
   var h = host.h, row = h('div', { class: 'cs-balls' + (o && o.big ? ' big' : '') }), all = csLottoAll(dr);
   for (var i = 0; i < all.length; i++) {
     var sp = dr.sp && i === dr.n.length;
-    if (sp) row.appendChild(h('span', { class: 'cs-sp-lbl' }, '特別號'));
+    if (sp) row.appendChild(h('span', { class: 'cs-sp-lbl' }, '第二區'));
     row.appendChild(i < pr.k ? h('span', { class: csBallCls(all[i]) + ' pop' + (sp ? ' sp' : '') }, csPad(all[i])) : h('span', { class: 'cs-ball wait' + (sp ? ' sp' : '') }, '?'));
   }
   return row;
@@ -105,7 +110,7 @@ function csLottoEV(L) {
   var C = function (n, k) { if (k < 0 || k > n) return 0; var r = 1; for (var i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
   var P = L.pick, N = L.max, tot = C(N, P), ev = 0;
   L.prizes.forEach(function (p) {
-    var pm = C(P, p.m) * C(N - P, P - p.m) / tot, ps = L.special ? (P - p.m) / (N - P) : 0;
+    var pm = C(P, p.m) * C(N - P, P - p.m) / tot, ps = L.zone ? 1 / L.zone : 0;
     var other = L.prizes.some(function (q) { return q.m === p.m && q.sp; });
     ev += p.amt * pm * (p.sp ? ps : other ? 1 - ps : 1);
   });
@@ -120,7 +125,7 @@ function csLottoTable(host, L) {
 /* ---------------- 學員 ---------------- */
 CS.lottoPlayer = function (box, host, D) {
   var h = host.h, L = csLottoCfg(host.data), chT = host.ch('in-lotto'), stage = host.stage('lotto'), st = { round: 1, phase: 'open' }, server = [], serverAt = 0;
-  var local = host.load('lotto', []) || [], sel = [], fxDone = host.load('lottofx', {}) || {}, last = '';
+  var local = host.load('lotto', []) || [], sel = [], selZ = 0, fxDone = host.load('lottofx', {}) || {}, last = '';
   var head = h('div', { class: 'card cs-card' }), drawBox = h('div', { class: 'card cs-card cs-drawbox' }), form = h('div', { class: 'card cs-card' }), mine = h('div', { class: 'card cs-card' });
   [head, drawBox, form, mine].forEach(function (x) { box.appendChild(x); });
   var off = stage.on(function (s) { if (s && s.round) { var ch = s.phase !== st.phase || s.round !== st.round; st = s; render(true); if (ch && s.phase !== 'open') setTimeout(refresh, 2500); } });
@@ -136,12 +141,12 @@ CS.lottoPlayer = function (box, host, D) {
   }
   function render(force) {
     var dr = st.phase === 'draw' ? st.draw : null, pr = dr ? csLottoProg(dr, host.now()) : null, mt = mineNow();
-    var sig = JSON.stringify([st, pr, mt.map(function (x) { return x.t.k + x.st; }), sel]);
+    var sig = JSON.stringify([st, pr, mt.map(function (x) { return x.t.k + x.st; }), sel, selZ]);
     if (!force && sig === last) return; last = sig;
     clear(head);
     head.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '樂透・第 ' + st.round + ' 期'), h('span', { class: 'cs-phase ' + st.phase }, dr ? (pr.done ? '已開獎' : '開獎中') : CS_LT_PHASE[st.phase])));
     var LP = csLottoFor(L, st);
-    head.appendChild(h('div', { class: 'small muted' }, '從 1～' + L.max + ' 選 ' + L.pick + ' 個號碼，每人 ' + L.tickets + ' 張。' + (L.special ? '開獎開 ' + L.pick + ' 個號碼＋1 個特別號。' : '')));
+    head.appendChild(h('div', { class: 'small muted' }, (L.zone ? '第一區從 1～' + L.max + ' 選 ' + L.pick + ' 個，第二區從 1～' + L.zone + ' 選 1 個' : '從 1～' + L.max + ' 選 ' + L.pick + ' 個號碼') + '，每人 ' + L.tickets + ' 張。'));
     head.appendChild(csLottoTable(host, LP));
     // 開獎
     clear(drawBox); drawBox.style.display = dr ? '' : 'none';
@@ -155,7 +160,8 @@ CS.lottoPlayer = function (box, host, D) {
     if (st.phase !== 'open') form.appendChild(h('div', { class: 'cs-closed' }, st.phase === 'closed' ? '已截止，等主持人開獎' : '本期已開獎'));
     else if (mt.length >= L.tickets) form.appendChild(h('div', { class: 'cs-closed' }, '你的 ' + L.tickets + ' 張都填好了，等開獎吧！'));
     else {
-      form.appendChild(h('div', { class: 'cs-t' }, '第 ' + (mt.length + 1) + ' 張　', h('span', { class: 'small' }, '已選 ' + sel.length + '/' + L.pick)));
+      form.appendChild(h('div', { class: 'cs-t' }, '第 ' + (mt.length + 1) + ' 張　', h('span', { class: 'small' }, (L.zone ? '第一區 ' : '已選 ') + sel.length + '/' + L.pick + (L.zone ? '・第二區 ' + (selZ ? 1 : 0) + '/1' : ''))));
+      if (L.zone) form.appendChild(h('div', { class: 'cs-zone-lbl' }, '第一區　選 ' + L.pick + ' 個'));
       var g = h('div', { class: 'cs-numgrid' });
       for (var i = 1; i <= L.max; i++) (function (x) {
         g.appendChild(h('button', { type: 'button', class: 'cs-num' + (sel.indexOf(x) >= 0 ? ' on' : ''), onclick: function () {
@@ -165,9 +171,15 @@ CS.lottoPlayer = function (box, host, D) {
         } }, csPad(x)));
       })(i);
       form.appendChild(g);
-      form.appendChild(h('div', { class: 'cs-row' }, h('button', { class: 'btn', type: 'button', onclick: function () { sel = csLottoRand(L.pick, L.max); render(true); } }, '電腦選號'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: function () { sel = []; render(true); } }, '清除'), h('span', { class: 'grow' }),
-        h('button', { class: 'btn primary', type: 'button', disabled: sel.length !== L.pick, onclick: submit }, '送出這張')));
+      if (L.zone) {
+        form.appendChild(h('div', { class: 'cs-zone-lbl' }, '第二區　選 1 個'));
+        var g2 = h('div', { class: 'cs-numgrid z2' });
+        for (var j = 1; j <= L.zone; j++) (function (x) { g2.appendChild(h('button', { type: 'button', class: 'cs-num z2' + (selZ === x ? ' on' : ''), onclick: function () { selZ = selZ === x ? 0 : x; render(true); } }, csPad(x))); })(j);
+        form.appendChild(g2);
+      }
+      form.appendChild(h('div', { class: 'cs-row' }, h('button', { class: 'btn', type: 'button', onclick: function () { sel = csLottoRand(L.pick, L.max); if (L.zone) selZ = csLottoRand(1, L.zone)[0]; render(true); } }, '電腦選號'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: function () { sel = []; selZ = 0; render(true); } }, '清除'), h('span', { class: 'grow' }),
+        h('button', { class: 'btn primary', type: 'button', disabled: sel.length !== L.pick || (L.zone && !selZ), onclick: submit }, '送出這張')));
     }
     // 我的券
     clear(mine);
@@ -175,14 +187,15 @@ CS.lottoPlayer = function (box, host, D) {
     if (!mt.length) mine.appendChild(h('div', { class: 'small muted' }, st.phase === 'open' ? '還沒填。' : '這一期沒有填券。'));
     mt.forEach(function (x) {
       var row = h('div', { class: 'cs-tk ' + x.st }), balls = h('div', { class: 'cs-balls sm' });
-      x.t.n.forEach(function (n) { balls.appendChild(h('span', { class: 'cs-ball mine' + (dr && dr.n.slice(0, pr.k).indexOf(n) >= 0 ? ' hit' : dr && dr.sp === n && pr.k > dr.n.length ? ' hit sp' : '') }, csPad(n))); });
+      x.t.n.forEach(function (n) { balls.appendChild(h('span', { class: 'cs-ball mine' + (dr && dr.n.slice(0, pr.k).indexOf(n) >= 0 ? ' hit' : '') }, csPad(n))); });
+      if (x.t.z) { balls.appendChild(h('span', { class: 'cs-sp-lbl' }, '第二區')); balls.appendChild(h('span', { class: 'cs-ball mine sp' + (dr && pr.k > dr.n.length && csLottoSpHit(x.t.z, dr) ? ' hit' : '') }, csPad(x.t.z))); }
       var tag = { ok: '已送出', queued: '等網路，連上自動送出', late: '截止後才送到，不算', lost: '截止前沒送到，不算', checking: '確認中…', sending: '送出中…' }[x.st];
       var win = null;
       if (dr && pr.done && x.st === 'ok') {
-        var p = csLottoPrize(x.t.n, dr, LP);
-        tag = p ? p.name + ' ' + csMoney(p.amt) : '沒中（中 ' + csLottoMatch(x.t.n, dr) + ' 個' + (csLottoSpHit(x.t.n, dr) ? '＋特別號' : '') + '）';
+        var p = csLottoPrize(x.t.n, dr, LP, x.t.z);
+        tag = p ? p.name + ' ' + csMoney(p.amt) : '沒中（中 ' + csLottoMatch(x.t.n, dr) + ' 個' + (csLottoSpHit(x.t.z, dr) ? '＋第二區' : '') + '）';
         row.classList.add(p ? 'win' : 'miss');
-        if (p) win = h('div', { class: 'cs-claim' }, '拿這個畫面到兌獎處領獎，兌獎碼 ', h('b', null, String(x.t.k).slice(-5).toUpperCase()));
+        if (p) win = h('div', { class: 'cs-claim' }, '拿這個畫面到兌獎處領獎，兌獎碼 ', h('b', null, csLottoCode(x.t.k)));
       }
       row.appendChild(balls); row.appendChild(h('div', { class: 'cs-tag' }, tag)); if (win) row.appendChild(win);
       mine.appendChild(row);
@@ -194,16 +207,17 @@ CS.lottoPlayer = function (box, host, D) {
     if (fxDone[k]) return;
     fxDone[k] = 1; host.save('lottofx', fxDone);
     var LP = csLottoFor(L, st);
-    var best = mt.filter(function (x) { return x.st === 'ok'; }).map(function (x) { return csLottoPrize(x.t.n, dr, LP); }).filter(Boolean).sort(function (a, b) { return LP.prizes.indexOf(a) - LP.prizes.indexOf(b); })[0];
+    var best = mt.filter(function (x) { return x.st === 'ok'; }).map(function (x) { return csLottoPrize(x.t.n, dr, LP, x.t.z); }).filter(Boolean).sort(function (a, b) { return LP.prizes.indexOf(a) - LP.prizes.indexOf(b); })[0];
     if (!mt.length) return;
     if (best) { host.fx.fireworks({ n: best.lv === 'jackpot' ? 8 : 3 }); host.fx.banner(best.name + ' ' + csMoney(best.amt)); host.fx.sound('win'); host.fx.buzz(300); }
     else host.fx.sound('bad');
   }
   function submit() {
     if (st.phase !== 'open') { host.toast('已截止'); return; }
-    if (!csLottoValid(sel, L)) return;
-    var t = { r: st.round, n: csLottoSort(sel), k: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
-    local.push(t); host.save('lotto', local.slice(-40)); sel = [];
+    var t0 = { n: sel, z: selZ };
+    if (!csLottoOk(t0, L)) return;
+    var t = { r: st.round, n: csLottoSort(sel), z: L.zone ? selZ : undefined, k: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
+    local.push(t); host.save('lotto', local.slice(-40)); sel = []; selZ = 0;
     host.submit(chT, t).then(refresh, function () {});
     host.toast('已送出，祝你好運！'); render(true);
   }
@@ -226,16 +240,16 @@ CS.lottoPanel = function (box, host, D) {
   }
   function draw(nums) {
     var c = cur(), now = host.now();
-    var all = nums || csLottoRand(L.pick + (L.special ? 1 : 0), L.max);
-    set({ phase: 'draw', closedAt: c.phase === 'open' || !c.closedAt ? now : c.closedAt, draw: { n: all.slice(0, L.pick), sp: L.special ? all[L.pick] : null, at: now + L.countdown * 1000, gap: L.gap, hand: !!nums } });
+    var all = nums || csLottoRand(L.pick, L.max).concat(L.zone ? csLottoRand(1, L.zone) : []);
+    set({ phase: 'draw', closedAt: c.phase === 'open' || !c.closedAt ? now : c.closedAt, draw: { n: all.slice(0, L.pick), sp: L.zone ? all[L.pick] : null, at: now + L.countdown * 1000, gap: L.gap, hand: !!nums } });
     setTimeout(load, (L.countdown + L.gap * all.length + 2) * 1000);
   }
   function askDraw() {
-    var inp = h('input', { class: 'input', placeholder: L.special ? '例如 3 8 15 12 7（最後一個是特別號；留空＝電腦隨機）' : '例如 3 8 15 12（留空＝電腦隨機）' });
+    var inp = h('input', { class: 'input', placeholder: L.zone ? '例如 3 8 15 12 5（最後一個是第二區；留空＝電腦隨機）' : '例如 3 8 15 12（留空＝電腦隨機）' });
     host.modal({ title: '開第 ' + cur().round + ' 期', body: h('div', { class: 'cs-form' }, h('p', null, '按下後停止填券，倒數 ' + L.countdown + ' 秒開始揭曉（投影和每支手機同步）。現場用實體方式抽號碼的話，把抽到的號碼填在下面。'), inp),
       actions: [{ text: '取消' }, { text: '開獎', cls: 'primary', onClick: function () {
         var v = inp.value.trim(), n = null;
-        if (v) { n = csLottoParse(v, L, true); if (typeof n === 'string') { host.toast(n, true); return false; } }
+        if (v) { n = csLottoParse(v, L); if (typeof n === 'string') { host.toast(n, true); return false; } }
         draw(n); return true;
       } }] });
   }
@@ -265,7 +279,7 @@ CS.lottoPanel = function (box, host, D) {
     paper.appendChild(h('div', { class: 'cs-t' }, '📝 紙本樂透券代填'));
     if (c.phase !== 'open') paper.appendChild(h('div', { class: 'small muted' }, '已截止，不能再代填。'));
     else {
-      var nm = h('input', { class: 'input', placeholder: '姓名', maxlength: '20' }), nums = h('input', { class: 'input', placeholder: L.pick + ' 個號碼，例如 3 8 15 12', inputmode: 'numeric' }), sq = '';
+      var nm = h('input', { class: 'input', placeholder: '姓名', maxlength: '20' }), nums = h('input', { class: 'input', placeholder: L.zone ? '第一區 ' + L.pick + ' 個＋第二區 1 個，例如 3 8 15 12 5' : L.pick + ' 個號碼，例如 3 8 15 12', inputmode: 'numeric' }), sq = '';
       var sqBox = h('div'), drawSq = function () { clear(sqBox); sqBox.appendChild(CS.squadPicker(host, D, sq, function (n) { sq = n; drawSq(); }, { small: true })); };
       drawSq();
       var lp = CS.pidInput(host, function (p) { nm.value = p.name; sq = p.squad; drawSq(); nums.focus(); });
@@ -273,8 +287,9 @@ CS.lottoPanel = function (box, host, D) {
         var n = csLottoParse(nums.value, L);
         if (!nm.value.trim()) { host.toast('請填姓名', true); return; }
         if (typeof n === 'string') { host.toast(n, true); return; }
-        host.submit(chT, { r: c.round, n: csLottoSort(n), k: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), paper: { name: nm.value.trim().slice(0, 20), sq: sq } }).then(load, function () {});
-        host.toast('已代填：' + nm.value.trim() + ' ' + csLottoSort(n).map(csPad).join(' '));
+        var z = L.zone ? n[L.pick] : undefined; n = n.slice(0, L.pick);
+        host.submit(chT, { r: c.round, n: csLottoSort(n), z: z, k: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), paper: { name: nm.value.trim().slice(0, 20), sq: sq } }).then(load, function () {});
+        host.toast('已代填：' + nm.value.trim() + ' ' + csLottoSort(n).map(csPad).join(' ') + (z ? '＋' + csPad(z) : ''));
         nm.value = ''; nums.value = ''; lp.clear();
       } }, '代填這張')));
       paper.appendChild(h('div', { class: 'small muted' }, '沒帶手機、交紙本券的人在這裡輸入，開獎時一起對。'));
@@ -292,7 +307,7 @@ CS.lottoPanel = function (box, host, D) {
       var s = q.value.trim().toUpperCase();
       T.win.filter(function (t) { return !s || String(t.name).toUpperCase().indexOf(s) >= 0 || t.code.indexOf(s) >= 0; }).forEach(function (t) {
         var pd = paid[t.key];
-        list.appendChild(h('div', { class: 'cs-tx' + (pd ? ' done' : '') }, h('div', { class: 'grow' }, h('b', null, t.name), t.squad ? '（' + csSq(t.squad) + '）' : '', t.paper ? ' 📝' : '', h('div', { class: 'small muted' }, t.prize.name + ' ' + csMoney(t.prize.amt) + '・' + t.n.map(csPad).join(' ') + '・兌獎碼 ' + t.code)),
+        list.appendChild(h('div', { class: 'cs-tx' + (pd ? ' done' : '') }, h('div', { class: 'grow' }, h('b', null, t.name), t.squad ? '（' + csSq(t.squad) + '）' : '', t.paper ? ' 📝' : '', h('div', { class: 'small muted' }, t.prize.name + ' ' + csMoney(t.prize.amt) + '・' + t.n.map(csPad).join(' ') + (t.z ? '＋' + csPad(t.z) : '') + '・兌獎碼 ' + t.code)),
           pd ? h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { host.submit(chP, { k: 'void', ref: pd.d.id }).then(load); } }, '✓ 已兌（取消）')
             : h('button', { class: 'btn sm primary', type: 'button', onclick: function () { host.submit(chP, { k: 'paid', id: csId('lp'), key: t.key, amt: t.prize.amt }).then(load); host.toast(t.name + ' 已兌獎 ' + csMoney(t.prize.amt)); } }, '兌獎')));
       });
@@ -344,10 +359,10 @@ CS.lottoShow = function (el, host, D) {
     if (pr && pr.before) { cd.appendChild(h('b', null, String(Math.max(0, pr.left)))); if (pr.left <= 3 && pr.left > 0) host.fx.sound('tick'); }
     var k = pr ? pr.k : 0;
     if (!dr) { if (shown !== 0) reset(); shown = 0; }
-    else if (k !== shown) { reset(csLottoAll(dr).slice(0, k)); if (k > shown && !pr.done) host.fx.sound('pop'); shown = k; }
+    else if (k !== shown) { reset(dr.n.slice(0, k)); if (k > shown && !pr.done) host.fx.sound('pop'); shown = k; }
     clear(tray);
-    if (dr) { tray.appendChild(csLottoBalls(host, dr, pr, { big: true })); if (pr.done) tray.appendChild(h('div', { class: 'cs-s-sorted' }, '大小順序：' + csLottoSort(dr.n).map(csPad).join('  ') + (dr.sp ? '　特別號 ' + csPad(dr.sp) : ''))); }
-    else tray.appendChild(h('div', { class: 'cs-s-wait' }, c.phase === 'open' ? '打開手機「' + (host.activity ? host.activity.name : D.title) + '」→ 樂透，選 ' + L.pick + ' 個號碼！' : '等主持人開獎', LP.prizes[0] ? h('div', { class: 'cs-s-pot' }, '頭獎 ' + csMoney(LP.prizes[0].amt) + (LP.prizes[0].base ? '（累積）' : '')) : null));
+    if (dr) { tray.appendChild(csLottoBalls(host, dr, pr, { big: true })); if (pr.done) tray.appendChild(h('div', { class: 'cs-s-sorted' }, '大小順序：' + csLottoSort(dr.n).map(csPad).join('  ') + (dr.sp ? '　第二區 ' + csPad(dr.sp) : ''))); }
+    else tray.appendChild(h('div', { class: 'cs-s-wait' }, c.phase === 'open' ? '打開手機「' + (host.activity ? host.activity.name : D.title) + '」→ 樂透，選 ' + L.pick + ' 個號碼' + (L.zone ? '＋第二區 1 個' : '') + '！' : '等主持人開獎', LP.prizes[0] ? h('div', { class: 'cs-s-pot' }, '頭獎 ' + csMoney(LP.prizes[0].amt) + (LP.prizes[0].base ? '（累積）' : '')) : null));
     clear(res);
     if (dr && pr.done) {
       var key = c.round + ':' + dr.at;
