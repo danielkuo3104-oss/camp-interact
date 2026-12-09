@@ -2128,3 +2128,6 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 /* 活動卡片：標題圖示、線條圖示元件 */
 .ac-tic { display: inline-flex; vertical-align: -3px; margin-right: 8px; opacity: .92; }
 .ac-icon { display: inline-flex; opacity: .92; }
+
+/* 活動卡片按鈕前的線條圖示 */
+.ac-btn .ac-bi { margin: 0 7px 0 -6px; }
