@@ -1,7 +1,7 @@
 {
   "id": "casino",
   "name": "賭場",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "紙鈔賭場的數位後台（正式）：學員手機填樂透券、賭馬單（四種，照真的馬會投注單）、看股價與小隊持股；工作人員有銀行（發錢、借貸、救濟金、換鈔、攤位備用金、最後清點與排名）、樂透開獎、賭馬櫃檯掃碼收款／派彩、股市主控與交易櫃檯；投影有股市看板、樂透開獎、賭馬彩池、總資產排名。錢都是實體紙鈔，系統負責記帳和算錢。",
   "entry": "game.js",
   "css": "game.css",
@@ -31,7 +31,7 @@
     "horseRaces": 2,
     "horseUnit": 100,
     "horseMax": 3000,
-    "horseTypes": "win,place,qin,tri",
+    "horseTypes": "top3",
     "horsePlaceN": 3,
     "horseTake": 20,
     "horseQinOdds": 0,
@@ -301,162 +301,214 @@
           }
         }
       ]
-    }
+    },
+    "horseHitPays": "1, 2, 4",
+    "horseExactPays": "1, 2, 5"
   },
   "config": [
     {
       "key": "title",
       "label": "賭場名稱",
       "type": "text",
-      "dflt": "醫工賭場"
+      "dflt": "醫工賭場",
+      "group": "一般"
     },
     {
       "key": "parts",
       "label": "要用的功能",
       "type": "text",
       "dflt": "bank,lotto,horse,stock",
-      "hint": "bank 銀行、lotto 樂透、horse 賭馬單、stock 股市，用逗號分開；不用的拿掉"
+      "hint": "bank 銀行、lotto 樂透、horse 賭馬單、stock 股市，用逗號分開；不用的拿掉",
+      "group": "一般"
     },
     {
       "key": "squads",
       "label": "小隊數",
       "type": "number",
-      "dflt": 8
+      "dflt": 8,
+      "group": "一般"
     },
     {
       "key": "startCash",
-      "label": "🏦 每隊開場發多少",
+      "label": "每隊開場發多少",
       "type": "number",
       "dflt": 10000,
-      "hint": "銀行「發錢」的預設金額"
+      "hint": "銀行「發錢」的預設金額",
+      "group": "🏦 銀行"
     },
     {
       "key": "loanRate",
-      "label": "🏦 借款利率（%）",
+      "label": "借款利率（%）",
       "type": "number",
       "dflt": 20,
-      "hint": "借 1000、利率 20 → 要還 1200"
+      "hint": "借 1000、利率 20 → 要還 1200",
+      "group": "🏦 銀行"
     },
     {
       "key": "loanMax",
-      "label": "🏦 每隊借款本金上限",
+      "label": "每隊借款本金上限",
       "type": "number",
       "dflt": 5000,
-      "hint": "超過只會提醒，不會擋；0＝不限"
+      "hint": "超過只會提醒，不會擋；0＝不限",
+      "group": "🏦 銀行"
     },
     {
       "key": "stations",
-      "label": "🏦 攤位（一行一個）",
+      "label": "攤位（一行一個）",
       "type": "textarea",
-      "hint": "銀行發備用金、繳回時選的攤位"
+      "hint": "銀行發備用金、繳回時選的攤位",
+      "group": "🏦 銀行"
     },
     {
       "key": "rankScores",
-      "label": "🏦 名次分（選填）",
+      "label": "名次分（選填）",
       "type": "text",
-      "hint": "例如 100,80,60,50,40,30,20,10：第 1 名 100 分…；有填才會出現「送進團隊計分」"
+      "hint": "例如 100,80,60,50,40,30,20,10：第 1 名 100 分…；有填才會出現「送進團隊計分」",
+      "group": "🏦 銀行"
     },
     {
       "key": "lottoPick",
-      "label": "🎱 每張選幾個號碼",
+      "label": "每張選幾個號碼",
       "type": "number",
-      "dflt": 4
+      "dflt": 4,
+      "group": "🎱 樂透"
     },
     {
       "key": "lottoMax",
-      "label": "🎱 號碼範圍（1～幾）",
+      "label": "號碼範圍（1～幾）",
       "type": "number",
-      "dflt": 49
+      "dflt": 49,
+      "group": "🎱 樂透"
     },
     {
       "key": "lottoTickets",
-      "label": "🎱 每人幾張",
+      "label": "每人幾張",
       "type": "number",
-      "dflt": 1
+      "dflt": 1,
+      "group": "🎱 樂透"
     },
     {
       "key": "lottoPrizes",
-      "label": "🎱 獎項（一行一個：中幾個 獎名 金額）",
+      "label": "獎項（一行一個：中幾個 獎名 金額）",
       "type": "textarea",
-      "hint": "例如「4 頭獎 20000」「2 參獎 2000」"
+      "hint": "例如「4 頭獎 20000」「2 參獎 2000」",
+      "group": "🎱 樂透"
     },
     {
       "key": "lottoCountdown",
-      "label": "🎱 按開獎後倒數幾秒",
+      "label": "按開獎後倒數幾秒",
       "type": "number",
-      "dflt": 10
+      "dflt": 10,
+      "group": "🎱 樂透"
     },
     {
       "key": "lottoGap",
-      "label": "🎱 每顆球間隔幾秒",
+      "label": "每顆球間隔幾秒",
       "type": "number",
-      "dflt": 3
+      "dflt": 3,
+      "group": "🎱 樂透"
     },
     {
       "key": "horses",
-      "label": "🐎 馬匹（一行一匹：名字|獨贏賠率|位置賠率）",
+      "label": "馬匹（一行一匹：名字，或 名字|獨贏賠率|位置賠率）",
       "type": "textarea",
-      "hint": "照劇本改名字和匹數（最多 14 匹）；位置賠率不填＝獨贏的三分之一"
+      "hint": "前三名預測只要名字。賠率只有打開獨贏／位置單才用到。",
+      "group": "🐎 賭馬"
     },
     {
       "key": "horseRaces",
-      "label": "🐎 場次",
+      "label": "場次（跑幾輪）",
       "type": "number",
-      "dflt": 2
+      "dflt": 2,
+      "hint": "最多 20 場。每場的名次在「賽馬 → 賽事主控 → 📜 名次劇本」先排好（只有工作人員看得到）。",
+      "group": "🐎 賭馬"
+    },
+    {
+      "key": "horseHitPays",
+      "type": "textarea",
+      "label": "前三名：猜中幾匹的倍數",
+      "group": "🐎 賭馬",
+      "dflt": "1, 2, 4",
+      "hint": "不管順序，選的三匹有幾匹跑進前三名：「中 1 匹倍數, 中 2 匹, 中 3 匹」（每 $1）。一行一場，只寫一行＝每場一樣。寫 0 或「不用」＝這部分沒獎金。"
+    },
+    {
+      "key": "horseExactPays",
+      "type": "textarea",
+      "label": "前三名：名次對幾個的倍數",
+      "group": "🐎 賭馬",
+      "dflt": "1, 2, 5",
+      "hint": "幾個名次完全猜對：「對 1 個倍數, 對 2 個, 對 3 個」（每 $1）。和上面分開算、加起來領。例如押 $100 猜 3-1-5，結果 3-5-1：中 3 匹 ×4＋對 1 個 ×1＝$500。"
+    },
+    {
+      "key": "horsePays",
+      "type": "textarea",
+      "label": "押馬單照名次的倍數（用 win 單才需要）",
+      "hint": "（用其他單才需要）只有打開 win（獨贏）單才用到：一行一場「第一名倍數, 第二名倍數, …」。留空＝用每匹馬的獨贏賠率。",
+      "dflt": "",
+      "group": "🐎 賭馬"
     },
     {
       "key": "horseUnit",
-      "label": "🐎 每注最小金額",
+      "label": "每注最小金額",
       "type": "number",
       "dflt": 100,
-      "hint": "每注金額要是它的倍數"
+      "hint": "每注金額要是它的倍數",
+      "group": "🐎 賭馬"
     },
     {
       "key": "horseMax",
-      "label": "🐎 一張單最多多少錢",
+      "label": "一張單最多多少錢",
       "type": "number",
       "dflt": 3000,
-      "hint": "0＝不限"
+      "hint": "0＝不限",
+      "group": "🐎 賭馬"
     },
     {
       "key": "horseTypes",
-      "label": "🐎 要用的單",
+      "label": "要用的單",
       "type": "text",
-      "dflt": "win,place,qin,tri",
-      "hint": "win 獨贏、place 位置、qin 連贏、tri 三重彩"
+      "dflt": "top3",
+      "hint": "top3 前三名預測（預設）；要加別的單：win 獨贏、place 位置、qin 連贏、tri 三重彩，用逗號分開",
+      "group": "🐎 賭馬"
     },
     {
       "key": "horsePlaceN",
-      "label": "🐎 位置：前幾名算中",
+      "label": "位置：前幾名算中",
       "type": "number",
-      "dflt": 3
+      "dflt": 3,
+      "group": "🐎 賭馬",
+      "hint": "（用其他單才需要）"
     },
     {
       "key": "horseTake",
-      "label": "🐎 彩池抽成（%）",
+      "label": "彩池抽成（%）",
       "type": "number",
       "dflt": 20,
-      "hint": "連贏、三重彩用彩池：押的錢扣掉抽成後，中獎的人照注數分"
+      "hint": "（用其他單才需要）連贏、三重彩用彩池：押的錢扣掉抽成後，中獎的人照注數分",
+      "group": "🐎 賭馬"
     },
     {
       "key": "horseQinOdds",
-      "label": "🐎 連贏固定賠率（選填）",
+      "label": "連贏固定賠率（選填）",
       "type": "number",
       "dflt": 0,
-      "hint": "填了就不用彩池，改固定賠率；0＝彩池"
+      "hint": "（用其他單才需要）填了就不用彩池，改固定賠率；0＝彩池",
+      "group": "🐎 賭馬"
     },
     {
       "key": "horseTriOdds",
-      "label": "🐎 三重彩固定賠率（選填）",
+      "label": "三重彩固定賠率（選填）",
       "type": "number",
       "dflt": 0,
-      "hint": "0＝彩池"
+      "hint": "（用其他單才需要）0＝彩池",
+      "group": "🐎 賭馬"
     },
     {
       "key": "stock",
-      "label": "📈 股市劇本（進階）",
+      "label": "股市劇本（進階）",
       "type": "json",
-      "hint": "預設是企劃書的五支股票＋八個時間點；按「填入預設再改」修改股票、倍率、台詞。工作人員「股市 → 劇本檢查」會算每條路徑的股價"
+      "hint": "預設是企劃書的五支股票＋八個時間點；按「填入預設再改」修改股票、倍率、台詞。工作人員「股市 → 劇本檢查」會算每條路徑的股價",
+      "group": "📈 股市"
     }
   ],
   "presets": [

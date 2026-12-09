@@ -2069,7 +2069,7 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 * { touch-action: manipulation; }
 
 /* 活動簡介卡片（左右滑，例如賭場每個遊戲的規則） */
-.ai-sheet { position: fixed; inset: 0; z-index: 70; background: rgba(12, 16, 14, .82); display: flex; flex-direction: column; color: #fff; animation: ai-in .2s ease; }
+.ai-sheet { position: fixed; inset: 0; z-index: 70; background: rgba(12, 16, 14, .94); display: flex; flex-direction: column; color: #fff; animation: ai-in .2s ease; }
 .phone .ai-sheet { position: absolute; border-radius: 30px; overflow: hidden; }
 .ai-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 6px; }
 .ai-title { flex: 1; min-width: 0; } .ai-title small { display: block; opacity: .7; font-size: 12px; } .ai-title b { font-size: 18px; }
@@ -2105,3 +2105,15 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .pz-ind-after.pz-after-min p { display: none; }
 .pz-ind-after.pz-after-min::before { content: '📜 提示'; letter-spacing: .15em; }
 .pz-ind-after:not(.pz-after-min)::after { content: '點一下收起'; display: block; margin-top: 6px; font-size: 11px; letter-spacing: .1em; opacity: .55; }
+
+/* 遊戲資源包分頁：每個活動可收合、設定分組收合 */
+.gcard-hd { cursor: pointer; user-select: none; margin-bottom: 8px; }
+.gcard-arrow { width: 14px; color: var(--text-2); }
+.gcard.folded .gcard-hd { margin-bottom: 0; }
+.gcard.folded .gcard-body { display: none; }
+.gcfg-grp { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; background: var(--surface-2); }
+.gcfg-grp > summary { cursor: pointer; padding: 4px 0; }
+/* Package 管理：每張卡可收合 */
+.pk-fold-hd { cursor: pointer; user-select: none; align-items: center; }
+.pk-fold-ar { width: 16px; color: var(--text-2); flex: none; }
+.pk-fold.folded > :not(.pk-fold-hd) { display: none; }

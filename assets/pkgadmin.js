@@ -1697,6 +1697,13 @@ var PkgAdmin = (function () {
       fetch('games/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : { packs: [] }; }, function () { return { packs: [] }; }).then(function (idx) {
         var packs = (idx && idx.packs) || [];
         clear(list);
+        // 每個活動一張卡，可以收合（設定很長的資源包例如賭場）；收合狀態記在這台裝置
+        var FK = 'ia_gfold_' + A.camp, fold = {}, cards = [];
+        try { (JSON.parse(localStorage.getItem(FK) || '[]') || []).forEach(function (id) { fold[id] = 1; }); } catch (e) {}
+        var saveFold = function () { try { localStorage.setItem(FK, JSON.stringify(Object.keys(fold))); } catch (e) {} };
+        if (acts.length > 1) list.appendChild(h('div', { class: 'row wrap', style: { gap: '6px', justifyContent: 'flex-end' } },
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { cards.forEach(function (c) { c.set(true); }); } }, '全部收合'),
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { cards.forEach(function (c) { c.set(false); }); } }, '全部展開')));
         acts.forEach(function (a) {
           var g = a.data.game || {}, cfg = JSON.parse(JSON.stringify(g.cfg || {})), fields = h('div', { class: 'col', style: { gap: '8px' } });
           var pk = sel([{ value: '', label: '（不連遊戲）' }].concat(packs.map(function (p) { return { value: p.id, label: p.name + '（' + p.id + '）' }; })).concat(g.pack && !packs.some(function (p) { return p.id === g.pack; }) ? [{ value: g.pack, label: g.pack + '（清單裡沒有）' }] : []), g.pack || '');
@@ -1718,6 +1725,18 @@ var PkgAdmin = (function () {
                 m.presets.map(function (ps) { return h('button', { class: 'btn sm', type: 'button', title: ps.hint || '', onclick: function () {
                   confirmBox('套用「' + ps.name + '」', (ps.hint ? ps.hint + '\n\n' : '') + '會把下面的設定換成這組預設（還沒存，按「儲存」才生效）。', '套用').then(function (yes) { if (!yes) return; cfg = JSON.parse(JSON.stringify(ps.cfg || {})); drawFields(); toast('已套用，記得按「儲存」'); });
                 } }, ps.name); })));
+              // 設定欄位有 group 的話分組收合（例如賭場：一般／銀行／樂透／賭馬／股市），第一組打開
+              var GRP = {}, gFirst = null, dest = function (f) {
+                if (!f.group) return fields;
+                if (!GRP[f.group]) {
+                  var d = h('details', { class: 'gcfg-grp' }), n = (m.config || []).filter(function (x) { return x.group === f.group; }).length;
+                  d.appendChild(h('summary', null, h('b', null, f.group), h('span', { class: 'small muted' }, '　' + n + ' 項')));
+                  GRP[f.group] = h('div', { class: 'col', style: { gap: '8px', padding: '8px 0 4px' } }); d.appendChild(GRP[f.group]);
+                  if (!gFirst) { gFirst = d; d.open = true; }
+                  fields.appendChild(d);
+                }
+                return GRP[f.group];
+              };
               (m.config || []).forEach(function (f) {
                 var cur = cfg[f.key] !== undefined ? cfg[f.key] : '', el;
                 if (f.type === 'json') {
@@ -1733,21 +1752,21 @@ var PkgAdmin = (function () {
                   });
                   var tools = h('div', { class: 'row', style: { gap: '6px' } }, dflt !== undefined ? h('button', { class: 'btn sm', type: 'button', onclick: function () { el.value = JSON.stringify(dflt, null, 1); el.dispatchEvent(new Event('input')); } }, '填入預設再改') : null, bad);
                   if (!R.canEdit) el.disabled = true;
-                  fields.appendChild(field(f.label, h('div', { class: 'col', style: { gap: '4px' } }, el, tools), f.hint));
+                  dest(f).appendChild(field(f.label, h('div', { class: 'col', style: { gap: '4px' } }, el, tools), f.hint));
                   return;
                 }
                 if (f.type === 'bool') {
                   var cb = h('input', { type: 'checkbox' }); cb.checked = cur === '' ? !!f.dflt : !!cur;
                   cb.addEventListener('change', function () { cfg[f.key] = cb.checked; });
                   if (!R.canEdit) cb.disabled = true;
-                  fields.appendChild(field(f.label, h('label', { class: 'row', style: { gap: '8px', minHeight: '38px' } }, cb, f.text || '打開'), f.hint));
+                  dest(f).appendChild(field(f.label, h('label', { class: 'row', style: { gap: '8px', minHeight: '38px' } }, cb, f.text || '打開'), f.hint));
                   return;
                 }
                 if (f.type === 'select') {
                   el = sel([{ value: '', label: '（預設' + (f.dflt !== undefined ? '：' + f.dflt : '') + '）' }].concat((f.options || []).map(function (o) { return typeof o === 'string' ? { value: o, label: o } : o; })), cur);
                   el.addEventListener('change', function () { if (el.value === '') delete cfg[f.key]; else cfg[f.key] = el.value; });
                   if (!R.canEdit) el.disabled = true;
-                  fields.appendChild(field(f.label, el, f.hint));
+                  dest(f).appendChild(field(f.label, el, f.hint));
                   return;
                 }
                 if (f.type === 'datetime') el = inp(dtIn(cur), { type: 'datetime-local' });
@@ -1761,7 +1780,7 @@ var PkgAdmin = (function () {
                   if (v === undefined || v === '') delete cfg[f.key]; else cfg[f.key] = v;
                 });
                 if (!R.canEdit) el.disabled = true;
-                fields.appendChild(field(f.label, el, f.hint));
+                dest(f).appendChild(field(f.label, el, f.hint));
               });
               var base = location.href.replace(/admin\.html.*$/, '') + 'game.html?c=' + encodeURIComponent(A.camp) + '&g=' + pk.value + '&a=' + a.id;
               links.appendChild(h('div', null, '關主連結（也可以從工作人員端活動卡片的「關主登入」進入）：', h('code', null, base + '&s=worker')));
@@ -1797,8 +1816,16 @@ var PkgAdmin = (function () {
                 h('div', { class: 'small muted' }, testing ? '跟正式一樣在跑，結束後這次測試的資料全部歸零。' : '開起來試玩，跟正式環境一樣；結束後全部歸零。')), tb),
               testing ? h('div', { class: 'small muted' }, '學員測試連結：', h('code', null, studentLink)) : null);
           }
-          list.appendChild(h('div', { class: 'card' }, h('div', { class: 'row wrap', style: { marginBottom: '8px' } }, h('h3', { class: 'grow', style: { margin: 0 } }, a.data.name), testing ? h('span', { class: 'tag warn' }, '🧪 測試中') : null, g.pack ? h('span', { class: 'tag ok' }, '🎮 ' + g.pack) : h('span', { class: 'tag' }, '沒有連遊戲')),
-            h('div', { class: 'grid2' }, field('遊戲資源包', pk), field('按鈕文字', lb)), fields, masterBox, h('div', { class: 'row wrap', style: { marginTop: '10px' } }, save, h('span', { class: 'grow' })), links, testBox));
+          var gBody = h('div', { class: 'gcard-body' }, h('div', { class: 'grid2' }, field('遊戲資源包', pk), field('按鈕文字', lb)), fields, masterBox, h('div', { class: 'row wrap', style: { marginTop: '10px' } }, save, h('span', { class: 'grow' })), links, testBox);
+          var arrow = h('span', { class: 'gcard-arrow' }), gCard = h('div', { class: 'card gcard' });
+          var setFold = function (f) { if (f) fold[a.id] = 1; else delete fold[a.id]; gCard.classList.toggle('folded', !!f); arrow.textContent = f ? '▸' : '▾'; saveFold(); };
+          var gHead = h('div', { class: 'row wrap gcard-hd', role: 'button', tabindex: '0', title: '點一下收合／展開', onclick: function (ev) { if (ev.target.closest('a,button,input,select')) return; setFold(!fold[a.id]); } },
+            arrow, h('h3', { class: 'grow', style: { margin: 0 } }, a.data.name), testing ? h('span', { class: 'tag warn' }, '🧪 測試中') : null, g.pack ? h('span', { class: 'tag ok' }, '🎮 ' + g.pack) : h('span', { class: 'tag' }, '沒有連遊戲'));
+          gHead.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setFold(!fold[a.id]); } });
+          gCard.appendChild(gHead); gCard.appendChild(gBody);
+          setFold(!!fold[a.id]);
+          cards.push({ set: setFold });
+          list.appendChild(gCard);
           drawFields();
         });
       });
