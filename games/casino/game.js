@@ -61,7 +61,17 @@ function csCode(n) {
   var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '', r = new Uint32Array(n || 6);
   (window.crypto || window.msCrypto).getRandomValues(r);
   for (var i = 0; i < r.length; i++) out += A.charAt(r[i] % 32);
-  return out;
+  return csMix(out, r[0]);
+}
+/** 代碼一定英數混合：全是字母換一格成數字、全是數字換一格成字母（seed 決定位置，同一個代碼結果一樣） */
+function csMix(s, seed) {
+  s = String(s || ''); if (!s) return s;
+  var n = Math.abs(Number(seed) || 0), sum = 0;
+  for (var i = 0; i < s.length; i++) sum += s.charCodeAt(i);
+  n = n || sum;
+  if (!/[A-Z]/.test(s)) { var p = n % s.length; s = s.slice(0, p) + 'ABCDEFGHJKMNPQRSTUVWXYZ'.charAt((n >>> 3) % 23) + s.slice(p + 1); }
+  if (!/[0-9]/.test(s)) { var q = (n >>> 5) % s.length; s = s.slice(0, q) + '23456789'.charAt((n >>> 7) % 8) + s.slice(q + 1); }
+  return s;
 }
 function csHm(ms) { var d = new Date(ms + 8 * 3600000); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
 
@@ -162,6 +172,24 @@ CS.pidInput = function (host, onPick, o) {
   inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { last = ''; go(); } });
   CS.roster(host);
   return { el: h('span', { class: 'cs-pidbox' + (o && o.block ? ' block' : '') }, inp, lab), inp: inp, clear: function () { inp.value = ''; last = ''; clear(lab); } };
+};
+/** 學員序號表（關主後台）：序號、姓名、小隊，可搜尋 */
+CS.codeList = function (host, D) {
+  var h = host.h, box = h('div', { class: 'card cs-card cs-codes' }), q = h('input', { class: 'input', placeholder: '搜尋序號、姓名或小隊' }), list = h('div', { class: 'cs-codes-list' }), cnt = h('span', { class: 'small muted' }), R = [];
+  box.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '🔢 學員序號表'), cnt, h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CS._roster = null; load(); } }, '↻')));
+  box.appendChild(q); box.appendChild(list);
+  function draw() {
+    clear(list);
+    var s = q.value.trim().toUpperCase();
+    var rows = R.filter(function (x) { return !s || x.code.indexOf(s) >= 0 || String(x.name).toUpperCase().indexOf(s) >= 0 || (x.squad !== '' && csSq(x.squad).indexOf(s) >= 0); });
+    cnt.textContent = R.length ? (s ? rows.length + ' / ' : '') + R.length + ' 人' : '';
+    if (!R.length) { list.appendChild(h('div', { class: 'small muted' }, '還沒有名單（人員名單裡的學員才有序號）。')); return; }
+    rows.forEach(function (x) { list.appendChild(h('div', { class: 'cs-code-row' }, h('b', { class: 'cs-code' }, x.code), h('span', { class: 'grow' }, x.name), h('span', { class: 'small muted' }, x.squad !== '' ? csSq(x.squad) : '未分隊'))); });
+  }
+  function load() { CS.roster(host).then(function (r) { R = r.slice().sort(function (a, b) { return (Number(a.squad) || 999) - (Number(b.squad) || 999) || String(a.name).localeCompare(String(b.name), 'zh-Hant'); }); draw(); }); }
+  q.addEventListener('input', draw);
+  load();
+  return box;
 };
 /** 掃 QR 或手動輸入代碼 */
 CS.scanOrType = function (host, title, prefix) {
