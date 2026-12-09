@@ -242,7 +242,7 @@ body.cs-printing { background: #fff; }
 }
 
 /* 名次獎金、名次劇本（v1.1） */
-.cs-slip-pay { font-size: 12px; font-weight: 700; padding: 5px 12px; color: #7a4b00; background: #fff6dc; border-bottom: 1px dashed var(--sc); }
+.cs-slip-pay { font-size: 12px; font-weight: 700; padding: 6px 12px; color: var(--sc, #444); background: transparent; border-bottom: 1px dashed var(--sc); }
 .cs-s-pay { margin-top: 14px; font-size: clamp(18px, 2vw, 34px); font-weight: 800; color: #ffd76a; text-align: center; }
 .cs-script > summary { cursor: pointer; list-style: none; }
 .cs-script > summary::before { content: '▸ '; } .cs-script[open] > summary::before { content: '▾ '; }

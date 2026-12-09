@@ -105,7 +105,7 @@ CS.stockPlayer = function (box, host, D) {
     var sig = JSON.stringify(st); if (sig === last) return; last = sig;
     var i = st && st.i >= 0 ? st.i : -1, P = csStockPrices(S, i, st && st.out).p, P0 = csStockPrices(S, i - 1, st && st.out).p, can = csStockCan(S, st);
     clear(board);
-    board.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '📈 ' + S.title), h('span', { class: 'cs-phase ' + (can.buy || can.sell ? 'open' : 'closed') }, can.buy || can.sell ? (can.buy ? '交易中' : '只能賣出') : can.why)));
+    board.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, S.title), h('span', { class: 'cs-phase ' + (can.buy || can.sell ? 'open' : 'closed') }, can.buy || can.sell ? (can.buy ? '交易中' : '只能賣出') : can.why)));
     if (i >= 0) board.appendChild(h('div', { class: 'small muted' }, '現在：' + S.steps[i].title));
     var g = h('div', { class: 'cs-stocks' });
     S.stocks.forEach(function (x) {
@@ -116,14 +116,14 @@ CS.stockPlayer = function (box, host, D) {
     board.appendChild(h('div', { class: 'small muted' }, '要買賣請帶紙鈔到交易所櫃檯。' + (S.note ? S.note : '')));
     clear(mine);
     var my = st && st.hold && host.me.squad ? st.hold[String(host.me.squad)] || {} : null;
-    mine.appendChild(h('div', { class: 'cs-t' }, '💼 ' + (host.me.squad ? csSq(host.me.squad) : '') + '持股'));
+    mine.appendChild(h('div', { class: 'cs-t' }, (host.me.squad ? csSq(host.me.squad) : '') + '持股'));
     if (!my || !Object.keys(my).some(function (k) { return my[k]; })) mine.appendChild(h('div', { class: 'small muted' }, '還沒有持股（交易所登記後約 20 秒內出現）。'));
     else {
       S.stocks.forEach(function (x) { if (my[x.id]) mine.appendChild(h('div', { class: 'cs-row' }, h('span', { class: 'grow' }, x.name), h('span', null, my[x.id] + ' 張 × ' + csMoney(P[x.id])), h('b', null, csMoney(my[x.id] * P[x.id])))); });
       mine.appendChild(h('div', { class: 'cs-row cs-sum' }, h('span', { class: 'grow' }, '市值合計'), h('b', null, csMoney(csStockValue(my, P)))));
     }
     clear(news);
-    news.appendChild(h('div', { class: 'cs-t' }, '📰 快訊'));
+    news.appendChild(h('div', { class: 'cs-t' }, '快訊'));
     if (i < 0) { news.appendChild(h('div', { class: 'small muted' }, '還沒開盤。')); S.stocks.forEach(function (x) { if (x.intro) news.appendChild(h('div', { class: 'cs-news' }, h('b', null, x.name + '　' + csMoney(x.price)), h('div', { class: 'small' }, x.intro))); }); }
     CS.stockFeed(host, S, st).forEach(function (n) { news.appendChild(n); });
   }
@@ -309,8 +309,8 @@ CS.stockShow = function (el, host, D) {
     var sig = JSON.stringify([st.i, st.lock, st.out, left]);
     if (sig === last) return; last = sig;
     clear(top);
-    top.appendChild(h('div', { class: 'cs-s-title' }, '📈 ' + S.title));
-    top.appendChild(h('div', { class: 'cs-s-status ' + (can.buy || can.sell ? 'open' : 'lock') }, i < 0 ? '即將開盤' : st.lock ? '🔒 鎖盤中' : (S.steps[i].kind === 'final' ? '🏁 已收盤' : can.buy ? '🟢 交易中' : '🟠 只能賣出'), left !== null && S.steps[i] && S.steps[i].kind !== 'final' ? h('span', { class: 'cs-s-next' }, '　下一步「' + next.title + '」' + (left > 0 ? Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) : '即將開始')) : null));
+    top.appendChild(h('div', { class: 'cs-s-title' }, S.title));
+    top.appendChild(h('div', { class: 'cs-s-status ' + (can.buy || can.sell ? 'open' : 'lock') }, i < 0 ? '即將開盤' : st.lock ? '鎖盤中' : (S.steps[i].kind === 'final' ? '已收盤' : can.buy ? '交易中' : '只能賣出'), left !== null && S.steps[i] && S.steps[i].kind !== 'final' ? h('span', { class: 'cs-s-next' }, '　下一步「' + next.title + '」' + (left > 0 ? Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) : '即將開始')) : null));
     clear(board);
     S.stocks.forEach(function (x) {
       var a = csArrow(P[x.id], i > 0 ? P0[x.id] : x.price);
@@ -318,7 +318,7 @@ CS.stockShow = function (el, host, D) {
     });
     if (i !== lastI) { if (lastI > -2 && i >= 0) host.fx.sound('drum'); lastI = i; }
     clear(side);
-    side.appendChild(h('div', { class: 'cs-s-feedt' }, '📰 快訊'));
+    side.appendChild(h('div', { class: 'cs-s-feedt' }, '快訊'));
     CS.stockFeed(host, S, st).slice(0, 3).forEach(function (n) { side.appendChild(n); });
   }
   var s1 = host.every(500, render);
