@@ -23,7 +23,8 @@
   document.documentElement.classList.toggle('side-worker', side === 'worker');
   if (side === 'worker') { var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = '#3b4f8c'; }
 
-  function screen(node) { clear(root); root.appendChild(node); }
+  // 工作人員端在電腦上是「左邊選單＋右邊內容」兩欄（wk-grid）；登入、載入中、錯誤訊息等單張畫面不用兩欄，不然會被擠進左邊那一欄
+  function screen(node, grid) { clear(root); root.classList.toggle('wk-grid', !!grid); root.appendChild(node); }
   document.addEventListener('touchstart', function () {}, { passive: true });   // iPhone 要有這行，按下去的 :active 回饋才會出現
   /** 載入畫面中間的圖（營隊設定的主視覺），記在手機上，下次一打開就用 */
   var GK = 'ia_logo_' + camp;
@@ -569,7 +570,12 @@
       navEl = h('nav', { class: 'wk-menu', 'aria-label': '主選單' }, rs.map(function (p) {
         return h('button', { class: rootOf && rootOf.id === p.id ? 'on' : '', 'data-fixed': p.fixed, onclick: function () { nav(p.id); } }, p.title);
       }));
-      screen(h('div', { style: { display: 'contents' } }, head, navEl, body));
+      screen(h('div', { style: { display: 'contents' } }, head, navEl, body), true);
+      // 手機上選單是橫向捲動：換頁後把目前這一頁的按鈕捲進畫面（不然點了「其他」之後選單跳回最左邊，看不出現在在哪一頁）
+      var onBtn = navEl.querySelector('button.on');
+      if (onBtn && navEl.scrollWidth > navEl.clientWidth) navEl.scrollLeft = Math.max(0, onBtn.offsetLeft - (navEl.clientWidth - onBtn.offsetWidth) / 2);
+      var fade = function () { navEl.classList.toggle('more', navEl.scrollLeft + navEl.clientWidth < navEl.scrollWidth - 4); };
+      navEl.addEventListener('scroll', fade, { passive: true }); fade();
     }
     var ky = S.keepY; S.keepY = null;
     window.scrollTo(0, ky && ky.page === S.cur ? ky.y : 0);
