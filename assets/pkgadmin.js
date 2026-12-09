@@ -932,6 +932,7 @@ var PkgAdmin = (function () {
       ], {
         rows: jobOrder(D.assign).map(function (a) { return { id: a.id, ver: a.version, vals: { activity: a.data.activity, role: a.data.role, detail: a.data.detail || '', date: a.data.date || '', need: a.data.need === undefined ? '' : a.data.need, people: a.data.people || [] } }; }),
         workers: D.workers.filter(function (w) { return !w.data.inactive; }), saveOp: 'assign.save', delOp: 'assign.delete', parse: parseCell, flash: 'assign', addText: '＋ 這個活動加一個工作',
+        tools: function (G) { return R.canEdit ? h('button', { class: 'btn', type: 'button', onclick: function () { bulkAssign(G, acts, wById); } }, '一次貼上多個工作') : null; },
         groupOf: function (v) { return v.activity || ''; }, extraGroups: groups,
         groupOrder: function (keys) { return keys.sort(function (a, b) { var x = groups.indexOf(a), y = groups.indexOf(b); return (x < 0 ? 999 : x) - (y < 0 ? 999 : y); }); },
         groupLabel: function (k, rows) { return (k || '一般工作事項（不屬於某個活動）') + '　' + rows.length + ' 個工作'; },
@@ -1066,6 +1067,145 @@ var PkgAdmin = (function () {
   };
 
   /** 活動清單：人員與分隊自己列的＋營期流程建立的，合在一起（兩邊同一份） */
+  /** 工作分配「一次貼上多個工作」：從試算表複製或照格式打字，先預覽（對活動、人員名字），確認後加進表格 */
+  var BULK_COLS = [['activity', /活動/], ['role', /工作|角色|職/], ['detail', /詳細|內容|地點|關卡|說明/], ['date', /日期|哪天/], ['need', /人數|需要/], ['people', /人員|人名|姓名|負責/]];
+  /** 文字 → 一列一列的格子：有 Tab（試算表複製）就用 Tab 分、支援引號包起來的多行格子；不然用 | 或逗號分 */
+  function bulkSplit(text) {
+    text = String(text || '').replace(/\r\n?/g, '\n');
+    if (/\t/.test(text)) {
+      var rows = [], row = [], cell = '', q = false, i = 0;
+      for (; i < text.length; i++) {
+        var ch = text.charAt(i);
+        if (q) { if (ch === '"') { if (text.charAt(i + 1) === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
+        if (ch === '"' && cell === '') { q = true; continue; }
+        if (ch === '\t') { row.push(cell); cell = ''; continue; }
+        if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; continue; }
+        cell += ch;
+      }
+      row.push(cell); rows.push(row);
+      return rows.filter(function (r) { return r.join('').trim(); });
+    }
+    return text.split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return l.split(/[|｜]/.test(l) ? /\s*[|｜]\s*/ : /\s*[,，]\s*/); });
+  }
+  function bulkAssign(G, acts, wById) {
+    var norm = function (x) { return String(x || '').replace(/\s+/g, ''); };
+    var ws = Object.keys(wById).map(function (k) { return wById[k]; });
+    var dateCol = { type: 'date' }, numCol = { type: 'number' };
+    /** 名字 → 工作人員：完全相同 → 去掉空白／括號後相同 → 只有一位名字互相包含（當成他，標黃） */
+    var findW = function (nm) {
+      var k = norm(nm).replace(/[（(].*?[)）]/g, '');
+      if (!k) return null;
+      var hit = ws.filter(function (w) { return norm(w.data.name) === k; });
+      if (hit.length) return { w: hit[0], same: hit.length > 1 };
+      if (k.length >= 2) { hit = ws.filter(function (w) { var n = norm(w.data.name); return n.length >= 2 && (n.indexOf(k) >= 0 || k.indexOf(n) >= 0); }); if (hit.length === 1) return { w: hit[0], guess: true }; }
+      return null;
+    };
+    var findAct = function (a) { var k = norm(a); if (!k) return ''; var m = acts.filter(function (x) { return norm(x) === k; })[0]; return m || String(a).trim(); };
+    var have = {};
+    G.rows.forEach(function (r) { if (r.del) return; var v = r.read(); have[[norm(v.activity), norm(v.role), norm(v.detail), v.date || ''].join('|')] = 1; });
+
+    var ta = area('', { rows: 7, placeholder: '校園導覽\t關主\t化學館\t10/25\t1\t吳欣妤\n校園導覽\t關主\t大草坪\t10/25\t1\t許思妤\n\t守夜\t\t10/25\t2\t林晨恩、葉詠晴', style: { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '13px' } });
+    var info = h('div', { class: 'row wrap', style: { gap: '6px' } }), prev = h('div', { class: 'tbl-wrap', style: { maxHeight: '46vh', overflow: 'auto' } });
+    var parsed = [];
+    var help = h('div', { class: 'hint' },
+      h('div', null, '每一行一個工作，欄位順序：', h('b', null, '活動、工作（角色）、詳細工作、日期、需要人數、人員'), '。'),
+      h('div', null, '最方便：在 Google 試算表照這個順序排好，選起來複製，直接貼到下面（第一行是標題也可以，會照標題對欄位）。自己打字的話，欄位之間用 | 或逗號隔開。'),
+      h('div', null, '活動空白＝放到「一般工作事項」；日期寫 10/25 或 2026-10-25 都可以；人員用頓號、逗號、斜線或空白隔開（或一人一格往右排）；需要人數空白就不檢查人數。'),
+      h('div', null, '詳細工作是 1-10 或 第1~10關 這種範圍時，會自動拆成好幾列（例如關主 10 關）。'));
+    // 第1~10關、1-10、站1-站5 → 拆成好幾列
+    var expand = function (d) {
+      var m = String(d || '').match(/^(\D*?)(\d+)\s*[-~～－到至]\s*(\D*?)(\d+)(\D*)$/);
+      if (!m || (m[3] && m[3] !== m[1])) return [d];
+      var a = Number(m[2]), b = Number(m[4]), out = [];
+      if (!(b > a) || b - a > 40) return [d];
+      for (var i = a; i <= b; i++) out.push(m[1] + i + m[5]);
+      return out;
+    };
+    var parse = function () {
+      var lines = bulkSplit(ta.value), map = BULK_COLS.map(function (c, i) { return i; }), out = [];
+      if (lines.length) {
+        var hd = lines[0], idx = {};
+        hd.forEach(function (x, j) { x = norm(x); if (!x || x.length > 8) return; BULK_COLS.forEach(function (c, i) { if (idx[i] === undefined && c[1].test(x) && !(i === 1 && /活動/.test(x))) idx[i] = j; }); });
+        if (Object.keys(idx).length >= 2 && hd.every(function (x) { return !parseCell(dateCol, x) || !norm(x); })) {
+          map = BULK_COLS.map(function (c, i) { return idx[i] === undefined ? -1 : idx[i]; });
+          lines = lines.slice(1);
+        }
+      }
+      var pCol = map[5];
+      lines.forEach(function (cells, li) {
+        var get = function (i) { return map[i] < 0 ? '' : String(cells[map[i]] === undefined ? '' : cells[map[i]]).trim(); };
+        var ppl = get(5);
+        // 人員是最後一欄時，右邊多出來的格子也算人員（一人一格）
+        if (pCol >= 0 && pCol === Math.max.apply(null, map)) ppl = cells.slice(pCol).join('、');
+        var rawDate = get(3), date = rawDate ? parseCell(dateCol, rawDate) : '', rawNeed = get(4), need = rawNeed ? parseCell(numCol, rawNeed) : '';
+        var act = findAct(get(0)), names = ppl.split(/[、,，/／;；\s]+/).map(function (x) { return x.trim(); }).filter(String);
+        var ids = [], miss = [], guess = [], twin = [];
+        names.forEach(function (nm) { var f = findW(nm); if (!f) { miss.push(nm); return; } if (ids.indexOf(f.w.id) < 0) ids.push(f.w.id); if (f.guess) guess.push(nm + ' → ' + f.w.data.name); if (f.same) twin.push(f.w.data.name); });
+        expand(get(2)).forEach(function (detail, k) {
+          var v = { activity: act, role: get(1), detail: detail, date: date || '', need: need, people: k ? [] : ids };
+          var errs = [], warns = [];
+          if (!v.role) errs.push('沒有工作（角色）');
+          if (rawDate && !date) errs.push('看不懂日期「' + rawDate + '」');
+          if (rawNeed && need === '') warns.push('需要人數「' + rawNeed + '」不是數字，先空白');
+          if (act && acts.indexOf(act) < 0) warns.push('新的活動');
+          if (k === 0) { if (miss.length) warns.push('對不到的人：' + miss.join('、')); if (guess.length) warns.push('當成：' + guess.join('、')); if (twin.length) warns.push('同名，先選第一位：' + twin.join('、')); }
+          var dup = have[[norm(v.activity), norm(v.role), norm(v.detail), v.date].join('|')];
+          out.push({ line: li + 1, v: v, errs: errs, warns: warns, miss: k ? [] : miss, dup: !!dup, on: !errs.length && !dup });
+        });
+      });
+      parsed = out;
+      draw();
+    };
+    var draw = function () {
+      clear(info); clear(prev);
+      if (!parsed.length) { prev.appendChild(h('div', { class: 'muted small', style: { padding: '8px 0' } }, '貼上後這裡會先列出來給你核對，確認再加入。')); go.disabled = true; return; }
+      var on = parsed.filter(function (p) { return p.on; }).length, bad = parsed.filter(function (p) { return p.errs.length; }).length, dup = parsed.filter(function (p) { return p.dup; }).length;
+      var newActs = []; parsed.forEach(function (p) { if (p.on && p.v.activity && acts.indexOf(p.v.activity) < 0 && newActs.indexOf(p.v.activity) < 0) newActs.push(p.v.activity); });
+      var miss = []; parsed.forEach(function (p) { if (p.on) p.miss.forEach(function (n) { if (miss.indexOf(n) < 0) miss.push(n); }); });
+      info.appendChild(h('span', { class: 'tag ok' }, '要加入 ' + on + ' 列'));
+      if (bad) info.appendChild(h('span', { class: 'tag bad' }, bad + ' 列有錯，不會加入'));
+      if (dup) info.appendChild(h('span', { class: 'tag' }, dup + ' 列表格裡已經有，預設略過'));
+      if (newActs.length) info.appendChild(h('span', { class: 'tag info' }, '新的活動：' + newActs.join('、')));
+      if (miss.length) info.appendChild(h('span', { class: 'tag warn' }, '對不到的人（不會放進去）：' + miss.join('、')));
+      var t = h('table', { class: 't', style: { fontSize: '13px' } }, h('thead', null, h('tr', null, ['', '活動', '工作', '詳細工作', '日期', '人數', '人員', '檢查'].map(function (x) { return h('th', null, x); }))));
+      var tb = h('tbody');
+      parsed.forEach(function (p) {
+        var ck = h('input', { type: 'checkbox', checked: p.on, disabled: !!p.errs.length, onchange: function () { p.on = ck.checked; draw(); } });
+        var nm = p.v.people.map(function (id) { return wById[id] ? wById[id].data.name : id; });
+        tb.appendChild(h('tr', { style: p.errs.length ? { background: 'var(--bad-soft)' } : !p.on ? { opacity: '.55' } : null },
+          h('td', null, ck),
+          h('td', null, p.v.activity || h('span', { class: 'muted' }, '一般'), p.v.activity && acts.indexOf(p.v.activity) < 0 ? h('span', { class: 'tag info', style: { marginLeft: '4px' } }, '新') : null),
+          h('td', null, p.v.role), h('td', null, p.v.detail), h('td', null, p.v.date ? p.v.date.slice(5).replace('-', '/') : ''), h('td', null, p.v.need === '' ? '' : String(p.v.need)),
+          h('td', null, nm.join('、'), p.miss.map(function (n) { return h('span', { class: 'tag bad', style: { marginLeft: '4px' } }, n); })),
+          h('td', { class: 'small' }, p.errs.map(function (x) { return h('div', { style: { color: 'var(--bad)' } }, x); }), p.warns.filter(function (x) { return x !== '新的活動'; }).map(function (x) { return h('div', { style: { color: 'var(--warn)' } }, x); }), p.dup ? h('div', { class: 'muted' }, '表格裡已經有') : null, !p.errs.length && !p.warns.length && !p.dup ? h('span', { style: { color: 'var(--ok)' } }, 'OK') : null)));
+      });
+      t.appendChild(tb); prev.appendChild(t);
+      go.disabled = !on; go2.disabled = !on;
+    };
+    var add = function () {
+      var list = parsed.filter(function (p) { return p.on; }), first = null;
+      list.forEach(function (p) {
+        var k = p.v.activity || '';
+        G.ensureGroup(k);
+        var r = G.add({ id: '', ver: undefined, vals: { activity: k, role: '', detail: '', date: '', need: '', people: [] }, fill: p.v }, G.groupEnd(k));
+        G.changed(r);
+        if (!first) first = r;
+      });
+      G.labels(); G.hooks();
+      if (first) setTimeout(function () { first.tr.scrollIntoView({ block: 'center' }); }, 50);
+      return list.length;
+    };
+    var timer = 0;
+    ta.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(parse, 250); });
+    ta.addEventListener('paste', function () { setTimeout(parse, 0); });
+    var go = h('button', { class: 'btn primary', type: 'button', disabled: true }), go2 = h('button', { class: 'btn', type: 'button', disabled: true });
+    var m = modal({ title: '一次貼上多個工作', wide: true, body: h('div', { class: 'col', style: { gap: '8px' } }, help, ta, info, prev) });
+    go.textContent = '加入並儲存'; go2.textContent = '加入表格，先不存';
+    go.onclick = function () { var n = add(); m.close(); setTimeout(function () { busy(null, G.save).then(function () { toast('已加入 ' + n + ' 個工作，儲存中'); }, function () {}); }, 30); };
+    go2.onclick = function () { var n = add(); m.close(); toast('已加入 ' + n + ' 個工作（橘色框），檢查後按「儲存變更」'); };
+    m.el.appendChild(h('div', { class: 'modal-foot' }, h('button', { class: 'btn', type: 'button', onclick: function () { m.close(); } }, '取消'), go2, go));
+    draw();
+  }
   function actsOf(D) {
     var out = [];
     (R.config.actList || []).concat(D.schedActs || []).forEach(function (n) { n = String(n || '').trim(); if (n && out.indexOf(n) < 0) out.push(n); });
