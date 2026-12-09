@@ -74,7 +74,7 @@ function student(el, host, D, stamps, byId) {
     h('div', { class: 'sb-prog' }, count, h('div', { class: 'sb-bar' }, bar)),
     grid));
   el.appendChild(h('div', { class: 'card sb-card' },
-    h('button', { class: 'btn primary sb-scan', onclick: function () { host.scan('掃描關卡的印章 QR code').then(function (t) { if (t) claim(t); }); } }, '📷 掃描印章 QR code'),
+    h('button', { class: 'btn primary sb-scan', onclick: function () { host.scan('掃描關卡的印章 QR code').then(function (t) { if (t) claim(t); }); } }, '掃描印章 QR code'),
     h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, code, h('button', { class: 'btn', onclick: function () { claim(code.value); } }, '蓋章')),
     h('div', { class: 'small muted', style: { marginTop: '6px' } }, '序號在手機上驗，沒網路也能蓋；連上網路後自動存到伺服器。')));
 
@@ -91,7 +91,7 @@ function student(el, host, D, stamps, byId) {
     var all = stamps.length && n === stamps.length;
     if (all) {
       var last = Math.max.apply(null, stamps.map(function (s) { return got[s.id].at; }));
-      count.appendChild(h('span', { class: 'sb-done' }, '🎉 集章完成 ' + when(last)));
+      count.appendChild(h('span', { class: 'sb-done' }, '集章完成 ' + when(last)));
     }
     return all;
   }
@@ -177,7 +177,7 @@ function celebrate(host) {
   var h = host.h, box = h('div', { class: 'sb-party' });
   var colors = ['#2f8f83', '#d9623b', '#6b7f2e', '#3a74b8', '#7a5bb5', '#c94f7c', '#d23c3c', '#2a8fb0'];
   if (!reduced()) for (var i = 0; i < 50; i++) box.appendChild(h('i', { style: { left: Math.random() * 100 + '%', background: colors[i % colors.length], animationDuration: (2 + Math.random() * 2) + 's', animationDelay: Math.random() * .8 + 's' } }));
-  box.appendChild(h('div', { class: 'sb-party-card' }, h('div', { class: 'sb-party-big' }, '🎉 集章完成！'), h('div', null, '全部印章都蓋好了')));
+  box.appendChild(h('div', { class: 'sb-party-card' }, h('div', { class: 'sb-party-big' }, '集章完成！'), h('div', null, '全部印章都蓋好了')));
   box.addEventListener('click', function () { box.remove(); });
   document.body.appendChild(box);
   setTimeout(function () { box.classList.add('out'); setTimeout(function () { box.remove(); }, 600); }, 4500);
@@ -196,7 +196,7 @@ function master(el, host, D, stamps, byId) {
   function showQR(s) {
     var qr = h('div', { class: 'sb-qr' }), codeText = codeOf(host, D, s.id);
     host.modal({ title: s.id + ' ' + s.name, body: h('div', { class: 'col', style: { alignItems: 'center', gap: '8px' } }, qr, h('div', { class: 'sb-bigcode' }, codeText),
-      h('div', { class: 'small muted' }, '學員用遊戲裡的「📷 掃描」掃，或輸入序號。每個人都是同一個序號，可以印出來貼在關卡。')) });
+      h('div', { class: 'small muted' }, '學員用遊戲裡的「掃描」掃，或輸入序號。每個人都是同一個序號，可以印出來貼在關卡。')) });
     host.qr(qr, host.link({ k: codeText, s: 'student' }), 240);
   }
   // 全部印出來：一頁一格，貼在各關卡
@@ -214,7 +214,7 @@ function master(el, host, D, stamps, byId) {
     h('div', { class: 'sb-t', style: { marginTop: '10px' } }, '各關印章序號'),
     h('div', { class: 'small muted', style: { marginBottom: '6px' } }, '序號寫在遊戲裡，沒網路也看得到；學員也是在手機上驗。' + (host.activity && host.activity.test ? '測試模式的序號跟正式不同，正式前要重新印。' : '')),
     list,
-    h('button', { class: 'btn', style: { marginTop: '10px', width: '100%' }, onclick: printAll }, '🖨 列印全部 QR code')));
+    h('button', { class: 'btn', style: { marginTop: '10px', width: '100%' }, onclick: printAll }, '列印全部 QR code')));
   // 誰集了幾個
   var board = h('div', { class: 'sb-board' }), rf = h('button', { class: 'btn sm' }, '重新整理');
   el.appendChild(h('div', { class: 'card sb-card' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('div', { class: 'sb-t' }, '集章進度'), rf), board));

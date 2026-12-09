@@ -53,7 +53,7 @@ function bzPlayer(el, host, D) {
   var squad = String(host.me && host.me.squad !== undefined && host.me.squad !== null ? host.me.squad : ''), myId = host.load('cid', '') || (host.me.sid ? 's' + host.me.sid : host.me.wid ? 'w' + host.me.wid : 'u');   // 自己在同步頻道裡的代號（送出按鈴時伺服器會告訴我）
   var head = h('div', { class: 'bz-head' }), btn = h('button', { class: 'bz-btn', type: 'button' }, h('span', { class: 'bz-btxt' }, '等待')), note = h('div', { class: 'bz-note' }), scores = h('div', { class: 'card bz-card' });
   el.appendChild(head); el.appendChild(h('div', { class: 'bz-stage' }, btn)); el.appendChild(note); el.appendChild(scores);
-  head.appendChild(h('div', { class: 'bz-title' }, '🔔 ' + D.title)); head.appendChild(h('div', { class: 'small bz-sub' }, (host.me.name || '') + (squad ? '・第 ' + squad + ' 小隊' : '')));
+  head.appendChild(h('div', { class: 'bz-title' }, D.title)); head.appendChild(h('div', { class: 'small bz-sub' }, (host.me.name || '') + (squad ? '・第 ' + squad + ' 小隊' : '')));
   function mine() { return pressed && st && pressed.r === st.r && pressed.n === st.n ? pressed : null; }
   function isOut() { return (st.out || []).map(String).indexOf(squad) >= 0; }
   function press() {
@@ -84,7 +84,7 @@ function bzPlayer(el, host, D) {
     else { set('go', '搶答！', ''); host.fx.buzz(30); host.fx.sound('tick'); host.fx.pop(btn); }
     if (kind === 'won') {
       var w = st.win || {}, fresh = host.now() - st.v < 12000;
-      if (w.c === myId) { set('win', '搶到了！', '🎉 你搶到了，請回答！'); if (fresh) { host.fx.fireworks({ n: 4 }); host.fx.sound('win'); host.fx.buzz([100, 60, 160]); } }
+      if (w.c === myId) { set('win', '搶到了！', '你搶到了，請回答！'); if (fresh) { host.fx.fireworks({ n: 4 }); host.fx.sound('win'); host.fx.buzz([100, 60, 160]); } }
       else if (w.sq && String(w.sq) === squad) { set('win', '我們隊！', '第 ' + w.sq + ' 小隊 ' + w.name + ' 搶到了'); if (fresh) host.fx.confetti({ n: 40 }); }
       else set('lost', w.sq ? '第 ' + w.sq + ' 隊' : '有人搶到', (w.sq ? '第 ' + w.sq + ' 小隊 ' : '') + (w.name || '') + ' 搶到了' + (m ? m.t < st.at ? '（你太早按，偷跑了）' : '（你慢了 ' + Math.max(0, (m.t - st.at - w.ms) / 1000).toFixed(2) + ' 秒）' : ''));
     }
@@ -131,17 +131,17 @@ function bzPanel(el, host, D) {
   function render() {
     var st = cur(), ph = st.phase, row = h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } });
     var early = ph === 'won' ? st.early || 0 : bzOrder(events, st).early;
-    bzClear(top).appendChild(h('div', null, h('div', { class: 'bz-title dark' }, '🔔 ' + D.title + '・主持人'),
+    bzClear(top).appendChild(h('div', null, h('div', { class: 'bz-title dark' }, D.title + '・主持人'),
       h('div', { class: 'small muted' }, (st.r ? '第 ' + st.r + ' 題・' : '') + ({ idle: '等下一題', armed: '預備中（唸題目）', open: '開放搶答中', won: '有人搶到了' })[ph] + ((st.out || []).length && ph !== 'idle' ? '（第 ' + st.out.join('、') + ' 小隊這題不能搶）' : '') + (early ? '・' + early + ' 人偷跑' : ''))));
     if (ph === 'idle') row.appendChild(h('button', { class: 'btn primary', onclick: arm }, '▶ 下一題（手機預備）'));
-    if (ph === 'armed') row.appendChild(h('button', { class: 'btn primary bz-openbtn', onclick: open }, '🔔 開放搶答！'));
+    if (ph === 'armed') row.appendChild(h('button', { class: 'btn primary bz-openbtn', onclick: open }, '開放搶答！'));
     if (ph === 'armed' || ph === 'open') row.appendChild(h('button', { class: 'btn', onclick: function () { put({ phase: 'idle' }); } }, '這題作廢'));
     if (ph === 'won') {
       row.appendChild(h('button', { class: 'btn primary', onclick: right }, '✓ 答對 +' + D.points));
       row.appendChild(h('button', { class: 'btn', onclick: wrong }, '✗ 答錯' + (D.penalty ? ' −' + D.penalty : '') + '，換下一位'));
       row.appendChild(h('button', { class: 'btn', onclick: function () { put({ phase: 'idle' }); } }, '這題作廢'));
     }
-    row.appendChild(h('a', { class: 'btn', href: host.link({ view: 'show' }), target: '_blank' }, '📺 投影畫面'));
+    row.appendChild(h('a', { class: 'btn', href: host.link({ view: 'show' }), target: '_blank' }, '投影畫面'));
     top.appendChild(row);
     bzClear(mid);
     if (ph === 'won' && st.win) {
@@ -156,7 +156,7 @@ function bzPanel(el, host, D) {
     });
     var inp = h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '1', placeholder: '小隊編號', style: { maxWidth: '120px' } });
     score.appendChild(h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, inp, h('button', { class: 'btn sm', onclick: function () { var k = String(Math.round(Number(inp.value))); if (!(Number(k) > 0)) return host.toast('填小隊編號', true); put({ sc: add(k, 0) }); } }, '加一隊'),
-      host.activity && sqs.length ? h('button', { class: 'btn sm primary', onclick: function (e) { upload(e.currentTarget); } }, '🏆 送進團隊計分') : null));
+      host.activity && sqs.length ? h('button', { class: 'btn sm primary', onclick: function (e) { upload(e.currentTarget); } }, '送進團隊計分') : null));
   }
   // 收按鈴：主持人加入頻道，快一點拉
   host.sync(host.ch('in-buzz'), { fast: 600, slow: 2500, priority: true, onEvents: function (evs) {
@@ -179,7 +179,7 @@ function bzShow(el, host, D) {
     if (k === key) return;
     key = k; bzClear(box);
     var kind = k.split(':')[0];
-    box.appendChild(h('div', { class: 'bz-showtitle' }, '🔔 ' + D.title + (st && st.r ? '　第 ' + st.r + ' 題' : '')));
+    box.appendChild(h('div', { class: 'bz-showtitle' }, D.title + (st && st.r ? '　第 ' + st.r + ' 題' : '')));
     if (kind === 'idle') box.appendChild(h('div', { class: 'bz-showbig' }, '準備下一題'));
     else if (kind === 'armed') box.appendChild(h('div', { class: 'bz-showbig' }, '聽題目…'));
     else if (kind === 'open') { box.appendChild(h('div', { class: 'bz-showbig go' }, '搶答！')); if (now - st.v < 5000) { host.fx.flash('#ffeb3b'); host.fx.sound('tick'); } }

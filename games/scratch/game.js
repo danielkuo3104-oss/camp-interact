@@ -189,7 +189,7 @@ function celebrate(host, pool, e, card) {
   }
   box.appendChild(h('div', { class: 'sc-party-card' },
     h('img', { src: host.asset(p.art), alt: '' }),
-    h('div', { class: 'sc-party-big' }, '🎉 恭喜中獎！'),
+    h('div', { class: 'sc-party-big' }, '恭喜中獎！'),
     h('div', { class: 'sc-party-pz' }, p.name), p.note ? h('div', { class: 'sc-party-note' }, p.note) : null,
     h('div', { class: 'small', style: { opacity: '.8', marginTop: '6px' } }, '點一下關閉')));
   (big ? document.body : card).appendChild(box);
@@ -204,8 +204,8 @@ function player(el, host, D, pool) {
   var head = h('div', { class: 'card sc-card' }), stage = h('div', { class: 'sc-stage' }), list = h('div', { class: 'sc-list' });
   var code = h('input', { class: 'input sc-code', placeholder: '例如 ABCD-EFGH', autocapitalize: 'characters', autocomplete: 'off', maxlength: 12 });
   var claimBox = h('div', { class: 'card sc-card' }, h('div', { class: 'sc-t' }, '拿到刮刮樂了嗎？'),
-    h('div', { class: 'small muted' }, '在兌換處拿到序號後，按「📷 掃描」掃關主的 QR code（不要用手機的相機 App），或輸入序號。'),
-    h('button', { class: 'btn primary', style: { marginTop: '8px', width: '100%' }, onclick: function () { host.scan('掃描刮刮樂的 QR code').then(function (t) { if (t) claim(t); }); } }, '📷 掃描 QR code'),
+    h('div', { class: 'small muted' }, '在兌換處拿到序號後，按「掃描」掃關主的 QR code（不要用手機的相機 App），或輸入序號。'),
+    h('button', { class: 'btn primary', style: { marginTop: '8px', width: '100%' }, onclick: function () { host.scan('掃描刮刮樂的 QR code').then(function (t) { if (t) claim(t); }); } }, '掃描 QR code'),
     h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, code, h('button', { class: 'btn', onclick: function () { claim(code.value); } }, '開始刮')));
   el.appendChild(head); el.appendChild(stage); el.appendChild(claimBox);
   if (host.activity && host.activity.test) el.appendChild(testBox());
@@ -213,7 +213,7 @@ function player(el, host, D, pool) {
 
   function renderHead() {
     var all = Object.keys(cards), won = all.filter(function (sn) { var e = pool.bySn[sn]; return e && cards[sn].rev && !e.p.lose; }).length;
-    clear(head).appendChild(h('div', { class: 'sc-hd' }, h('div', null, h('div', { class: 'sc-name' }, '🎰 ' + pool.title), h('div', { class: 'small muted' }, host.me.name + (host.me.squad ? '・第 ' + host.me.squad + ' 小隊' : ''))),
+    clear(head).appendChild(h('div', { class: 'sc-hd' }, h('div', null, h('div', { class: 'sc-name' }, pool.title), h('div', { class: 'small muted' }, host.me.name + (host.me.squad ? '・第 ' + host.me.squad + ' 小隊' : ''))),
       h('div', { class: 'sc-count' }, h('b', null, all.length), ' 張', won ? h('div', { class: 'small', style: { color: '#b47a10', fontWeight: '700' } }, '中獎 ' + won + ' 張') : null)));
   }
   function renderList() {
@@ -223,7 +223,7 @@ function player(el, host, D, pool) {
     list.appendChild(h('div', { class: 'sc-t' }, '我的刮刮樂'));
     sns.forEach(function (sn) {
       var e = pool.bySn[sn], r = cards[sn]; if (!e) return;
-      var res = !r.rev ? '還沒刮' : e.p.lose ? e.p.name : '🎉 ' + e.p.name + (e.p.note ? '（' + e.p.note + '）' : '');
+      var res = !r.rev ? '還沒刮' : e.p.lose ? e.p.name : e.p.name + (e.p.note ? '（' + e.p.note + '）' : '');
       list.appendChild(h('button', { class: 'sc-item' + (r.rev ? (e.p.lose ? ' lose' : ' win') : ' new'), onclick: function () { open(sn); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
         h('div', { class: 'grow' }, h('div', { class: 'sc-it' }, 'No. ' + snShow(sn)), h('div', { class: 'small muted' }, '領取 ' + scWhen(r.at) + (r.rev ? '・刮開 ' + scWhen(r.rev) : ''))),
         h('div', { class: 'sc-res' }, res)));
@@ -242,12 +242,12 @@ function player(el, host, D, pool) {
     function result() {
       clear(after);
       if (!r.rev) {
-        after.appendChild(h('div', { class: 'small muted sc-hint' }, '用手指在銀色的地方刮刮看 👆　', h('a', { href: '#', onclick: function (ev) { ev.preventDefault(); t.reveal && t.reveal(); } }, '直接全部刮開')));
+        after.appendChild(h('div', { class: 'small muted sc-hint' }, '用手指在銀色的地方刮刮看 ', h('a', { href: '#', onclick: function (ev) { ev.preventDefault(); t.reveal && t.reveal(); } }, '直接全部刮開')));
         return;
       }
       if (e.p.lose) { after.appendChild(h('div', { class: 'sc-msg lose' }, h('b', null, e.p.name), '，再接再厲！')); return; }
       var qr = h('div', { class: 'sc-qr' });
-      after.appendChild(h('div', { class: 'sc-msg win' }, h('div', null, h('b', null, '🎉 中了「' + e.p.name + '」'), e.p.note ? '：' + e.p.note : ''),
+      after.appendChild(h('div', { class: 'sc-msg win' }, h('div', null, h('b', null, '中了「' + e.p.name + '」'), e.p.note ? '：' + e.p.note : ''),
         h('div', { class: 'small', style: { margin: '6px 0' } }, '到兌獎處出示這個 QR code（刮開時間 ' + scWhen(r.rev) + '）'), qr));
       host.qr(qr, 'SCRATCH:' + sn, 160);
     }
@@ -270,7 +270,7 @@ function player(el, host, D, pool) {
   /** 測試模式：自己指定獎項（或隨機）領一張，不用等關主發 */
   function testBox() {
     var sel = h('select', { class: 'input' }, h('option', { value: '' }, '隨機'), pool.prizes.concat([pool.lose]).map(function (p) { return h('option', { value: p.id }, p.name + (p.note ? '（' + p.note + '）' : '')); }));
-    return h('div', { class: 'card sc-card sc-test' }, h('div', { class: 'sc-t' }, '🧪 測試：指定刮到哪個獎'),
+    return h('div', { class: 'card sc-card sc-test' }, h('div', { class: 'sc-t' }, '測試：指定刮到哪個獎'),
       h('div', { class: 'small muted' }, '只有測試模式看得到。從這副牌裡挑一張（還沒在這支手機領過的）。'),
       h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, sel, h('button', { class: 'btn', onclick: function () {
         var c = pool.list.filter(function (x) { return !cards[x.sn] && (!sel.value || x.p.id === sel.value); });
@@ -291,11 +291,11 @@ function dealer(el, host, D, pool) {
   var h = host.h, IN = host.ch('in-scratch'), DESK = host.ch('w-scratch'), test = !!(host.activity && host.activity.test);
   var st = { issued: {}, claims: {}, revs: {}, paid: {}, feed: [] };   // 伺服器＋這支手機的狀態
   var tabs = h('div', { class: 'sc-tabs' }), body = h('div');
-  el.appendChild(h('div', { class: 'card sc-card' }, h('div', { class: 'sc-hd' }, h('div', null, h('div', { class: 'sc-name' }, '🎰 ' + pool.title + '・兌換處'), h('div', { class: 'small muted' }, host.me.name + '・共 ' + pool.total + ' 張')),
+  el.appendChild(h('div', { class: 'card sc-card' }, h('div', { class: 'sc-hd' }, h('div', null, h('div', { class: 'sc-name' }, pool.title + '・兌換處'), h('div', { class: 'small muted' }, host.me.name + '・共 ' + pool.total + ' 張')),
     h('button', { class: 'btn sm', onclick: function (ev) { busy(ev.currentTarget, load); } }, '重新整理')), tabs));
   el.appendChild(body);
   var cur = host.load('tab', 'issue');
-  var TABS = [['issue', '🎲 發券'], ['pay', '🏆 兌獎'], ['stock', '📊 庫存'], ['table', '📋 序號表']];
+  var TABS = [['issue', '發券'], ['pay', '兌獎'], ['stock', '庫存'], ['table', '序號表']];
   function renderTabs() {
     clear(tabs);
     TABS.forEach(function (t) { tabs.appendChild(h('button', { class: 'sc-tab' + (cur === t[0] ? ' on' : ''), onclick: function () { cur = t[0]; host.save('tab', cur); renderTabs(); render(); } }, t[1])); });
@@ -342,18 +342,18 @@ function dealer(el, host, D, pool) {
     var left = pool.list.filter(function (e) { return !used(e.sn); }).length;
     var out = h('div');
     var box = h('div', { class: 'card sc-card' }, h('div', { class: 'sc-t' }, '隨機發一張'),
-      h('div', { class: 'small muted' }, '從還沒發出去的序號裡隨機挑一張。學員用遊戲裡的「📷 掃描」掃 QR code，或輸入序號。還剩 ' + left + ' / ' + pool.total + ' 張。'),
-      h('button', { class: 'btn primary sc-big', onclick: function () { issue(''); } }, '🎲 隨機發一張'));
+      h('div', { class: 'small muted' }, '從還沒發出去的序號裡隨機挑一張。學員用遊戲裡的「掃描」掃 QR code，或輸入序號。還剩 ' + left + ' / ' + pool.total + ' 張。'),
+      h('button', { class: 'btn primary sc-big', onclick: function () { issue(''); } }, '隨機發一張'));
     if (test) {
       var sel = h('select', { class: 'input' }, pool.prizes.concat([pool.lose]).map(function (p) { return h('option', { value: p.id }, p.name); }));
-      box.appendChild(h('div', { class: 'sc-test', style: { marginTop: '10px' } }, h('div', { class: 'small' }, '🧪 測試模式：指定發哪個獎'),
+      box.appendChild(h('div', { class: 'sc-test', style: { marginTop: '10px' } }, h('div', { class: 'small' }, '測試模式：指定發哪個獎'),
         h('div', { class: 'row', style: { gap: '8px', marginTop: '6px' } }, sel, h('button', { class: 'btn', onclick: function () { issue(sel.value); } }, '發這個獎'))));
     }
     out.appendChild(box);
     if (shown) {
       var e = pool.bySn[shown], qr = h('div', { class: 'sc-qr' });
       out.appendChild(h('div', { class: 'card sc-card sc-issued' }, h('div', { class: 'col', style: { alignItems: 'center', gap: '8px' } }, qr,
-        h('div', { class: 'sc-bigcode' }, snShow(shown)), h('div', { class: 'small muted' }, '發出時間 ' + scWhen(st.issued[shown].at) + (test ? '・🧪 這張是「' + e.p.name + '」' : '')),
+        h('div', { class: 'sc-bigcode' }, snShow(shown)), h('div', { class: 'small muted' }, '發出時間 ' + scWhen(st.issued[shown].at) + (test ? '・這張是「' + e.p.name + '」' : '')),
         h('button', { class: 'btn', onclick: function () { issue(''); } }, '下一張'))));
       host.qr(qr, host.link({ k: shown, s: 'student' }), 220);
     }
@@ -382,7 +382,7 @@ function dealer(el, host, D, pool) {
     if (!paySn) return null;
     var e = pool.bySn[paySn], c = claimers(paySn), rv = st.revs[paySn], pd = st.paid[paySn], warn = [];
     if (!rv) warn.push('伺服器還沒收到這張刮開的紀錄（學員可能沒網路，等一下再按重新整理）');
-    if (c.length > 1) warn.push('⚠ 這張序號有 ' + c.length + ' 個人領過：' + c.map(whoText).join('、') + '。只算第一個人');
+    if (c.length > 1) warn.push('這張序號有 ' + c.length + ' 個人領過：' + c.map(whoText).join('、') + '。只算第一個人');
     var btn = h('button', { class: 'btn primary sc-big' }, '✓ 確認兌獎');
     btn.onclick = function () {
       busy(btn, function () { return host.submit(DESK, { sn: paySn, paid: 1 }); }).then(function () {
@@ -402,7 +402,7 @@ function dealer(el, host, D, pool) {
     clear(payOut).appendChild(payCard() || h('span'));
     return h('div', null, h('div', { class: 'card sc-card' }, h('div', { class: 'sc-t' }, '兌獎'),
       h('div', { class: 'small muted' }, '掃學員中獎畫面上的 QR code，或輸入序號。會檢查是不是第一個領這張的人、有沒有兌過。'),
-      h('button', { class: 'btn primary', style: { marginTop: '8px', width: '100%' }, onclick: function () { host.scan('掃描學員的兌獎 QR code').then(function (t) { if (t) check(t); }); } }, '📷 掃描兌獎 QR code'),
+      h('button', { class: 'btn primary', style: { marginTop: '8px', width: '100%' }, onclick: function () { host.scan('掃描學員的兌獎 QR code').then(function (t) { if (t) check(t); }); } }, '掃描兌獎 QR code'),
       h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, inp, h('button', { class: 'btn', onclick: function () { check(inp.value); } }, '查詢'))), payOut);
   }
 
@@ -418,12 +418,12 @@ function dealer(el, host, D, pool) {
     return h('div', null,
       h('div', { class: 'card sc-card' }, h('div', { class: 'sc-t' }, '獎項庫存'),
         h('table', { class: 'sc-tbl' }, h('thead', null, h('tr', null, ['獎項', '總數', '已發', '已刮', '已兌'].map(function (t) { return h('th', null, t); }))), h('tbody', null, rows))),
-      dup.length ? h('div', { class: 'card sc-card' }, h('div', { class: 'sc-t' }, '⚠ 重複使用的序號'), dup.map(function (sn) {
+      dup.length ? h('div', { class: 'card sc-card' }, h('div', { class: 'sc-t' }, '重複使用的序號'), dup.map(function (sn) {
         return h('div', { class: 'sc-row' }, h('code', null, snShow(sn)), h('span', { class: 'small grow' }, st.claims[sn].map(whoText).join('、')));
       })) : null,
       h('div', { class: 'card sc-card' }, h('div', { class: 'sc-t' }, '最新刮開'),
         st.feed.length ? st.feed.slice(0, 30).map(function (x) {
-          return h('div', { class: 'sc-row' + (x.e.p.lose ? '' : ' win') }, h('span', { class: 'sc-feed-pz' }, x.e.p.lose ? x.e.p.name : '🎉 ' + x.e.p.name),
+          return h('div', { class: 'sc-row' + (x.e.p.lose ? '' : ' win') }, h('span', { class: 'sc-feed-pz' }, x.e.p.lose ? x.e.p.name : x.e.p.name),
             h('span', { class: 'small grow' }, whoText(x.who)), h('span', { class: 'small muted' }, scWhen(x.who.at)));
         }) : h('div', { class: 'small muted' }, '還沒有人刮開')));
   }

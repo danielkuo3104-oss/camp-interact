@@ -95,7 +95,7 @@ function qzRank(host, top, mine, big) {
   return h('div', { class: 'qz-rank' + (big ? ' big' : '') }, (top || []).slice(0, big ? 8 : 12).map(function (x, i) {
     var sc = h('b', null, String(x[1]));
     return h('div', { class: 'qz-rrow' + (String(x[0]) === String(mine) ? ' me' : '') + (i < 3 && x[1] > 0 ? ' r' + (i + 1) : '') },
-      h('span', { class: 'qz-rk' }, i < 3 && x[1] > 0 ? ['🥇', '🥈', '🥉'][i] : String(i + 1)), h('span', { class: 'qz-rn' }, '第 ' + x[0] + ' 小隊' + (String(x[0]) === String(mine) ? '（我們）' : '')),
+      h('span', { class: 'qz-rk' }, i < 3 && x[1] > 0 ? ['1', '2', '3'][i] : String(i + 1)), h('span', { class: 'qz-rn' }, '第 ' + x[0] + ' 小隊' + (String(x[0]) === String(mine) ? '（我們）' : '')),
       h('span', { class: 'qz-rbar' }, h('i', { style: { width: Math.max(0, x[1]) / max * 100 + '%' } })), sc);
   }));
 }
@@ -111,7 +111,7 @@ function qzPlayer(el, host, D) {
   function total() { var s = 0; D.qs.forEach(function (Q, i) { var m = my(i); if (m && m.a === Q.a) s += qzPts(D, m.ms); }); return s; }
   function drawHead() {
     qzClear(head).appendChild(h('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } },
-      h('div', null, h('div', { class: 'qz-title' }, '🧠 ' + D.title), h('div', { class: 'small qz-sub' }, (host.me.name || '') + (squad ? '・第 ' + squad + ' 小隊' : ''))),
+      h('div', null, h('div', { class: 'qz-title' }, D.title), h('div', { class: 'small qz-sub' }, (host.me.name || '') + (squad ? '・第 ' + squad + ' 小隊' : ''))),
       h('div', { class: 'qz-my' }, h('small', null, '我的分數'), h('b', null, String(total())))));
   }
   function wait(text, sub) { qzClear(body).appendChild(h('div', { class: 'card qz-card qz-wait' }, h('div', { class: 'qz-dots' }, h('i'), h('i'), h('i')), h('div', { class: 'qz-wt' }, text), sub ? h('div', { class: 'small muted' }, sub) : null)); }
@@ -150,9 +150,9 @@ function qzPlayer(el, host, D) {
     if (kind === 'lobby') { wait('等主持人出題', '共 ' + D.qs.length + ' 題，每題 ' + D.seconds + ' 秒' + (D.speed ? '，越快答對分數越高' : '')); return; }
     if (kind === 'end') {
       var win = st.top && st.top[0] && String(st.top[0][0]) === String(squad) && st.top[0][1] > 0;
-      qzClear(body).appendChild(h('div', { class: 'card qz-card' }, h('div', { class: 'qz-t' }, '🏁 問答結束'), h('div', { class: 'qz-final' }, '我的總分 ', h('b', null, String(total()))),
+      qzClear(body).appendChild(h('div', { class: 'card qz-card' }, h('div', { class: 'qz-t' }, '問答結束'), h('div', { class: 'qz-final' }, '我的總分 ', h('b', null, String(total()))),
         h('div', { class: 'qz-t', style: { marginTop: '12px' } }, '小隊排名'), qzRank(host, st.top, squad)));
-      if (host.now() - st.v < 20000) { if (win) { host.fx.fireworks(); host.fx.sound('win'); host.fx.banner('🏆 我們是第一名！'); } else host.fx.confetti({ n: 40 }); }
+      if (host.now() - st.v < 20000) { if (win) { host.fx.fireworks(); host.fx.sound('win'); host.fx.banner('我們是第一名！'); } else host.fx.confetti({ n: 40 }); }
       return;
     }
     var q = st.q, at = st.ats[q], m = my(q), Q = D.qs[q];
@@ -166,7 +166,7 @@ function qzPlayer(el, host, D) {
     qzClear(body).appendChild(h('div', { class: 'card qz-card' }, view.el, note));
     if (kind === 'ask') {
       if (m) { view.chosen(m.a); note.textContent = '已送出，等時間到公布答案'; }
-      else if (/:over$/.test(k)) { view.lock(); note.textContent = '⏰ 時間到，這題沒有作答'; }
+      else if (/:over$/.test(k)) { view.lock(); note.textContent = '時間到，這題沒有作答'; }
       drawTimer(); return;
     }
     // 公布答案
@@ -212,17 +212,17 @@ function qzPanel(el, host, D) {
   }
   function render() {
     var st = cur(), ph = st.phase, T = qzTally(D, items, st.ats), q = st.q, row = h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } });
-    qzClear(top).appendChild(h('div', null, h('div', { class: 'qz-title dark' }, '🧠 ' + D.title + '・主持人'),
+    qzClear(top).appendChild(h('div', null, h('div', { class: 'qz-title dark' }, D.title + '・主持人'),
       h('div', { class: 'small muted' }, ph === 'lobby' ? '還沒開始・共 ' + D.qs.length + ' 題' : ph === 'end' ? '已結束' : '第 ' + (q + 1) + ' / ' + D.qs.length + ' 題・' + (ph === 'ask' ? '作答中，已有 ' + T.n[q] + ' 人作答' : '已公布答案（' + T.n[q] + ' 人作答）'))));
     if (ph === 'lobby') row.appendChild(h('button', { class: 'btn primary', onclick: function () { ask(0); } }, '▶ 開始第 1 題'));
     if (ph === 'ask') row.appendChild(h('button', { class: 'btn primary', onclick: reveal }, '公布答案（時間到會自動公布）'));
     if (ph === 'reveal' && q + 1 < D.qs.length) row.appendChild(h('button', { class: 'btn primary', onclick: function () { ask(q + 1); } }, '▶ 下一題（第 ' + (q + 2) + ' 題）'));
-    if (ph === 'reveal') row.appendChild(h('button', { class: 'btn' + (q + 1 < D.qs.length ? '' : ' primary'), onclick: finish }, '🏁 結束，公布排名'));
-    if (ph === 'end' && host.activity) row.appendChild(h('button', { class: 'btn primary', onclick: function (e) { upload(e.currentTarget); } }, '🏆 把各隊分數送進團隊計分'));
+    if (ph === 'reveal') row.appendChild(h('button', { class: 'btn' + (q + 1 < D.qs.length ? '' : ' primary'), onclick: finish }, '結束，公布排名'));
+    if (ph === 'end' && host.activity) row.appendChild(h('button', { class: 'btn primary', onclick: function (e) { upload(e.currentTarget); } }, '把各隊分數送進團隊計分'));
     if (ph === 'end' || ph === 'reveal') row.appendChild(h('button', { class: 'btn', onclick: function () {
       host.modal({ title: '重新開始？', body: h('div', null, '會回到第 1 題之前，大家剛剛的作答不再計算。'), actions: [{ text: '取消' }, { text: '重新開始', cls: 'primary', onClick: function () { stage.set({ q: -1, phase: 'lobby', ats: [], top: [] }); render(); } }] });
     } }, '重新開始'));
-    row.appendChild(h('a', { class: 'btn', href: host.link({ view: 'show' }), target: '_blank' }, '📺 投影畫面'));
+    row.appendChild(h('a', { class: 'btn', href: host.link({ view: 'show' }), target: '_blank' }, '投影畫面'));
     top.appendChild(row);
     // 時間到自動公布（多等 2.5 秒讓最後一刻的答案送到）
     var key = ph === 'ask' ? q + ':' + st.ats[q] : '';
@@ -254,9 +254,9 @@ function qzShow(el, host, D) {
     if (k === key) return;
     key = k; view = null; cnt = null; qzClear(box);
     var kind = k.split(':')[0];
-    if (kind === 'lobby') { box.appendChild(h('div', { class: 'qz-showtitle' }, '🧠 ' + D.title)); box.appendChild(h('div', { class: 'qz-showsub' }, '拿出手機，打開營隊互動的遊戲，準備搶答！')); return; }
+    if (kind === 'lobby') { box.appendChild(h('div', { class: 'qz-showtitle' }, D.title)); box.appendChild(h('div', { class: 'qz-showsub' }, '拿出手機，打開營隊互動的遊戲，準備搶答！')); return; }
     if (kind === 'end') {
-      box.appendChild(h('div', { class: 'qz-showtitle' }, '🏆 最終排名')); box.appendChild(qzRank(host, st.top, null, true));
+      box.appendChild(h('div', { class: 'qz-showtitle' }, '最終排名')); box.appendChild(qzRank(host, st.top, null, true));
       if (host.now() - st.v < 30000) { host.fx.fireworks({ n: 9 }); host.fx.sound('win'); }
       return;
     }

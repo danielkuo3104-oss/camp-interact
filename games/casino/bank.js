@@ -367,7 +367,7 @@ CS.bankPanel = function (box, host, D) {
 /* ---------------- 投影：小隊總資產排名 ---------------- */
 CS.rankShow = function (el, host, D) {
   var h = host.h, B = csBankCfg(host.data), items = [], sw = CS.stockWatch ? CS.stockWatch(host) : null, last = '';
-  var title = h('div', { class: 'cs-s-title' }, '🏆 小隊總資產排名'), list = h('div', { class: 'cs-s-rank' });
+  var title = h('div', { class: 'cs-s-title' }, '小隊總資產排名'), list = h('div', { class: 'cs-s-rank' });
   el.appendChild(title); el.appendChild(list);
   function load() { host.inbox(host.ch('w-bank'), 0).then(function (r) { items = r.items || []; draw(); }, function () {}); }
   function draw() {

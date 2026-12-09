@@ -180,8 +180,8 @@ function student(el, host, h, D, stamps, byId) {
   var head = h('div', { class: 'fm-head' }), map = fogMap(host, D), fin = h('div', { class: 'fm-fin card' }), list = h('div', { class: 'fm-list' });
   var code = h('input', { class: 'input fm-code', placeholder: '例如 S1-ABCD2345', autocapitalize: 'characters', autocomplete: 'off' });
   var claimBox = h('div', { class: 'card fm-card' }, h('div', { class: 'fm-t' }, '輸入關主密鑰'),
-    h('div', { class: 'small muted' }, '找到關主、完成關卡後，按「📷 掃描」掃關主的 QR code（不要用手機的相機 App，會跑到別的瀏覽器），或在這裡輸入代碼。'),
-    h('button', { class: 'btn primary fm-scan', style: { marginTop: '8px', width: '100%' }, onclick: function () { host.scan('掃描關主的 QR code').then(function (t) { if (t) claim(t); }); } }, '📷 掃描關主 QR code'),
+    h('div', { class: 'small muted' }, '找到關主、完成關卡後，按「掃描」掃關主的 QR code（不要用手機的相機 App，會跑到別的瀏覽器），或在這裡輸入代碼。'),
+    h('button', { class: 'btn primary fm-scan', style: { marginTop: '8px', width: '100%' }, onclick: function () { host.scan('掃描關主的 QR code').then(function (t) { if (t) claim(t); }); } }, '掃描關主 QR code'),
     h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, code, h('button', { class: 'btn', onclick: function () { claim(code.value); } }, '解開')));
   el.appendChild(head); el.appendChild(map.el); el.appendChild(fin); el.appendChild(claimBox); el.appendChild(list);
 
@@ -213,7 +213,7 @@ function student(el, host, h, D, stamps, byId) {
     var box = h('div', { class: 'fm-party', role: 'status' }), colors = ['#e0a35e', '#2f7d55', '#3b4f8c', '#d9534f', '#f2c94c', '#56ccf2'];
     var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!still) for (var i = 0; i < 48; i++) box.appendChild(h('i', { style: { left: (Math.random() * 100) + '%', background: colors[i % colors.length], animationDelay: (Math.random() * 0.8) + 's', animationDuration: (1.8 + Math.random() * 1.4) + 's', transform: 'rotate(' + Math.round(Math.random() * 360) + 'deg)' } }));
-    box.appendChild(h('div', { class: 'fm-party-card' }, h('div', { class: 'fm-party-big' }, '🎉 全部過關！'), h('div', null, '整張地圖都解開了，第 ' + sq + ' 小隊太強了')));
+    box.appendChild(h('div', { class: 'fm-party-card' }, h('div', { class: 'fm-party-big' }, '全部過關！'), h('div', null, '整張地圖都解開了，第 ' + sq + ' 小隊太強了')));
     map.el.appendChild(box);
     if (navigator.vibrate) navigator.vibrate([80, 60, 120]);
     box.addEventListener('click', function () { box.remove(); });
@@ -406,7 +406,7 @@ function worker(el, host, h, D, stamps) {
         no.onclick = function () { ask.remove(); };
       }
       clear(out).appendChild(h('div', { class: 'col', style: { alignItems: 'center', gap: '8px' } }, qr,
-        h('div', { class: 'fm-bigcode' }, codeText), h('div', { class: 'small muted' }, (team === '*' ? '任何小隊' : '只有第 ' + team + ' 小隊') + '可以用；學員用遊戲裡的「📷 掃描」掃，或在遊戲頁輸入代碼'), ask));
+        h('div', { class: 'fm-bigcode' }, codeText), h('div', { class: 'small muted' }, (team === '*' ? '任何小隊' : '只有第 ' + team + ' 小隊') + '可以用；學員用遊戲裡的「掃描」掃，或在遊戲頁輸入代碼'), ask));
       host.qr(qr, host.link({ k: codeText, s: 'student' }), 220);
       out.scrollIntoView && out.scrollIntoView({ block: 'nearest' });
     })();

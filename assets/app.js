@@ -484,7 +484,7 @@
       var el = e.currentTarget;
       if (S.first) {
         el.classList.remove('egg-pop'); void el.offsetWidth; el.classList.add('egg-pop');
-        toast('👀 被你發現了。這道光只為第一位報名的人亮著');
+        toast('被你發現了。這道光只為第一位報名的人亮著');
         eggFound('first-logo');
       }
       if (P) P.tap(el, home);   // 隱藏解謎的入口：剛好敲 7 下；到中世紀時，首頁的「營」藏著火的鑰匙

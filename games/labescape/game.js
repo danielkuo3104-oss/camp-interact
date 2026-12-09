@@ -82,13 +82,13 @@ function player(el, host, D, stages, byId) {
   var task = h('div', { class: 'le-task' });
   var code = h('input', { class: 'input le-code', placeholder: '輸入密碼、關主密鑰或喚醒碼', autocomplete: 'off', autocapitalize: 'characters' });
   code.addEventListener('keydown', function (e) { if (e.key === 'Enter') enter(code.value); });
-  root.appendChild(h('div', { class: 'le-alarm' }, h('div', { class: 'le-lbl' }, '⚠ 級聯封鎖倒數' + (T.practice ? '（練習計時）' : '')), cd, cdSub));
+  root.appendChild(h('div', { class: 'le-alarm' }, h('div', { class: 'le-lbl' }, '級聯封鎖倒數' + (T.practice ? '（練習計時）' : '')), cd, cdSub));
   root.appendChild(h('div', { class: 'le-core' }, face, h('div', { class: 'grow' }, aiName, h('div', { class: 'small le-dim' }, '主控 AI・第 ' + sq + ' 小隊緊急應變組')), ring));
   root.appendChild(nodes);
   root.appendChild(task);
   root.appendChild(h('div', { class: 'le-input' },
     h('div', { class: 'row', style: { gap: '8px' } }, code, h('button', { class: 'btn primary', onclick: function () { enter(code.value); } }, '送出')),
-    h('button', { class: 'btn le-scan', onclick: function () { host.scan('掃描關主給的 QR code').then(function (t) { if (t) enter(t); }); } }, '📷 掃描 QR code')));
+    h('button', { class: 'btn le-scan', onclick: function () { host.scan('掃描關主給的 QR code').then(function (t) { if (t) enter(t); }); } }, '掃描 QR code')));
   root.appendChild(h('div', { class: 'le-sec' }, 'AI 訊息'));
   root.appendChild(logBox);
   el.appendChild(root);
@@ -144,7 +144,7 @@ function player(el, host, D, stages, byId) {
       task.appendChild(h('div', { class: 'small le-dim' }, '關主：' + (c.role || '—') + '　・　已經卡 ' + Math.floor((host.now() - stageStart(c)) / 60000) + ' 分鐘'));
     } else {
       var last = Math.max.apply(null, stages.map(function (s) { return st.got[s.id].at; }));
-      task.appendChild(h('div', { class: 'le-tt' }, '🔓 封鎖解除'));
+      task.appendChild(h('div', { class: 'le-tt' }, '封鎖解除'));
       task.appendChild(h('div', null, '逃出時間 ' + hm(last) + (last <= T.end ? '，比封鎖早了 ' + Math.floor((T.end - last) / 60000) + ' 分鐘' : '（超過封鎖時間）')));
     }
     clear(logBox);
@@ -155,7 +155,7 @@ function player(el, host, D, stages, byId) {
       if (!m.key || seen[m.key]) return;
       seen[m.key] = 1; host.save('seen', seen);
       if (m !== newest) return;
-      host.fx.banner(m.who === 'wake' ? '🔆 AI 清醒了' : '📡 AI 推送線索');
+      host.fx.banner(m.who === 'wake' ? 'AI 清醒了' : 'AI 推送線索');
       host.fx.buzz([80, 60, 80]);
     });
     if (lastSolved >= 0 && n > lastSolved) {
@@ -190,7 +190,7 @@ function player(el, host, D, stages, byId) {
     var prev = level; level = lv;
     ['calm', 'warn', 'danger', 'crit', 'over', 'safe'].forEach(function (k) { root.classList.toggle('le-' + k, k === lv); });
     host.fx.glitch(cd, lv === 'danger' || lv === 'crit' || lv === 'over');
-    if (prev && prev !== 'safe' && (lv === 'warn' || lv === 'danger' || lv === 'crit')) { host.fx.banner(lv === 'warn' ? '⚠ 剩 30 分鐘' : lv === 'danger' ? '⚠ 剩 10 分鐘' : '‼ 最後 1 分鐘'); host.fx.buzz([200, 100, 200]); }
+    if (prev && prev !== 'safe' && (lv === 'warn' || lv === 'danger' || lv === 'crit')) { host.fx.banner(lv === 'warn' ? '剩 30 分鐘' : lv === 'danger' ? '剩 10 分鐘' : '最後 1 分鐘'); host.fx.buzz([200, 100, 200]); }
   }
   /** 輸入：網址（掃 QR）／關主密鑰 L3-XXXXXXXX／喚醒碼 W2-XXXXXX／這一關的答案 */
   function enter(v) {
@@ -261,8 +261,8 @@ function master(el, host, D, stages, byId) {
   el.appendChild(h('div', { class: 'card le-mcard' }, h('div', { class: 'le-mtitle' }, (D.title || '級聯封鎖') + '・關主'), h('div', { class: 'small le-dim' }, host.me.name + (T.practice ? '　（練習計時）' : '　封鎖完成 ' + hm(T.end))),
     h('div', { class: 'le-sec' }, '關卡'), stBox, h('div', { class: 'le-sec' }, '小隊'), sqBox, keyBox,
     h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px', alignItems: 'center' } }, h('span', null, '分數'), pts, pass), msg));
-  el.appendChild(h('div', { class: 'card le-mcard' }, h('div', { class: 'le-sec' }, '🎭 你的角色與台詞'), script));
-  el.appendChild(h('div', { class: 'card le-mcard' }, h('div', { class: 'le-sec' }, '🔆 喚醒碼（讓 AI 清醒，給最明顯的線索）'), h('div', { class: 'small le-dim' }, '每隊 ' + (Number(D.wakeMax) || 3) + ' 組、各用一次、只有那一隊能用。'), wakeBox));
+  el.appendChild(h('div', { class: 'card le-mcard' }, h('div', { class: 'le-sec' }, '你的角色與台詞'), script));
+  el.appendChild(h('div', { class: 'card le-mcard' }, h('div', { class: 'le-sec' }, '喚醒碼（讓 AI 清醒，給最明顯的線索）'), h('div', { class: 'small le-dim' }, '每隊 ' + (Number(D.wakeMax) || 3) + ' 組、各用一次、只有那一隊能用。'), wakeBox));
   var rf = h('button', { class: 'btn sm' }, '重新整理');
   el.appendChild(h('div', { class: 'card le-mcard' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('div', { class: 'le-sec' }, '各隊進度'), rf), board));
   host.qr(h('div'), 'x', 40);   // QR 程式先載好
@@ -309,7 +309,7 @@ function master(el, host, D, stages, byId) {
       var left = fin ? Math.max(0, Math.floor((T.end - fin) / 60000)) : 0;
       var row = h('div', { class: 'le-brow' }, h('b', { class: 'le-bsq' }, '第 ' + n + ' 隊'),
         h('span', { class: 'le-dots' }, stages.map(function (x) { return h('i', { class: s.got[x.id] ? 'on' : '', title: x.name + (s.got[x.id] ? ' ' + hm(s.got[x.id].at) : '') }); })),
-        h('span', { class: 'small le-dim grow' }, fin ? '🔓 ' + hm(fin) + ' 逃出（剩 ' + left + ' 分）' : k + '/' + stages.length + (Object.keys(s.wakes).length ? '・喚醒 ' + Object.keys(s.wakes).length : '')));
+        h('span', { class: 'small le-dim grow' }, fin ? hm(fin) + ' 逃出（剩 ' + left + ' 分）' : k + '/' + stages.length + (Object.keys(s.wakes).length ? '・喚醒 ' + Object.keys(s.wakes).length : '')));
       if (fin && host.activity && Number(D.timeBonusPerMin)) (function (team, bonus) {
         row.appendChild(h('button', { class: 'btn sm', onclick: function (e) { e.target.disabled = true; host.scoreSafe({ stage: 'ESC', stageName: '逃出剩餘時間', team: team, score: bonus }).then(function (r) { host.toast('第 ' + team + ' 隊逃出加分 ' + bonus + (r.queued ? '（連上後上傳）' : ' 已上傳')); }); } }, '上傳逃出加分 ' + bonus));
       })(n, left * Number(D.timeBonusPerMin));

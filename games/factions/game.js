@@ -120,20 +120,20 @@ function player(el, host, ctx) {
   code.addEventListener('keydown', function (e) { if (e.key === 'Enter') claim(code.value); });
   root.appendChild(h('div', { class: 'fx-hd' }, h('div', { class: 'fx-crest' }, f.icon || '◆'), h('div', { class: 'grow' }, h('div', { class: 'fx-fname' }, f.name), h('div', { class: 'small fx-dim' }, (D.title || '') + '・第 ' + sq + ' 小隊'))));
   root.appendChild(h('div', { class: 'fx-goal' }, h('b', null, '你們的目標　'), f.goal || ''));
-  root.appendChild(h('details', { class: 'fx-story' }, h('summary', null, '📖 你們讀到的歷史'), h('div', null, f.story || '')));
-  root.appendChild(h('div', { class: 'fx-traits' }, h('div', null, h('b', null, '✨ 天賦　'), tr.talent || '—'), h('div', null, h('b', null, '⛓ 弱點　'), tr.weak || '—')));
+  root.appendChild(h('details', { class: 'fx-story' }, h('summary', null, '你們讀到的歷史'), h('div', null, f.story || '')));
+  root.appendChild(h('div', { class: 'fx-traits' }, h('div', null, h('b', null, '天賦　'), tr.talent || '—'), h('div', null, h('b', null, '弱點　'), tr.weak || '—')));
   root.appendChild(war);
   root.appendChild(h('div', { class: 'fx-sec' }, '神域地圖'));
   root.appendChild(mapBox);
   root.appendChild(h('div', { class: 'fx-input' }, h('div', { class: 'row', style: { gap: '8px' } }, code, h('button', { class: 'btn primary', onclick: function () { claim(code.value); } }, '解開')),
-    h('button', { class: 'btn fx-scan', onclick: function () { host.scan('掃描 NPC 的密鑰').then(function (t) { if (t) claim(t); }); } }, '📷 掃描 NPC 的 QR code')));
+    h('button', { class: 'btn fx-scan', onclick: function () { host.scan('掃描 NPC 的密鑰').then(function (t) { if (t) claim(t); }); } }, '掃描 NPC 的 QR code')));
   root.appendChild(h('div', { class: 'fx-sec' }, '印戳手冊　', cnt));
   root.appendChild(book);
   el.appendChild(root);
 
   function showNpc(n, fresh) {
     var g = got[n.id];
-    host.modal({ title: (g ? (n.sigil || '★') + ' ' : '') + (g ? n.name : '？？？'), body: g ? h('div', { class: 'fx-npc' }, h('div', { class: 'small fx-dim' }, '📍 ' + (n.place || '') + '　・　' + hm(g.at) + ' 相遇'),
+    host.modal({ title: (g ? (n.sigil || '★') + ' ' : '') + (g ? n.name : '？？？'), body: g ? h('div', { class: 'fx-npc' }, h('div', { class: 'small fx-dim' }, (n.place || '') + '　・　' + hm(g.at) + ' 相遇'),
       h('p', null, n.intro || ''), h('div', { class: 'fx-say' }, h('b', null, '對' + f.name + '說：'), h('div', null, n[f.id] || '')), fresh ? h('div', { class: 'small fx-dim' }, '印戳已經蓋進手冊') : null)
       : h('div', null, '還沒找到這位 NPC。地點提示：' + (n.place || '？')) });
   }
@@ -165,7 +165,7 @@ function player(el, host, ctx) {
     var win = fin && ctx.fById[fin.winner] || (warSt ? leader(ctx, warSt.t || {}) : null);
     if (!win) return;
     var eb = root.querySelector('.fx-endbtn'); if (eb) eb.remove();
-    root.insertBefore(h('button', { class: 'btn fx-endbtn', onclick: function () { ending(win); } }, '🎬 結局：' + win.name), war);
+    root.insertBefore(h('button', { class: 'btn fx-endbtn', onclick: function () { ending(win); } }, '結局：' + win.name), war);
     var tag = win.id + (fin ? ':' + fin.v : '');   // 關主宣布的結局一定再播一次
     if (host.load('endShown', '') === tag) return;
     host.save('endShown', tag); ending(win);
@@ -227,8 +227,8 @@ function master(el, host, ctx) {
   el.appendChild(h('div', { class: 'card fx-mcard' }, h('div', { class: 'fx-mtitle' }, (D.title || '雙陣營 RPG') + '・NPC／關主'), h('div', { class: 'small fx-mdim' }, host.me.name),
     h('div', { class: 'fx-msec' }, '我是哪位 NPC'), npcBox, h('div', { class: 'fx-msec' }, '眼前是第幾隊'), sqBox, info, keyBox,
     h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px', alignItems: 'center' } }, h('span', null, '分數'), pts, pass), msg));
-  el.appendChild(h('div', { class: 'card fx-mcard' }, h('div', { class: 'fx-msec' }, '🎭 台詞'), script));
-  var rf = h('button', { class: 'btn sm' }, '重新統計'), fin = h('button', { class: 'btn sm danger' }, '🎬 宣布結局');
+  el.appendChild(h('div', { class: 'card fx-mcard' }, h('div', { class: 'fx-msec' }, '台詞'), script));
+  var rf = h('button', { class: 'btn sm' }, '重新統計'), fin = h('button', { class: 'btn sm danger' }, '宣布結局');
   el.appendChild(h('div', { class: 'card fx-mcard' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('div', { class: 'fx-msec' }, '兩陣營進度'), h('div', { class: 'row', style: { gap: '6px' } }, rf, fin)), warBox, board));
   host.qr(h('div'), 'x', 40);
   function draw() {
@@ -240,11 +240,11 @@ function master(el, host, ctx) {
     })(String(i));
     var n = ctx.byId[npc], f = ctx.fById[ctx.teamOf[sq]] || ctx.F[0], tr = traitsOf(host, D, sq);
     clear(info).appendChild(h('div', { class: 'fx-minfo', style: { borderColor: f.color } }, h('div', null, h('b', { style: { color: f.color } }, (f.icon || '') + ' ' + f.name), '　第 ' + sq + ' 隊'),
-      h('div', { class: 'small' }, '✨ 天賦：' + (tr.talent || '—')), h('div', { class: 'small' }, '⛓ 弱點：' + (tr.weak || '—'))));
+      h('div', { class: 'small' }, '天賦：' + (tr.talent || '—')), h('div', { class: 'small' }, '弱點：' + (tr.weak || '—'))));
     var qr = h('div', { class: 'fx-qr' }), c = npcCode(host, D, n.id, sq);
     clear(keyBox).appendChild(h('div', { class: 'col', style: { alignItems: 'center', gap: '6px' } }, qr, h('div', { class: 'fx-big' }, c), h('div', { class: 'small fx-mdim' }, '只有第 ' + sq + ' 隊能用（別隊偷掃驗不過）')));
     host.qr(qr, host.link({ k: c, s: 'student' }), 200);
-    clear(script).appendChild(h('div', null, h('div', null, h('b', null, (n.sigil || '') + ' ' + n.name), '　📍 ' + (n.place || '')),
+    clear(script).appendChild(h('div', null, h('div', null, h('b', null, (n.sigil || '') + ' ' + n.name), '　' + (n.place || '')),
       h('div', { class: 'fx-line' }, '自我介紹：' + (n.intro || '')),
       h('div', { class: 'fx-line', style: { borderLeft: '4px solid ' + f.color } }, '對' + f.name + '：' + (n[f.id] || '')),
       h('div', { class: 'fx-line' }, n.fallback || '（沒有固定台詞）')));
@@ -277,7 +277,7 @@ function master(el, host, ctx) {
     if (!st) return;
     clear(warBox);
     ctx.F.forEach(function (f) { var x = st.t[f.id] || { pct: 0, got: 0, max: 0 }; warBox.appendChild(h('div', { class: 'fx-mwar' }, h('b', { style: { color: f.color } }, (f.icon || '') + ' ' + f.name), h('div', { class: 'fx-wbar sm' }, h('i', { style: { width: x.pct + '%', background: f.color } })), h('span', { class: 'small' }, x.pct + '%（' + x.got + '/' + x.max + '）'))); });
-    if (st.final) warBox.appendChild(h('div', { class: 'small', style: { marginTop: '6px' } }, '🎬 已宣布結局：' + (ctx.fById[st.winner] || {}).name));
+    if (st.final) warBox.appendChild(h('div', { class: 'small', style: { marginTop: '6px' } }, '已宣布結局：' + (ctx.fById[st.winner] || {}).name));
   }
   function drawBoard() {
     clear(board);

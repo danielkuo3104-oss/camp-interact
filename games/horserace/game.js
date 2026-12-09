@@ -68,7 +68,7 @@ function hrTrack(host, D, big) {
         l.horse.style.left = 'calc(' + (pos[i] * 100) + '% - ' + (pos[i] * 54) + 'px)';
         l.horse.classList.toggle('run', pos[i] > 0 && pos[i] < 1);
         var r = l.lane.querySelector('.hr-rank'); r.textContent = ranks && ranks[i] ? ranks[i] : '';
-        l.lane.classList.toggle('win', !!(ranks && ranks[i] === '🥇'));
+        l.lane.classList.toggle('win', !!(ranks && ranks[i] === '1'));
       });
     },
     /** 從 at 開始播 race 秒，結束時 done() */
@@ -86,7 +86,7 @@ function hrTrack(host, D, big) {
     stop: function () { cancelAnimationFrame(raf); }
   };
 }
-function medals(order) { var m = {}; ['🥇', '🥈', '🥉'].forEach(function (x, i) { if (order[i] !== undefined) m[order[i]] = x; }); order.slice(3).forEach(function (hh, i) { m[hh] = String(i + 4); }); return m; }
+function medals(order) { var m = {}; ['1', '2', '3'].forEach(function (x, i) { if (order[i] !== undefined) m[order[i]] = x; }); order.slice(3).forEach(function (hh, i) { m[hh] = String(i + 4); }); return m; }
 /** 下注 → 每輪最後一筆；結算 */
 function hrBets(items) { var by = {}; items.slice().sort(function (a, b) { return (a.t || 0) - (b.t || 0); }).forEach(function (x) { var d = x.d || {}; if (!d.r) return; by[d.r] = { h: Number(d.h), amt: Number(d.amt) || 0, t: x.t, name: x.name, squad: x.squad }; }); return by; }
 function hrPay(D, bet, order) { return order && bet && order[0] === bet.h ? Math.round(bet.amt * D.horses[bet.h].odds) : 0; }
@@ -105,7 +105,7 @@ function hrPlayer(el, host, D) {
     return p;
   }
   function renderHead() {
-    clear(head).appendChild(h('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('div', null, h('div', { class: 'hr-title' }, '🏇 ' + D.title), h('div', { class: 'small muted' }, '第 ' + st.round + ' / ' + D.rounds + ' 輪・' + ({ open: '下注中', closed: '停止下注', race: '比賽中' })[st.phase])),
+    clear(head).appendChild(h('div', { class: 'row', style: { justifyContent: 'space-between', alignItems: 'center' } }, h('div', null, h('div', { class: 'hr-title' }, D.title), h('div', { class: 'small muted' }, '第 ' + st.round + ' / ' + D.rounds + ' 輪・' + ({ open: '下注中', closed: '停止下注', race: '比賽中' })[st.phase])),
       h('div', { class: 'hr-purse' }, h('small', null, '我的籌碼'), h('b', null, String(purse())))));
   }
   function renderForm() {
@@ -148,16 +148,16 @@ function hrPlayer(el, host, D) {
   setInterval(function () {
     if (st.phase === 'race' && st.race) {
       var left = st.race.at - host.now();
-      cd.textContent = left > 0 ? '⏱ ' + Math.ceil(left / 1000) + ' 秒後開跑' : host.now() < st.race.at + D.race * 1000 ? '🏁 比賽中' : '🏁 比賽結束';
+      cd.textContent = left > 0 ? Math.ceil(left / 1000) + ' 秒後開跑' : host.now() < st.race.at + D.race * 1000 ? '比賽中' : '比賽結束';
       cd.classList.toggle('go', left > 0 && left < 3500);
     } else cd.textContent = st.phase === 'open' ? '下注中，等主持人開跑' : '停止下注，準備開跑';
   }, 250);
   function settle() {
     var b = mine[st.round], pay = hrPay(D, b, st.race.order);
-    clear(res).appendChild(h('div', null, h('div', { class: 'hr-t' }, '第 ' + st.round + ' 輪結果'), h('div', { class: 'hr-podium' }, st.race.order.slice(0, 3).map(function (x, i) { return h('div', { class: 'hr-pod p' + (i + 1) }, h('span', null, ['🥇', '🥈', '🥉'][i]), h('b', null, (x + 1) + ' ' + D.horses[x].name)); })),
-      h('div', { class: 'hr-pay ' + (pay ? 'win' : b ? 'lose' : '') }, pay ? '🎉 押中了！拿回 ' + pay : b ? '沒押中（' + (b.h + 1) + ' ' + D.horses[b.h].name + '）' : '這一輪沒有下注')));
+    clear(res).appendChild(h('div', null, h('div', { class: 'hr-t' }, '第 ' + st.round + ' 輪結果'), h('div', { class: 'hr-podium' }, st.race.order.slice(0, 3).map(function (x, i) { return h('div', { class: 'hr-pod p' + (i + 1) }, h('span', null, ['1', '2', '3'][i]), h('b', null, (x + 1) + ' ' + D.horses[x].name)); })),
+      h('div', { class: 'hr-pay ' + (pay ? 'win' : b ? 'lose' : '') }, pay ? '押中了！拿回 ' + pay : b ? '沒押中（' + (b.h + 1) + ' ' + D.horses[b.h].name + '）' : '這一輪沒有下注')));
     var fresh = host.now() - (st.race.at + D.race * 1000) < 15000;   // 重新整理時不再放一次煙火
-    if (fresh && pay) { host.fx.confetti(); host.fx.banner('🎉 +' + pay); host.fx.buzz([80, 50, 120]); } else if (fresh && b) host.fx.shake(res);
+    if (fresh && pay) { host.fx.confetti(); host.fx.banner('+' + pay); host.fx.buzz([80, 50, 120]); } else if (fresh && b) host.fx.shake(res);
     renderHead();
   }
   function renderAll() { renderHead(); renderForm(); renderRace(); }
@@ -211,16 +211,16 @@ function hrPanel(el, host, D) {
   }
   function render() {
     var st = cur(), ph = st.phase;
-    clear(top).appendChild(h('div', null, h('div', { class: 'hr-title' }, '🏇 ' + D.title + '・主持人'), h('div', { class: 'small muted' }, '第 ' + st.round + ' / ' + D.rounds + ' 輪・' + ({ open: '下注中', closed: '停止下注', race: '比賽' })[ph] + (host.activity && host.activity.test && D.preset ? '・🧪 會照預設名次 ' + D.preset : ''))));
+    clear(top).appendChild(h('div', null, h('div', { class: 'hr-title' }, D.title + '・主持人'), h('div', { class: 'small muted' }, '第 ' + st.round + ' / ' + D.rounds + ' 輪・' + ({ open: '下注中', closed: '停止下注', race: '比賽' })[ph] + (host.activity && host.activity.test && D.preset ? '・會照預設名次 ' + D.preset : ''))));
     var row = h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } });
     if (!w.get()) row.appendChild(h('button', { class: 'btn primary', onclick: function () { act('open'); } }, '開放第 1 輪下注'));
     else {
       if (ph === 'open') row.appendChild(h('button', { class: 'btn primary', onclick: function () { act('close'); } }, '停止下注'));
-      if (ph === 'closed') row.appendChild(h('button', { class: 'btn primary', onclick: function () { act('race'); } }, '🏁 開跑（' + D.countdown + ' 秒後）'));
+      if (ph === 'closed') row.appendChild(h('button', { class: 'btn primary', onclick: function () { act('race'); } }, '開跑（' + D.countdown + ' 秒後）'));
       if (ph === 'closed') row.appendChild(h('button', { class: 'btn', onclick: function () { act('open'); } }, '重新開放下注'));
       if (ph === 'race' && st.round < D.rounds) row.appendChild(h('button', { class: 'btn primary', onclick: function () { act('next'); } }, '下一輪（第 ' + (st.round + 1) + ' 輪）'));
     }
-    row.appendChild(h('a', { class: 'btn', href: host.link({ view: 'show' }), target: '_blank' }, '📺 投影畫面'));
+    row.appendChild(h('a', { class: 'btn', href: host.link({ view: 'show' }), target: '_blank' }, '投影畫面'));
     top.appendChild(row); top.appendChild(msg);
     if (ph === 'race' && st.race) track.play(st, function () { load(); }); else { track.stop(); track.set(D.horses.map(function () { return 0; })); }
     drawStats();
@@ -256,18 +256,18 @@ function hrShow(el, host, D) {
   el.appendChild(h('div', { class: 'hr-show' }, title, cd, track.el, pod));
   var st = null, played = '';
   hrWatch(host, { peek: true, fast: 1000, slow: 3000 }, function (s) {
-    st = s; title.textContent = '🏇 ' + D.title + '　第 ' + s.round + ' 輪';
+    st = s; title.textContent = D.title + '　第 ' + s.round + ' 輪';
     if (s.phase === 'race' && s.race) {
       var key = s.round + ':' + s.race.at;
       if (played !== key) { played = key; clear(pod); track.play(s, function () {
-        s.race.order.slice(0, 3).forEach(function (x, i) { pod.appendChild(h('div', { class: 'hr-pod p' + (i + 1) }, h('span', null, ['🥇', '🥈', '🥉'][i]), h('b', null, (x + 1) + ' ' + D.horses[x].name))); });
+        s.race.order.slice(0, 3).forEach(function (x, i) { pod.appendChild(h('div', { class: 'hr-pod p' + (i + 1) }, h('span', null, ['1', '2', '3'][i]), h('b', null, (x + 1) + ' ' + D.horses[x].name))); });
         host.fx.confetti({ n: 120 });
       }); }
     } else { played = ''; clear(pod); track.stop(); track.set(D.horses.map(function () { return 0; })); }
   });
   setInterval(function () {
     if (!st) { cd.textContent = '等待主持人…'; return; }
-    if (st.phase === 'race' && st.race) { var left = st.race.at - host.now(); cd.textContent = left > 0 ? String(Math.ceil(left / 1000)) : host.now() < st.race.at + D.race * 1000 ? '🏁' : '比賽結束'; cd.classList.toggle('go', left > 0); }
+    if (st.phase === 'race' && st.race) { var left = st.race.at - host.now(); cd.textContent = left > 0 ? String(Math.ceil(left / 1000)) : host.now() < st.race.at + D.race * 1000 ? '' : '比賽結束'; cd.classList.toggle('go', left > 0); }
     else cd.textContent = st.phase === 'open' ? '下注中！拿出手機押你看好的馬' : '停止下注';
   }, 200);
 }

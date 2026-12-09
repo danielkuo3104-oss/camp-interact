@@ -72,11 +72,11 @@ CS.main = function (el, host) {
   if (master && view === 'print') { CS.horsePrint(el, host, D); return; }
   var all = master
     ? [['bank', '🏦 銀行', CS.bankPanel], ['lotto', '🎱 樂透', CS.lottoPanel], ['horse', '🐎 賭馬', CS.horsePanel], ['stock', '📈 股市', CS.stockPanel], ['show', '📺 投影', CS.showLinks]]
-    : [['lotto', '🎱 樂透', CS.lottoPlayer], ['horse', '🐎 賭馬單', CS.horsePlayer], ['stock', '📈 股市', CS.stockPlayer]];
+    : [['lotto', '樂透', CS.lottoPlayer], ['horse', '賭馬單', CS.horsePlayer], ['stock', '股市', CS.stockPlayer]];
   var tabs = all.filter(function (t) { return t[0] === 'show' || D.parts.indexOf(t[0]) >= 0; });
   var who = master ? '工作人員' + (host.me.name ? '・' + host.me.name : '') : (host.me.name || '') + (host.me.squad ? '・' + csSq(host.me.squad) : '');
   var bar = h('div', { class: 'cs-tabs', role: 'tablist' }), body = h('div', { class: 'cs-body' }), stop = null;
-  el.appendChild(h('div', { class: 'cs-head' }, h('div', { class: 'cs-title' }, '🎰 ' + D.title), h('div', { class: 'cs-who small' }, who + (host.trial ? '（試玩）' : ''))));
+  el.appendChild(h('div', { class: 'cs-head' }, h('div', { class: 'cs-title' }, D.title), h('div', { class: 'cs-who small' }, who + (host.trial ? '（試玩）' : ''))));
   // 學員的短序號：到銀行、樂透、賭馬、股市櫃檯報這 4 碼，工作人員輸入就知道是誰
   if (!master && host.me.code) el.appendChild(h('div', { class: 'cs-mypid' }, h('span', null, '我的序號'), h('b', null, host.me.code), h('small', null, '到各櫃檯報這 4 碼')));
   el.appendChild(bar); el.appendChild(body);
@@ -122,7 +122,7 @@ CS.show = function (el, host, D) {
   if (p === 'lotto') return CS.lottoShow(el, host, D);
   if (p === 'horse') return CS.horseShow(el, host, D);
   if (p === 'rank') return CS.rankShow(el, host, D);
-  el.appendChild(h('div', { class: 'cs-s-title' }, '🎰 ' + D.title + '・投影'));
+  el.appendChild(h('div', { class: 'cs-s-title' }, D.title + '・投影'));
   var g = h('div', { class: 'cs-s-pick' });
   CS.SHOWS.forEach(function (s) { g.appendChild(h('a', { class: 'cs-s-opt', href: host.link({ view: 'show', p: s[0] }) }, h('b', null, s[1]), h('span', null, s[2]))); });
   el.appendChild(g);
