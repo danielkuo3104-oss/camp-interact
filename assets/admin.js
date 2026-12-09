@@ -884,16 +884,33 @@ A.views.packages = function (m) {
   m.appendChild(box);
   var load = function () { A.reload().then(function () { render(A.pkgs); A.navBuild(); }, fail); };
   var STATUS = { active: '使用中', standby: '待更新', old: '舊版（保留）', failed: '初始化失敗' };
+  // 每張卡可以收合（點標題列）：預設使用中的打開、其他收起；這台裝置記得你的選擇
+  var FK = 'ia_pkfold_' + A.camp, FOLD = {}, CARDS = [];
+  try { FOLD = JSON.parse(localStorage.getItem(FK) || '{}') || {}; } catch (e) {}
+  function foldable(card, hd, id, dflt) {
+    card.classList.add('pk-fold'); hd.classList.add('pk-fold-hd');
+    var arrow = h('span', { class: 'pk-fold-ar', 'aria-hidden': 'true' });
+    hd.insertBefore(arrow, hd.firstChild);
+    var set = function (f, keep) { card.classList.toggle('folded', f); arrow.textContent = f ? '▸' : '▾'; hd.setAttribute('aria-expanded', f ? 'false' : 'true'); if (!keep) { FOLD[id] = f ? 1 : 0; try { localStorage.setItem(FK, JSON.stringify(FOLD)); } catch (e) {} } };
+    hd.setAttribute('role', 'button'); hd.setAttribute('tabindex', '0'); hd.title = '點一下收合／展開';
+    hd.addEventListener('click', function (ev) { if (ev.target.closest('button,a,input,select')) return; set(!card.classList.contains('folded')); });
+    hd.addEventListener('keydown', function (ev) { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === hd) { ev.preventDefault(); set(!card.classList.contains('folded')); } });
+    set(FOLD[id] !== undefined ? !!FOLD[id] : !!dflt, true);
+    CARDS.push(set);
+  }
   function render(P) {
-    clear(box);
+    clear(box); CARDS = [];
+    box.appendChild(h('div', { class: 'row wrap', style: { gap: '6px', justifyContent: 'flex-end', marginBottom: '8px' } },
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CARDS.forEach(function (f) { f(true); }); } }, '全部收合'),
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CARDS.forEach(function (f) { f(false); }); } }, '全部展開')));
     var installed = {};
     P.installed.forEach(function (s) { installed[s.pkg] = s; });
     P.repo.forEach(function (r) {
       var s = installed[r.id];
       var cur = s && s.instances.filter(function (i) { return i.inst === s.active; })[0];
       var latest = r.versions[r.versions.length - 1];
-      var card = h('div', { class: 'card col section' });
-      card.appendChild(h('div', { class: 'row wrap' }, h('h2', { class: 'grow' }, r.name, h('span', { class: 'tag', style: { marginLeft: '6px' } }, r.category === 'activity' ? '活動 Package' : '資訊模組'),
+      var card = h('div', { class: 'card col section' }), hd;
+      card.appendChild(hd = h('div', { class: 'row wrap' }, h('h2', { class: 'grow' }, r.name, h('span', { class: 'tag', style: { marginLeft: '6px' } }, r.category === 'activity' ? '活動 Package' : '資訊模組'),
         cur ? h('span', { class: 'tag ok', style: { marginLeft: '6px' } }, 'v' + cur.version) : h('span', { class: 'tag', style: { marginLeft: '6px' } }, '未安裝'),
         s && s.maintenance ? h('span', { class: 'tag warn', style: { marginLeft: '6px' } }, '🔧 維護中') : null),
         cur && cur.version !== latest.version && s.canEdit ? h('button', { class: 'btn primary sm', onclick: function () { prepare(r, s, latest.version); } }, '更新到 v' + latest.version) : null,
@@ -929,6 +946,7 @@ A.views.packages = function (m) {
             g.status === 'pending' && P.isAdmin ? h('button', { class: 'btn sm primary', onclick: function (e) { busy(e.target, function () { return A.op('pkg.migration.resume', { target: { migration: g.id } }); }).then(function (x) { toast(x.applied ? '遷移完成，已採用新版' : '仍未完成：' + x.error); load(); }, function () {}); } }, '接續遷移') : null);
         })));
       }
+      foldable(card, hd, 'p:' + r.id, !(s && s.active));
       box.appendChild(card);
     });
     gamePacks();
@@ -950,14 +968,16 @@ A.views.packages = function (m) {
       if (!packs.length) { list.appendChild(h('div', { class: 'card empty' }, '還沒有遊戲資源包（games/index.json 沒有列出任何資源包）')); return; }
       packs.forEach(function (p) {
         var u = uses[p.id] || [];
-        list.appendChild(h('div', { class: 'card col section' },
-          h('div', { class: 'row wrap' }, h('h2', { class: 'grow' }, p.name, h('span', { class: 'tag', style: { marginLeft: '6px' } }, '遊戲資源包'), p.version ? h('span', { class: 'tag ok', style: { marginLeft: '6px' } }, 'v' + p.version) : null,
-            p.test ? h('span', { class: 'tag warn', style: { marginLeft: '6px' } }, '測試用') : null)),
+        var ghd = h('div', { class: 'row wrap' }, h('h2', { class: 'grow' }, p.name, h('span', { class: 'tag', style: { marginLeft: '6px' } }, '遊戲資源包'), p.version ? h('span', { class: 'tag ok', style: { marginLeft: '6px' } }, 'v' + p.version) : null,
+            p.test ? h('span', { class: 'tag warn', style: { marginLeft: '6px' } }, '測試用') : null, u.length ? h('span', { class: 'tag ok', style: { marginLeft: '6px' } }, '🎮 ' + u.length + ' 個活動') : null));
+        var gcard = h('div', { class: 'card col section' }, ghd,
           h('div', { class: 'muted small' }, p.summary || ''),
           h('div', { class: 'small' }, u.length ? '連到的活動：' + u.join('、') : h('span', { class: 'muted' }, '還沒有活動連到這個遊戲')),
           h('div', { class: 'row wrap' },
             h('button', { class: 'btn sm', onclick: function () { readme(p); } }, '說明（README）'),
-            h('a', { class: 'btn sm', href: '#data/schedule/games' }, '連到活動'))));
+            h('a', { class: 'btn sm', href: '#data/schedule/games' }, '連到活動')));
+        foldable(gcard, ghd, 'g:' + p.id, !u.length);
+        list.appendChild(gcard);
       });
     });
   }

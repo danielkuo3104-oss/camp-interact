@@ -240,3 +240,37 @@ body.cs-printing { background: #fff; }
   .cs-root { padding: 0; }
   @page { size: A4; margin: 8mm; }
 }
+
+/* 名次獎金、名次劇本（v1.1） */
+.cs-slip-pay { font-size: 12px; font-weight: 700; padding: 5px 12px; color: #7a4b00; background: #fff6dc; border-bottom: 1px dashed var(--sc); }
+.cs-s-pay { margin-top: 14px; font-size: clamp(18px, 2vw, 34px); font-weight: 800; color: #ffd76a; text-align: center; }
+.cs-script > summary { cursor: pointer; list-style: none; }
+.cs-script > summary::before { content: '▸ '; } .cs-script[open] > summary::before { content: '▾ '; }
+.cs-script .cs-form { margin-top: 8px; }
+
+/* 銀行：電腦版版面（v1.1） */
+.cs-bank, .cs-bank-main, .cs-bank-side { display: flex; flex-direction: column; gap: 10px; }
+.cs-bank-cols { display: flex; flex-direction: column; gap: 10px; }
+.cs-q-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.cs-q-row .input { width: auto; }
+.cs-q-kind { min-width: 150px; } .cs-q-to { min-width: 130px; } .cs-q-amt { width: 140px !important; font-size: 18px; font-weight: 700; }
+.cs-q-sm { width: 110px !important; } .cs-q-note { flex: 1; min-width: 160px; }
+.cs-q-rate { display: inline-flex; align-items: center; gap: 4px; }
+.cs-q-rate .input { width: 70px !important; }
+.cs-q-info { min-height: 18px; margin-top: 6px; }
+@media (max-width: 899px) { .cs-quick { display: none; } }
+@media (min-width: 900px) {
+  body.cs-desk .app-shell { max-width: 1440px; }
+  body.cs-desk .app-shell > * { width: 100%; box-sizing: border-box; }
+  body.cs-desk #root { display: block; }
+  body.cs-desk .cs-root { padding: 14px 20px 60px; }
+  .cs-bank-cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); align-items: start; gap: 12px; }
+  .cs-bank .cs-kpis { grid-template-columns: repeat(5, 1fr); }
+  .cs-bank .cs-kpi b { font-size: 24px; }
+  .cs-bank .cs-table { font-size: 15px; }
+  .cs-bank .cs-table td { padding: 9px 10px; } .cs-bank .cs-table th { padding: 8px 10px; }
+  .cs-bank .cs-tr:hover td { background: var(--surface-2, #f4f5f3); cursor: pointer; }
+  .cs-bank-side { position: sticky; top: 10px; }
+  .cs-bank .cs-log { max-height: 46vh; overflow-y: auto; }
+  .cs-bank .cs-actgrid { grid-template-columns: repeat(3, 1fr); }
+}

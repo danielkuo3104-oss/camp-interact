@@ -93,8 +93,12 @@ function csTxText(d) {
 /* ---------------- 銀行後台 ---------------- */
 CS.bankPanel = function (box, host, D) {
   var h = host.h, B = csBankCfg(host.data), ch = host.ch('w-bank'), items = [], pending = [], stock = null, sel = null, last = '';
-  var top = h('div', { class: 'card cs-card' }), acts = h('div', { class: 'card cs-card' }), table = h('div', { class: 'card cs-card' }), detail = h('div'), stations = h('div', { class: 'card cs-card' }), log = h('div', { class: 'card cs-card' });
-  [top, acts, table, detail, stations, log].forEach(function (x) { box.appendChild(x); });
+  var top = h('div', { class: 'card cs-card' }), acts = h('div', { class: 'card cs-card' }), table = h('div', { class: 'card cs-card' }), detail = h('div'), stations = h('div', { class: 'card cs-card' }), log = h('div', { class: 'card cs-card cs-log' });
+  // 電腦版：上面總覽＋快速記帳列，下面左邊各小隊表格＋明細、右邊按鈕／攤位／最近紀錄（手機自動變一欄）
+  var quick = h('div', { class: 'card cs-card cs-quick' }), mainCol = h('div', { class: 'cs-bank-main' }), sideCol = h('div', { class: 'cs-bank-side' });
+  [table, detail].forEach(function (x) { mainCol.appendChild(x); }); [acts, stations, log].forEach(function (x) { sideCol.appendChild(x); });
+  box.appendChild(h('div', { class: 'cs-bank' }, top, quick, h('div', { class: 'cs-bank-cols' }, mainCol, sideCol)));
+  var Q = { kind: 'issue', to: '', all: false };
   var sw = CS.stockWatch ? CS.stockWatch(host) : null;
   function all() { return csLive(csStaffItems(items).concat(pending)); }
   function load() { return host.inbox(ch, 0).then(function (r) { items = r.items || []; pending = pending.filter(function (p) { return !items.some(function (x) { return x.d && x.d.id === p.d.id; }); }); render(true); }, function () {}); }
@@ -115,6 +119,7 @@ CS.bankPanel = function (box, host, D) {
       kpi('銀行付出', csMoney(R.tot.out)), kpi('銀行收回', csMoney(R.tot.in)), kpi('場上流通', csMoney(R.tot.flow), 'big'),
       kpi('借款未還', csMoney(R.tot.owe), R.tot.owe ? 'warn' : ''), kpi('已清點', R.tot.counted + ' / ' + D.squads + ' 隊')));
     if (host.pending()) top.appendChild(h('div', { class: 'cs-note warn' }, '⏳ 有 ' + host.pending() + ' 筆還沒送到伺服器，連上網路會自動補送。'));
+    if (!quick.contains(document.activeElement)) quickBar(R);
     // 動作
     clear(acts);
     acts.appendChild(h('div', { class: 'cs-t' }, '記一筆'));
@@ -235,14 +240,56 @@ CS.bankPanel = function (box, host, D) {
       if (!(a > 0)) { host.toast('請填金額', true); return false; }
       if (K.sq && !target && !all8) { host.toast('請選小隊', true); return false; }
       if (!K.sq && !target) { host.toast('請選攤位', true); return false; }
-      var base = { k: 'tx', kind: kind, amt: a * K.sign, note: note.value.trim() };
-      if (kind === 'loan') base.rate = Number(rate.value) || 0;
-      if (kind === 'exch') { var on = csInt(oldN.value, 0, 0, 100000); base.old = on; base.amt = a - on * 100; base.give = a; }
-      if (all8) csSquadList(D).forEach(function (n) { add(Object.assign({}, base, { to: 's' + n })); });
-      else add(Object.assign(base, { to: K.sq ? 's' + target : 't:' + target }));
-      host.toast('已記下：' + (all8 ? '全部小隊' : K.sq ? csSq(target) : target) + ' ' + K.t + ' ' + csMoney(a));
+      commit(kind, target, all8, a, note.value, rate.value, oldN.value);
       return true;
     } }] });
+  }
+  function commit(kind, target, all8, a, note, rate, oldN) {
+    var K = CS_BANK_KINDS[kind], base = { k: 'tx', kind: kind, amt: a * K.sign, note: String(note || '').trim() };
+    if (kind === 'loan') base.rate = Number(rate) || 0;
+    if (kind === 'exch') { var on = csInt(oldN, 0, 0, 100000); base.old = on; base.amt = a - on * 100; base.give = a; }
+    if (all8) csSquadList(D).forEach(function (n) { add(Object.assign({}, base, { to: 's' + n })); });
+    else add(Object.assign(base, { to: K.sq ? 's' + target : 't:' + target }));
+    host.toast('已記下：' + (all8 ? '全部小隊' : K.sq ? csSq(target) : target) + ' ' + K.t + ' ' + csMoney(a));
+  }
+  /** 電腦用的快速記帳列：類型、對象、金額、備註一行打完按 Enter（Tab 換格） */
+  function quickBar(R) {
+    clear(quick);
+    var kinds = Object.keys(CS_BANK_KINDS).filter(function (k) { return CS_BANK_KINDS[k].sq || B.stations.length; });
+    var K = CS_BANK_KINDS[Q.kind];
+    var ks = h('select', { class: 'input cs-q-kind', 'aria-label': '類型' }, kinds.map(function (k) { return h('option', { value: k, selected: k === Q.kind }, CS_BANK_KINDS[k].ic + ' ' + CS_BANK_KINDS[k].t); }));
+    var opts = K.sq ? (Q.kind === 'issue' ? [['*', '全部 ' + D.squads + ' 隊']] : []).concat(csSquadList(D).map(function (n) { return [String(n), csSq(n)]; })) : B.stations.map(function (x) { return [x, x]; });
+    var cur = Q.all && Q.kind === 'issue' ? '*' : Q.to;
+    if (!opts.some(function (o) { return o[0] === String(cur); })) cur = K.sq ? (sel ? String(sel) : '') : (B.stations[0] || '');
+    var ts = h('select', { class: 'input cs-q-to', 'aria-label': K.sq ? '小隊' : '攤位' }, [K.sq ? h('option', { value: '' }, '選小隊…') : null].concat(opts.map(function (o) { return h('option', { value: o[0], selected: o[0] === String(cur) }, o[1]); })));
+    var amt = h('input', { class: 'input cs-q-amt', type: 'number', inputmode: 'numeric', min: '0', step: '100', placeholder: Q.kind === 'exch' ? '給的新鈔金額' : '金額', value: Q.kind === 'issue' ? String(B.startCash) : '' });
+    var rate = h('input', { class: 'input cs-q-sm', type: 'number', value: String(B.loanRate), title: '利率 %', 'aria-label': '利率 %' });
+    var oldN = h('input', { class: 'input cs-q-sm', type: 'number', min: '0', placeholder: '舊百張數', 'aria-label': '收進來的舊版 100 張數' });
+    var note = h('input', { class: 'input cs-q-note', placeholder: Q.kind === 'relief' ? '表演內容' : '備註（選填）', maxlength: '60' });
+    var info = h('div', { class: 'small cs-info cs-q-info' });
+    var upd = function () {
+      var a = Math.round(Number(amt.value) || 0), t = ts.value, r = t && t !== '*' && T().sq[t], s = '';
+      if (Q.kind === 'loan' && r) s = csSq(t) + ' 未還 ' + csMoney(r.owe) + '；這次要還 ' + csMoney(Math.round(a * (1 + (Number(rate.value) || 0) / 100))) + (B.loanMax && r.loan + a > B.loanMax ? '　⚠️ 超過借款上限 ' + csMoney(B.loanMax) : '');
+      else if (Q.kind === 'repay' && r) s = csSq(t) + ' 未還 ' + csMoney(r.owe) + (a > r.owe ? '　⚠️ 比未還的多' : '');
+      else if (Q.kind === 'exch') s = '收 ' + (Number(oldN.value) || 0) + ' 張舊版 100，給 ' + csMoney(a) + ' 新鈔';
+      else if (t === '*') s = '共 ' + csMoney(a * D.squads);
+      else if (r) s = csSq(t) + '：淨資產 ' + (r.net === null ? '未清點' : csMoney(r.net)) + '・未還 ' + csMoney(r.owe);
+      info.textContent = s;
+    };
+    var go = function () {
+      var a = Math.round(Number(amt.value) || 0), t = ts.value;
+      if (!(a > 0)) { host.toast('請填金額', true); amt.focus(); return; }
+      if (!t) { host.toast(K.sq ? '請選小隊' : '請選攤位', true); ts.focus(); return; }
+      Q.to = t === '*' ? '' : t; Q.all = t === '*';
+      commit(Q.kind, Q.all ? null : t, Q.all, a, note.value, rate.value, oldN.value);
+      amt.value = ''; note.value = ''; oldN.value = ''; upd(); amt.focus();
+    };
+    ks.addEventListener('change', function () { Q.kind = ks.value; quickBar(T()); var f = quick.querySelector('.cs-q-to'); if (f) f.focus(); });
+    ts.addEventListener('change', function () { Q.to = ts.value === '*' ? '' : ts.value; Q.all = ts.value === '*'; upd(); });
+    [amt, rate, oldN, note].forEach(function (x) { x.addEventListener('input', upd); x.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }); });
+    quick.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '⌨️ 快速記帳'), h('span', { class: 'small muted' }, 'Tab 換格、Enter 記下來；記完游標回到金額可以接著打下一筆')));
+    quick.appendChild(h('div', { class: 'cs-q-row' }, ks, ts, Q.kind === 'exch' ? oldN : null, amt, Q.kind === 'loan' ? h('label', { class: 'cs-q-rate' }, rate, h('span', { class: 'small' }, '%')) : null, note, h('button', { class: 'btn primary', type: 'button', onclick: go }, '記下來 ⏎')));
+    quick.appendChild(info); upd();
   }
   /** 最後清點：每種面額幾張 */
   function countForm(sq) {

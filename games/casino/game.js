@@ -84,6 +84,7 @@ CS.main = function (el, host) {
     clear(body);
     [].forEach.call(bar.children, function (b) { b.classList.toggle('on', b.getAttribute('data-k') === t[0]); b.setAttribute('aria-selected', b.getAttribute('data-k') === t[0] ? 'true' : 'false'); });
     host.save('tab', t[0]);
+    document.body.classList.toggle('cs-desk', t[0] === 'bank');   // 銀行用電腦操作：畫面放寬
     var r = t[2](body, host, D);
     stop = typeof r === 'function' ? r : null;
   };
