@@ -1,0 +1,703 @@
+/* 營隊互動系統　© 2026 Daniel GUO. All rights reserved. */
+/**
+ * 測試資源包「菌物實驗室」（密室逃脫）：研究站被駭，玩家手上的終端由 AI 母體服務。
+ *   學員（小隊共用進度，頻道 sqN-biolab）：
+ *     ・開機：被駭的紅色畫面 → AI 母體接管（藍色）→ 進入系統，開始計時
+ *     ・工具：Big5 解碼器（一開始就能用）、成分分析（解出第一個病例號後開放）、系統維護（清醒碼）、
+ *             光譜儀（清醒後開放）、隔離系統（光譜成功後開放）、感染者辨識 SOP、求救 AI 母體（每隊 helpMax 次）
+ *   關主：8 題進度打勾（系統偵測到的先標出來）、各隊總覽、開始計時、加一次求救、重設；
+ *         電子鎖（view=lock，選好鎖和小隊後整頁鎖住，退出要密碼）；列印（view=print：試管標籤 QR、光譜對照圖）
+ * 所有判斷在手機上算，玩家送的事件由每支手機自己重新驗證（不信任 ok 旗標）；打勾、加求救、重設只認工作人員送的。
+ */
+CampGame.register({
+  mount: function (el, host) {
+    var D = blCfg(host.data), view = host.param('view');
+    if (host.mode === 'master' && view === 'print') return blPrint(el, host, D);
+    if (host.mode === 'master' && view === 'lock') return blLock(el, host, D);
+    if (host.mode === 'master') return blMaster(el, host, D);
+    blPlayer(el, host, D);
+  }
+});
+
+/* ---------------- 共用 ---------------- */
+function blPad(n) { return (n < 10 ? '0' : '') + n; }
+function blClear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+function blHm(t) { var d = new Date(Number(t) + 8 * 3600000); return blPad(d.getUTCHours()) + ':' + blPad(d.getUTCMinutes()); }
+function blClock(ms) { var neg = ms < 0; ms = Math.abs(ms); var s = Math.floor(ms / 1000); return (neg ? '+' : '') + blPad(Math.floor(s / 60)) + ':' + blPad(s % 60); }
+function blNorm(v) { return String(v || '').toUpperCase().replace(/[\s\-_.,，。、]/g, ''); }
+function blHash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function blRand(seed) { var x = blHash(seed) || 1; return function () { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 100000) / 100000; }; }
+function blArr(v) { return Array.isArray(v) ? v : []; }
+/** AI 母體的標誌：三層旋轉環＋六角核心（純 CSS 動畫） */
+function blCore(size, cls) {
+  var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'bl-core' + (cls ? ' ' + cls : '')); svg.style.width = svg.style.height = (size || 56) + 'px';
+  function el(tag, a) { var e = document.createElementNS(ns, tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); svg.appendChild(e); return e; }
+  el('circle', { cx: 50, cy: 50, r: 46, class: 'r1' });
+  el('circle', { cx: 50, cy: 50, r: 38, class: 'r2' });
+  el('circle', { cx: 50, cy: 50, r: 30, class: 'r3' });
+  el('polygon', { points: '50,30 67,40 67,60 50,70 33,60 33,40', class: 'hx' });
+  el('circle', { cx: 50, cy: 50, r: 8, class: 'eye' });
+  return svg;
+}
+
+/** 設定整理：補預設、算出答案（有效試管、感染者、大門密碼） */
+function blCfg(raw) {
+  var D = Object.assign({}, raw);
+  D.tubes = blArr(D.tubes).filter(function (t) { return t && t.id; });
+  D.waves = blArr(D.waves).filter(function (w) { return w && w.g; });
+  D.patients = blArr(D.patients).filter(function (p) { return p && p.name; });
+  D.locks = blArr(D.locks).filter(function (l) { return l && l.id; });
+  D.steps = blArr(D.steps).filter(function (s) { return s && s.n; });
+  D.sop = blArr(D.sop);
+  D.decoder = D.decoder && typeof D.decoder === 'object' ? D.decoder : {};
+  D.helpMax = Math.max(0, Number(D.helpMax) || 0);
+  D.minutes = Math.max(1, Number(D.minutes) || 60);
+  D.waveBy = {}; D.waves.forEach(function (w) { D.waveBy[w.g] = w; });
+  D.tubeBy = {}; D.tubes.forEach(function (t) { D.tubeBy[t.id] = t; });
+  var codes = {}; Object.keys(D.decoder).forEach(function (c) { codes[blNorm(D.decoder[c])] = 1; });
+  D.targets = D.tubes.filter(function (t) { return codes[blNorm(t.code)]; });
+  return D;
+}
+/** 營期當天（毫秒，台灣日期 00:00）；沒填用今天 */
+function blToday(host, D) {
+  var m = String(D.labDate || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]) - 8 * 3600000;
+  var d = new Date(host.now() + 8 * 3600000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 8 * 3600000;
+}
+function blExpired(host, D, t) {
+  var m = String(t.date || '').match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (!m) return true;
+  var mo = Number(D.expiryMonths) || 6, y = +m[1], mm = +m[2] - 1 + mo;
+  var lim = Date.UTC(y + Math.floor(mm / 12), mm % 12, +m[3]) - 8 * 3600000;
+  return blToday(host, D) > lim;
+}
+/** 光譜儀要的四支：目標試管中沒過期的 */
+function blValid(host, D) { return D.targets.filter(function (t) { return !blExpired(host, D, t); }); }
+function blInfected(host, D) {
+  var ws = {}; blValid(host, D).forEach(function (t) { if (t.wave) ws[t.wave] = 1; });
+  return D.patients.filter(function (p) { return ws[p.wave]; });
+}
+/** 大門密碼：四種特有波的希臘字母，依波峰數由多到少 */
+function blDoor(host, D) {
+  return blValid(host, D).filter(function (t) { return t.wave && D.waveBy[t.wave]; })
+    .sort(function (a, b) { return (D.waveBy[b.wave].n || 0) - (D.waveBy[a.wave].n || 0); })
+    .map(function (t) { return t.wave; }).join('');
+}
+function blLockCode(host, D, l) { return String(l.code) === 'auto' ? blDoor(host, D) : String(l.code || ''); }
+/** Big5 解碼器：目標字給真的代碼，其他字給不相干、看起來壞掉的亂碼（同一個字每次一樣） */
+function blDecode(D, c) {
+  if (D.decoder[c]) return { code: String(D.decoder[c]).toUpperCase(), ok: true };
+  var r = blRand('big5|' + c), set = '0123456789ABCDEF#%&?@', out = '';
+  for (var i = 0; i < 4; i++) out += set[Math.floor(r() * set.length)];
+  if (!/[#%&?@]/.test(out)) out = out.slice(0, 2) + '#?'[Math.floor(r() * 2)] + out.slice(3);
+  return { code: out, ok: false };
+}
+/** 找試管：掃到的文字或輸入的編號／病例號 */
+function blFindTube(D, v) {
+  var x = blNorm(v), m = x.match(/T\d{2}/);
+  if (m && D.tubeBy[m[0]]) return D.tubeBy[m[0]];
+  return D.tubes.filter(function (t) { return blNorm(t.code) === x || blNorm(t.id) === x; })[0] || null;
+}
+
+/** 光譜形狀：由希臘字母決定（列印和播放一樣），n 個波峰 */
+function blPeaks(w) {
+  var r = blRand('wave|' + w.g), n = Math.max(1, Math.min(12, Number(w.n) || 1)), out = [];
+  for (var i = 0; i < n; i++) {
+    var x = (i + 0.5) / n + (r() - 0.5) * 0.5 / n;
+    out.push({ x: 0.06 + x * 0.88, hgt: 0.35 + r() * 0.6, w: 0.012 + r() * 0.018 });
+  }
+  return { peaks: out, base: r() * 0.08, tilt: (r() - 0.5) * 0.08, wob: r() * 6 };
+}
+function blSvg(w, opt) {
+  opt = opt || {};
+  var W = 320, H = 140, sh = blPeaks(w), pts = [];
+  for (var i = 0; i <= 200; i++) {
+    var x = i / 200, y = sh.base + sh.tilt * x + 0.02 * Math.sin(x * 40 + sh.wob);
+    sh.peaks.forEach(function (p) { y += p.hgt * Math.exp(-Math.pow(x - p.x, 2) / (2 * p.w * p.w)); });
+    pts.push((x * W).toFixed(1) + ',' + (H - 12 - Math.max(0, y) * (H - 24)).toFixed(1));
+  }
+  var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('class', 'bl-spec' + (opt.cls ? ' ' + opt.cls : ''));
+  for (var g = 1; g < 8; g++) { var ln = document.createElementNS(ns, 'line'); ln.setAttribute('x1', g * W / 8); ln.setAttribute('x2', g * W / 8); ln.setAttribute('y1', 0); ln.setAttribute('y2', H); ln.setAttribute('class', 'bl-grid'); svg.appendChild(ln); }
+  var pl = document.createElementNS(ns, 'polyline'); pl.setAttribute('points', pts.join(' ')); pl.setAttribute('class', 'bl-line'); svg.appendChild(pl);
+  return svg;
+}
+
+/** 小隊頻道 → 狀態。學員送的事件每支手機重新驗證；打勾、加求救、重設只認工作人員（c 開頭 w 或 u） */
+function blState(host, D, items) {
+  var st = { start: 0, dec: {}, scans: {}, awake: 0, spec: null, specFail: 0, iso: 0, isoFail: 0, ticks: {}, locks: {}, helps: [], grants: 0, escaped: 0 };
+  var valid = blValid(host, D).map(function (t) { return t.id; }).sort().join(','), inf = blInfected(host, D).map(function (p) { return p.name; }).sort().join('|');
+  items.slice().sort(function (a, b) { return (Number((a.d || {}).at) || a.t || 0) - (Number((b.d || {}).at) || b.t || 0); }).forEach(function (x) {
+    var d = x.d || {}, at = Number(d.at) || x.t || 0, staff = /^[wu]/.test(String(x.c || '')) || x.local;
+    if (d.ev === 'reset') { if (staff) st = blState(host, D, []); return; }
+    if (d.ev === 'start') { if (!st.start) st.start = at; return; }
+    if (!st.start && d.ev !== 'tick' && d.ev !== 'grant') st.start = at;
+    if (d.ev === 'dec') { var r = blDecode(D, String(d.c || '').slice(0, 1)); if (r.ok && !st.dec[d.c]) st.dec[d.c] = at; }
+    else if (d.ev === 'scan') { if (D.tubeBy[d.tube] && !st.scans[d.tube]) st.scans[d.tube] = at; }
+    else if (d.ev === 'awake') { if (!st.awake && blNorm(d.code) === blNorm(D.awaken)) st.awake = at; }
+    else if (d.ev === 'spec') { if (blArr(d.tubes).slice().sort().join(',') === valid && blArr(d.tubes).length) { if (!st.spec) st.spec = { at: at, order: blArr(d.tubes) }; } else st.specFail++; }
+    else if (d.ev === 'iso') { if (blArr(d.names).slice().sort().join('|') === inf) { if (!st.iso) st.iso = at; } else st.isoFail++; }
+    else if (d.ev === 'help') { st.helps.push({ at: at, n: Number(d.n) || 0, tier: Number(d.tier) || 1 }); }
+    else if (d.ev === 'tick') { if (staff) { if (d.on) st.ticks[d.n] = at; else delete st.ticks[d.n]; } }
+    else if (d.ev === 'grant') { if (staff) st.grants++; }
+    else if (d.ev === 'lock') {
+      var l = D.locks.filter(function (y) { return y.id === d.lock; })[0];
+      if (staff && l && blNorm(d.code) === blNorm(blLockCode(host, D, l)) && !st.locks[l.id]) { st.locks[l.id] = at; if (String(l.code) === 'auto' || l.isolate) st.escaped = st.escaped || at; }
+    }
+  });
+  st.auto = blAuto(D, st);
+  st.done = {}; for (var n = 1; n <= 8; n++) if (st.ticks[n] || st.auto[n]) st.done[n] = st.ticks[n] || st.auto[n];
+  st.cur = 0; for (var k = 1; k <= 8; k++) if (!st.done[k]) { st.cur = k; break; }
+  st.helpLeft = Math.max(0, D.helpMax + st.grants - st.helps.length);
+  st.helpOn = st.cur || (st.escaped ? 0 : 8);   // 8 題都做完、大門還沒開：用第 8 題的提示（大門密碼）
+  return st;
+}
+/** 系統偵測得到的進度（題號 → 時間） */
+function blAuto(D, st) {
+  var a = {}, decAt = Object.keys(st.dec).map(function (c) { return st.dec[c]; }).sort()[0];
+  if (decAt) { a[1] = decAt; a[2] = decAt; }
+  var tg = D.targets.map(function (t) { return st.scans[t.id]; }).filter(Boolean).sort();
+  if (tg.length) a[3] = tg[0];
+  var box = D.locks.filter(function (l) { return !l.isolate && String(l.code) !== 'auto'; })[0];
+  if (box && st.locks[box.id]) a[4] = st.locks[box.id];
+  if (st.awake) a[5] = st.awake;
+  if (st.spec) a[6] = st.spec.at;
+  if (st.iso) { a[7] = st.iso; a[8] = st.iso; }
+  // 後面的題做到了，前面的就當作做完（例如沒解碼就直接掃到試管）
+  var last = 0; for (var n = 8; n >= 1; n--) { if (a[n]) last = a[n]; else if (last) a[n] = last; }
+  return a;
+}
+function blStepName(D, n) { var s = D.steps.filter(function (x) { return Number(x.n) === n; })[0]; return s ? s.name : '第 ' + n + ' 題'; }
+function blTeamCh(host, sq) { return host.ch('sq' + sq + '-biolab'); }
+/** 讀小隊頻道＋還在排隊的自己送出（斷網時也算數） */
+function blLoad(host, D, sq) {
+  var ch = blTeamCh(host, sq);
+  return host.inbox(ch, 0).then(function (r) {
+    var items = (r.items || []).slice();
+    (host.queued(ch) || []).forEach(function (d) { items.push({ t: Number(d.at) || host.now(), d: d, c: host.mode === 'master' ? 'w' : 's', local: host.mode === 'master' }); });
+    return items;
+  });
+}
+
+/* ---------------- 學員：實驗室管理系統 ---------------- */
+function blPlayer(el, host, D) {
+  var h = host.h, sq = host.me.squad;
+  if (!sq) { el.appendChild(h('div', { class: 'card' }, '你還沒有小隊，請找隊輔')); return; }
+  var ch = blTeamCh(host, sq), items = (host.load('items', []) || []).slice(), st = blState(host, D, items);
+  var root = h('div', { class: 'bl-root' }), body = h('div', { class: 'bl-body' });
+  var cd = h('b', { class: 'bl-cd' }, '--:--'), stat = h('span', { class: 'bl-stat' }), helpN = h('span', { class: 'bl-helpn' });
+  root.appendChild(h('div', { class: 'bl-top' },
+    h('div', { class: 'bl-brand' }, h('span', { class: 'bl-dot' }), h('div', null, h('b', null, (D.title || '研究站') + '　管理系統'), h('div', { class: 'bl-sub' }, '緊急應變小組　第 ' + sq + ' 隊'))),
+    h('div', { class: 'bl-clock' }, cd, stat)));
+  var integ = h('div', { class: 'bl-integ' });
+  root.appendChild(integ);
+  root.appendChild(body);
+  el.appendChild(root);
+  var page = 'home', specTimer = null, ended = false;
+  /** 系統修復進度：8 題＋大門，做完的格子亮起 */
+  function drawInteg() {
+    blClear(integ);
+    var n = 0; for (var k = 1; k <= 8; k++) if (st.done[k]) n++; if (st.escaped) n++;
+    var bar = h('div', { class: 'bl-segs' });
+    for (var i = 0; i < 9; i++) bar.appendChild(h('i', { class: i < n ? 'on' : '' }));
+    integ.appendChild(h('span', null, '系統修復')); integ.appendChild(bar); integ.appendChild(h('b', null, Math.round(n / 9 * 100) + '%'));
+    integ.style.display = st.start ? '' : 'none';
+  }
+
+  function push(d) {
+    d.at = host.now();
+    items.push({ t: d.at, d: d, c: 's' }); host.save('items', items.slice(-300));
+    st = blState(host, D, items);
+    host.submit(ch, d).catch(function () {});
+  }
+  function bad(t, node) { host.toast(t, true); host.fx.shake(node || root); host.fx.buzz([50, 40, 50]); if (host.fx.sound) host.fx.sound('bad'); }
+  function good(node) { host.fx.flash('#9ed8ff'); host.fx.buzz(60); if (host.fx.sound) host.fx.sound('ok'); if (node) host.fx.pop(node); }
+
+  /* 開機：被駭畫面 → AI 母體接管 */
+  function boot() {
+    root.classList.add('bl-hacked');
+    blClear(body);
+    var log = h('div', { class: 'bl-bootlog' }), btn = h('button', { class: 'btn bl-enter', style: { visibility: 'hidden' } }, '進入系統');
+    var sigil = h('div', { class: 'bl-sigil' }, host.icon('sos', 54)), warn = h('div', { class: 'bl-warn' }, '系統遭到入侵');
+    var noise = h('div', { class: 'bl-noise' });
+    body.appendChild(h('div', { class: 'bl-boot' }, noise, sigil, warn, log, btn));
+    host.fx.glitch(log, true); host.fx.glitch(warn, true);
+    var nz = setInterval(function () { var r = ''; for (var j = 0; j < 6; j++) r += Math.floor(Math.random() * 0xffffff).toString(16).toUpperCase() + ' '; noise.textContent = r + noise.textContent.slice(0, 400); }, 120);
+    host.fx.buzz([80, 60, 80]);
+    var lines = ['ERR 0x51 未授權存取：核心模組', 'ERR 0x7F 門禁控制權遺失', '所有出口：鎖定', '案發現場：鎖定', '……', '偵測到 ' + (D.aiName || 'AI 母體') + ' 連線', '接管本終端中'];
+    var i = 0, t = setInterval(function () {
+      if (i < lines.length) { log.appendChild(h('div', null, lines[i])); i++; return; }
+      clearInterval(t); clearInterval(nz); host.fx.glitch(log, false); host.fx.glitch(warn, false);
+      root.classList.remove('bl-hacked'); root.classList.add('bl-blue');
+      blClear(sigil).appendChild(blCore(96, 'boot')); warn.textContent = D.aiName || 'AI 母體'; warn.classList.add('ok'); noise.textContent = '';
+      host.fx.flash('#4aa8ff');
+      log.appendChild(h('div', { class: 'bl-ok' }, '連線完成。我是' + (D.aiName || 'AI 母體') + '，這台終端還在我的保護下。'));
+      btn.style.visibility = 'visible';
+    }, 420);
+    btn.onclick = function () { host.save('booted', 1); if (!st.start) push({ ev: 'start' }); show('home'); };
+  }
+
+  function tools() {
+    var decOk = Object.keys(st.dec).length > 0 || st.done[3];
+    return [
+      { id: 'dec', name: 'Big5 解碼器', icon: 'key', open: true },
+      { id: 'comp', name: '成分分析', icon: 'flask', open: !!decOk },
+      { id: 'awake', name: '系統維護', icon: 'gear', open: true, note: st.awake ? '已清醒' : '保護鎖定' },
+      { id: 'spec', name: '光譜儀', icon: 'chart', open: !!st.awake },
+      { id: 'iso', name: '隔離系統', icon: 'shield', open: !!st.spec, note: st.iso ? '管制完成' : '' },
+      { id: 'sop', name: '感染者辨識 SOP', icon: 'file', open: !!decOk },
+      { id: 'help', name: '求救 ' + (D.aiName || 'AI 母體'), icon: 'sos', open: true, note: '剩 ' + st.helpLeft + ' 次' }
+    ];
+  }
+  function show(p) {
+    page = p; if (specTimer) { clearInterval(specTimer); specTimer = null; }
+    blClear(body);
+    if (st.escaped) return ending();
+    if (p === 'home') return home();
+    var back = h('button', { class: 'btn sm bl-back', onclick: function () { show('home'); } }, '‹ 回主畫面');
+    var box = h('div', { class: 'bl-panel' });
+    body.appendChild(back); body.appendChild(box);
+    ({ dec: pDec, comp: pComp, awake: pAwake, spec: pSpec, iso: pIso, sop: pSop, help: pHelp })[p](box);
+  }
+  function home() {
+    body.appendChild(h('div', { class: 'bl-msg' }, blCore(48), h('div', { class: 'grow' }, h('div', { class: 'bl-mt' }, D.aiName || 'AI 母體'), h('div', null, st.iso ? '感染者已管制。剩下最後一道門。' : st.spec ? '光譜資料已取得。照 SOP 比對病歷。' : st.awake ? '系統已清醒，光譜儀可以用了。' : D.intro || ''))));
+    var g = h('div', { class: 'bl-grid' });
+    tools().forEach(function (t) {
+      g.appendChild(h('button', { class: 'bl-tile' + (t.open ? '' : ' off'), onclick: function () { if (!t.open) return bad('權限不足：模組保護中'); show(t.id); } },
+        h('span', { class: 'bl-ib' }, host.icon(t.open ? t.icon : 'lock', 24)), h('b', null, t.name), h('span', null, t.open ? (t.note || '') : '未開放')));
+    });
+    body.appendChild(g);
+  }
+
+  /* Big5 解碼器 */
+  function pDec(box) {
+    var inp = h('input', { class: 'input bl-in', placeholder: '輸入中文字', autocomplete: 'off', maxlength: '12' });
+    var out = h('div', { class: 'bl-decout' });
+    box.appendChild(h('div', { class: 'bl-pt' }, 'Big5 解碼器'));
+    box.appendChild(h('div', { class: 'bl-note' }, '輸入中文字，轉換成系統內碼。'));
+    box.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, inp, h('button', { class: 'btn primary', onclick: go }, '轉換')));
+    box.appendChild(out);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    var hist = host.load('dechist', []) || [];
+    drawHist();
+    function go() {
+      var chars = Array.from(String(inp.value || '').replace(/[\s\w.,，。、!?！？]/g, '')).slice(0, 12);
+      if (!chars.length) return bad('請輸入中文字', inp);
+      inp.value = '';
+      var row = h('div', { class: 'bl-decrow new' });
+      out.insertBefore(row, out.firstChild);
+      chars.forEach(function (c, i) {
+        var r = blDecode(D, c), cell = h('div', { class: 'bl-dc' + (r.ok ? '' : ' bad') }, h('b', null, c), h('code', null, '····'));
+        row.appendChild(cell);
+        setTimeout(function () { host.fx.typewriter(cell.lastChild, r.code, 70); }, 250 * i);
+        if (r.ok && !st.dec[c]) push({ ev: 'dec', c: c });
+      });
+      hist.unshift(chars.join('')); hist = hist.slice(0, 12); host.save('dechist', hist);
+    }
+    function drawHist() {
+      hist.forEach(function (s) {
+        var row = h('div', { class: 'bl-decrow' });
+        Array.from(s).forEach(function (c) { var r = blDecode(D, c); row.appendChild(h('div', { class: 'bl-dc' + (r.ok ? '' : ' bad') }, h('b', null, c), h('code', null, r.code))); });
+        out.appendChild(row);
+      });
+    }
+  }
+
+  /* 掃描或輸入試管 */
+  function getTube(title) {
+    return new Promise(function (ok) {
+      var inp = h('input', { class: 'input', placeholder: '試管上的病例號，例如 A1B2', autocomplete: 'off', autocapitalize: 'characters' });
+      var m = host.modal({ title: title, body: h('div', { class: 'col', style: { gap: '10px' } },
+        h('button', { class: 'btn primary', onclick: function () { m.close(); host.scan('掃描試管上的 QR code').then(function (t) { if (!t) return ok(null); var tb = blFindTube(D, t); if (!tb) bad('無法辨識的檢體'); ok(tb); }); } }, '掃描試管 QR code'),
+        h('div', { class: 'small bl-dim' }, '或輸入病例號'), inp),
+        actions: [{ text: '取消', onClick: function () { ok(null); } }, { text: '放入', cls: 'primary', onClick: function () { var tb = blFindTube(D, inp.value); if (!tb) { bad('查無此病例號', inp); return false; } ok(tb); } }] });
+    });
+  }
+  /* 成分分析 */
+  function pComp(box) {
+    var res = h('div', { class: 'bl-comp' }), tbl = h('div', { class: 'bl-ctbl' });
+    box.appendChild(h('div', { class: 'bl-pt' }, '成分分析'));
+    box.appendChild(h('div', { class: 'bl-note' }, '放入檢體，分析其中的成分組成。'));
+    box.appendChild(h('button', { class: 'btn primary bl-wide', onclick: function () { getTube('放入檢體').then(function (t) { if (t) run(t); }); } }, host.icon('flask', 18), ' 放入檢體'));
+    box.appendChild(res);
+    box.appendChild(h('div', { class: 'bl-pt2' }, '已分析的檢體'));
+    box.appendChild(tbl);
+    drawTbl();
+    function run(t) {
+      blClear(res);
+      var bar = h('i'), txt = h('div', { class: 'bl-dim small' }, '離心中…'), spin = h('div', { class: 'bl-spin' });
+      res.appendChild(h('div', { class: 'bl-anal' }, spin, h('div', { class: 'grow' }, h('b', null, '檢體 ' + t.code), h('div', { class: 'bl-bar' }, bar), txt)));
+      var steps = ['離心中…', '萃取上清液…', '質譜分析…', '比對資料庫…'], k = 0, p = 0;
+      var iv = setInterval(function () {
+        p += 4 + Math.random() * 6; bar.style.width = Math.min(100, p) + '%';
+        var s = Math.min(steps.length - 1, Math.floor(p / 25)); if (s !== k) { k = s; txt.textContent = steps[s]; }
+        if (p >= 100) {
+          clearInterval(iv); blClear(res);
+          if (!st.scans[t.id]) push({ ev: 'scan', tube: t.id });
+          var list = h('div', { class: 'bl-clist' });
+          blArr(t.comps).forEach(function (c, i) { var b = h('i'); list.appendChild(h('div', { class: 'bl-crow' }, h('span', null, c[0]), h('div', { class: 'bl-cbar' }, b), h('b', null, c[1] + '%'))); setTimeout(function () { b.style.width = Math.min(100, Number(c[1]) * 2) + '%'; }, 80 * i + 30); });
+          res.appendChild(h('div', { class: 'bl-cres' }, h('div', { class: 'bl-mt' }, '檢體 ' + t.code + '　分析完成'), list));
+          good(); drawTbl();
+        }
+      }, 180);
+    }
+    function drawTbl() {
+      blClear(tbl);
+      var ids = Object.keys(st.scans).sort(function (a, b) { return st.scans[a] - st.scans[b]; });
+      if (!ids.length) { tbl.appendChild(h('div', { class: 'small bl-dim' }, '還沒有分析任何檢體')); return; }
+      ids.forEach(function (id) { var t = D.tubeBy[id]; if (!t) return; tbl.appendChild(h('div', { class: 'bl-trow' }, h('b', null, t.code), h('span', null, blArr(t.comps).map(function (c) { return c[0]; }).join('、')))); });
+    }
+  }
+
+  /* 系統維護：清醒碼 */
+  function pAwake(box) {
+    box.appendChild(h('div', { class: 'bl-pt' }, '系統維護'));
+    if (st.awake) { box.appendChild(h('div', { class: 'bl-big ok' }, '系統已清醒')); box.appendChild(h('div', { class: 'bl-note' }, '保護鎖定已解除，' + blHm(st.awake) + ' 完成。光譜儀已開放。')); return; }
+    box.appendChild(h('div', { class: 'bl-big warn' }, '保護鎖定中'));
+    box.appendChild(h('div', { class: 'bl-note' }, '系統處於保護狀態，所有門禁無法操作。請輸入系統清醒碼。'));
+    var inp = h('input', { class: 'input bl-in bl-code', placeholder: '清醒碼', autocomplete: 'off', autocapitalize: 'characters' });
+    box.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, inp, h('button', { class: 'btn primary', onclick: go }, '送出')));
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    function go() {
+      if (blNorm(inp.value) !== blNorm(D.awaken)) return bad('清醒碼錯誤', inp);
+      push({ ev: 'awake', code: blNorm(inp.value) });
+      host.fx.banner('系統已清醒'); good(); show('awake');
+    }
+  }
+
+  /* 光譜儀 */
+  function pSpec(box) {
+    box.appendChild(h('div', { class: 'bl-pt' }, '光譜儀'));
+    if (st.spec) return play(box, st.spec.order);
+    var need = blValid(host, D).length, picked = [], slots = h('div', { class: 'bl-slots' }), res = h('div');
+    box.appendChild(h('div', { class: 'bl-note' }, '一次放入 ' + need + ' 支檢體，依放入順序掃描。'));
+    box.appendChild(slots);
+    var addBtn = h('button', { class: 'btn primary bl-wide', onclick: function () { getTube('放入第 ' + (picked.length + 1) + ' 支檢體').then(function (t) { if (!t) return; if (picked.indexOf(t.id) >= 0) return bad('這支已經放進去了'); picked.push(t.id); draw(); }); } }, '放入檢體');
+    var runBtn = h('button', { class: 'btn bl-wide', onclick: run }, '開始掃描');
+    var clr = h('button', { class: 'btn sm', onclick: function () { picked = []; draw(); } }, '全部取出');
+    box.appendChild(h('div', { class: 'col', style: { gap: '8px' } }, addBtn, runBtn, clr));
+    box.appendChild(res);
+    draw();
+    function draw() {
+      blClear(slots);
+      for (var i = 0; i < need; i++) { var t = D.tubeBy[picked[i]]; slots.appendChild(h('div', { class: 'bl-slot' + (t ? ' on' : '') }, h('span', null, String(i + 1)), h('b', null, t ? t.code : '空'))); }
+      addBtn.disabled = picked.length >= need; runBtn.disabled = picked.length < need; runBtn.classList.toggle('primary', picked.length >= need);
+    }
+    function run() {
+      blClear(res);
+      var bar = h('i'), txt = h('div', { class: 'bl-dim small' }, '校正光源…');
+      res.appendChild(h('div', { class: 'bl-anal' }, h('div', { class: 'bl-spin' }), h('div', { class: 'grow' }, h('b', null, '掃描中'), h('div', { class: 'bl-bar' }, bar), txt)));
+      addBtn.disabled = runBtn.disabled = clr.disabled = true;
+      var p = 0, iv = setInterval(function () {
+        p += 3 + Math.random() * 5; bar.style.width = Math.min(100, p) + '%';
+        txt.textContent = p < 30 ? '校正光源…' : p < 70 ? '掃描檢體 ' + Math.min(need, 1 + Math.floor((p - 30) / (40 / need))) + ' / ' + need + '…' : '產生光譜…';
+        if (p < 100) return;
+        clearInterval(iv);
+        var ok = picked.slice().sort().join(',') === blValid(host, D).map(function (t) { return t.id; }).sort().join(',');
+        push({ ev: 'spec', tubes: picked.slice() });
+        if (!ok) { blClear(res).appendChild(h('div', { class: 'bl-big bad' }, '掃描失敗')); bad('掃描失敗'); picked = []; clr.disabled = false; draw(); return; }
+        host.fx.banner('掃描完成'); good(); show('spec');
+      }, 160);
+    }
+  }
+  /** 連續播放光譜，不能暫停 */
+  function play(box, order) {
+    var ws = order.map(function (id) { var t = D.tubeBy[id]; return t && D.waveBy[t.wave]; }).filter(Boolean);
+    if (!ws.length) { box.appendChild(h('div', { class: 'bl-note' }, '光譜資料不完整，請找關主')); return; }
+    var stage = h('div', { class: 'bl-scr' }), lbl = h('div', { class: 'bl-scrl' }), dots = h('div', { class: 'bl-sdots' });
+    box.appendChild(h('div', { class: 'bl-note' }, '光譜資料連續播放中。'));
+    box.appendChild(h('div', { class: 'bl-scope' }, lbl, stage, dots));
+    var i = 0;
+    function step() {
+      blClear(stage).appendChild(blSvg(ws[i], { cls: 'draw' }));
+      lbl.textContent = '光譜 ' + (i + 1) + ' / ' + ws.length;
+      blClear(dots); ws.forEach(function (_, j) { dots.appendChild(h('i', { class: j === i ? 'on' : '' })); });
+      i = (i + 1) % ws.length;
+    }
+    step(); specTimer = setInterval(step, 4500);
+  }
+
+  /* 隔離系統 */
+  function pIso(box) {
+    box.appendChild(h('div', { class: 'bl-pt' }, '隔離系統'));
+    if (st.iso) {
+      box.appendChild(h('div', { class: 'bl-big ok' }, '管制完成'));
+      box.appendChild(h('div', { class: 'bl-note' }, '管制對象已隔離。依 SOP 撤離：危險等級由高至低輸入門禁碼。'));
+      return;
+    }
+    box.appendChild(h('div', { class: 'bl-note' }, '勾選管制對象後執行隔離。'));
+    var sel = {}, list = h('div', { class: 'bl-plist' });
+    D.patients.forEach(function (p) {
+      var row = h('button', { class: 'bl-prow', onclick: function () { sel[p.name] = !sel[p.name]; row.classList.toggle('on', !!sel[p.name]); } }, h('span', { class: 'bl-chk' }), h('b', null, p.name), h('span', { class: 'bl-dim small' }, '一般病患'));
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+    box.appendChild(h('button', { class: 'btn primary bl-wide', onclick: function () {
+      var names = Object.keys(sel).filter(function (k) { return sel[k]; });
+      if (!names.length) return bad('請先勾選管制對象');
+      var ok = names.slice().sort().join('|') === blInfected(host, D).map(function (p) { return p.name; }).sort().join('|');
+      push({ ev: 'iso', names: names });
+      if (!ok) return bad('資料不符，未執行', list);
+      host.fx.banner('隔離完成'); good(); show('iso');
+    } }, '執行隔離'));
+  }
+
+  function pSop(box) {
+    box.appendChild(h('div', { class: 'bl-pt' }, '感染者辨識 SOP'));
+    box.appendChild(h('div', { class: 'bl-doc' }, h('div', { class: 'bl-doch' }, 'SOP-07　疑似感染者辨識與管制程序'), h('ol', null, D.sop.map(function (s) { return h('li', null, s); }))));
+  }
+
+  /* 求救 AI 母體 */
+  function pHelp(box) {
+    box.appendChild(h('div', { class: 'bl-pt' }, '求救 ' + (D.aiName || 'AI 母體')));
+    var talk = h('div', { class: 'bl-talk' });
+    var hn = h('div', { class: 'bl-note' }, '還可以求救 ' + st.helpLeft + ' 次。每次求救，我會冒著被發現的風險傳一段線索給你們。');
+    box.appendChild(h('div', { class: 'bl-hhead' }, blCore(64), hn));
+    var btn = h('button', { class: 'btn primary bl-wide', onclick: ask }, '呼叫 ' + (D.aiName || 'AI 母體'));
+    btn.disabled = !st.helpLeft || !st.helpOn;
+    box.appendChild(btn); box.appendChild(talk);
+    st.helps.slice().reverse().forEach(function (x) { talk.appendChild(h('div', { class: 'bl-hmsg' }, h('div', { class: 'bl-dim small' }, blHm(x.at) + '　第 ' + x.n + ' 題「' + blStepName(D, x.n) + '」'), h('div', null, hintText(x.n, x.tier)))); });
+    function ask() {
+      if (!st.helpLeft) return bad('求救次數已用完');
+      var n = st.helpOn; if (!n) return;
+      var tier = st.helps.filter(function (x) { return x.n === n; }).length + 1;
+      btn.disabled = true;
+      var m = h('div', { class: 'bl-hmsg new' }, h('div', { class: 'bl-dim small' }, '連線中……訊號不穩'), h('div', { class: 'bl-ht' }));
+      talk.insertBefore(m, talk.firstChild);
+      host.fx.glitch(m, true);
+      setTimeout(function () {
+        host.fx.glitch(m, false);
+        push({ ev: 'help', n: n, tier: tier });
+        hn.textContent = '還可以求救 ' + st.helpLeft + ' 次。每次求救，我會冒著被發現的風險傳一段線索給你們。';
+        m.firstChild.textContent = blHm(host.now()) + '　第 ' + n + ' 題「' + blStepName(D, n) + '」';
+        host.fx.typewriter(m.lastChild, hintText(n, tier), 40).then(function () { btn.disabled = !st.helpLeft || !st.helpOn; });
+        host.fx.buzz([60, 40, 60]);
+      }, 1600);
+    }
+  }
+  function hintText(n, tier) {
+    var s = D.steps.filter(function (x) { return Number(x.n) === n; })[0], hs = s ? blArr(s.hints) : [];
+    return hs.length ? hs[Math.min(hs.length, tier) - 1] : '……訊號被干擾了，請直接問關主。';
+  }
+
+  function ending() {
+    ended = true;
+    var left = st.start ? st.start + D.minutes * 60000 - st.escaped : 0;
+    body.appendChild(h('div', { class: 'bl-end' }, blCore(140, 'end'), h('div', { class: 'bl-big ok' }, '封鎖解除'), h('div', null, '出口已開啟。感染者已管制，研究站恢復安全。'),
+      h('div', { class: 'bl-endt' }, blHm(st.escaped) + ' 逃出' + (st.start ? (left >= 0 ? '，剩 ' + blClock(left) : '，超時 ' + blClock(-left).slice(1)) : ''))));
+  }
+
+  function tick() {
+    drawInteg();
+    if (!st.start) { cd.textContent = blPad(D.minutes) + ':00'; stat.textContent = '待命'; return; }
+    var left = st.start + D.minutes * 60000 - (st.escaped || host.now());
+    cd.textContent = blClock(left);
+    stat.textContent = st.escaped ? '已逃出' : left < 0 ? '超時' : st.awake ? '系統清醒' : '入侵中';
+    root.classList.toggle('bl-late', !st.escaped && left < 5 * 60000);
+  }
+  function refresh() {
+    return blLoad(host, D, sq).then(function (srv) {
+      // 伺服器的＋自己還沒送到的（用自己的 at 比對）
+      var seen = {}; srv.forEach(function (x) { if (x.d) seen[x.d.at + '|' + x.d.ev] = 1; });
+      var mine = items.filter(function (x) { return x.d && !seen[x.d.at + '|' + x.d.ev] && host.now() - x.t < 10 * 60000; });
+      var before = JSON.stringify([st.awake, !!st.spec, st.iso, st.escaped, Object.keys(st.dec).length > 0, st.helpLeft]);
+      items = srv.concat(mine); host.save('items', items.slice(-300));
+      st = blState(host, D, items);
+      var after = JSON.stringify([st.awake, !!st.spec, st.iso, st.escaped, Object.keys(st.dec).length > 0, st.helpLeft]);
+      if (st.escaped && !ended) { host.fx.confetti({ colors: ['#9ed8ff', '#ffffff', '#4aa8ff'] }); show('home'); return; }
+      if (before !== after && (page === 'home' || page === 'awake' || page === 'iso')) show(page);
+    }, function () {});
+  }
+
+  if (host.load('booted', 0) || st.start) show('home'); else boot();
+  tick(); host.every(1000, tick);
+  host.every(8000 + Math.floor(Math.random() * 3000), refresh, { now: true });
+  window.addEventListener('online', function () { setTimeout(refresh, 1500); });
+}
+
+/* ---------------- 關主 ---------------- */
+function blMaster(el, host, D) {
+  var h = host.h, nSq = Math.max(1, Number(D.squads) || 8), sqSel = String(host.load('sq', '1')), data = {};
+  var pick = h('div', { class: 'bl-sqs' }), steps = h('div', { class: 'bl-steps' }), info = h('div', { class: 'small bl-dim' }), board = h('div', { class: 'bl-board' });
+  el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'bl-mtitle' }, (D.title || '研究站') + '・關主'),
+    h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '6px' } },
+      h('a', { class: 'btn sm', href: host.link({ view: 'lock' }) }, '電子鎖'),
+      h('a', { class: 'btn sm', href: host.link({ view: 'print' }), target: '_blank', rel: 'noopener' }, '列印標籤與光譜'),
+      h('button', { class: 'btn sm', onclick: answers }, '答案總表'))));
+  var startBtn = h('button', { class: 'btn sm', onclick: function () { send({ ev: 'start' }, '開始計時'); } }, '開始計時');
+  el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'bl-sec' }, '小隊'), pick, info,
+    h('div', { class: 'bl-sec' }, '進度打勾'), steps,
+    h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '10px' } }, startBtn,
+      h('button', { class: 'btn sm', onclick: function () { send({ ev: 'grant' }, '多給一次求救'); } }, '多給一次求救'),
+      h('button', { class: 'btn sm danger', onclick: reset }, '重設這一隊'))));
+  var rf = h('button', { class: 'btn sm', onclick: function () { rf.disabled = true; load().then(function () { rf.disabled = false; }); } }, '重新整理');
+  el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('div', { class: 'bl-sec' }, '各隊總覽'), rf), board));
+  host.qr(h('div'), 'x', 40);
+
+  function send(d, label) {
+    d.at = host.now();
+    var sq = sqSel;
+    host.submit(blTeamCh(host, sq), d).catch(function () {});
+    (data[sq] = data[sq] || []).push({ t: d.at, d: d, c: 'w', local: true });
+    host.toast('第 ' + sq + ' 隊：' + label);
+    draw();
+  }
+  function reset() {
+    host.modal({ title: '重設第 ' + sqSel + ' 隊', body: h('div', null, '這一隊的計時、解碼、掃描、清醒、隔離、求救、打勾全部清掉，重新開始。隊員手機下次更新時會回到開機畫面前的狀態。'),
+      actions: [{ text: '取消' }, { text: '重設', cls: 'danger', onClick: function () { send({ ev: 'reset' }, '已重設'); } }] });
+  }
+  function stOf(sq) { return blState(host, D, data[sq] || []); }
+  function draw() {
+    blClear(pick);
+    for (var i = 1; i <= nSq; i++) (function (n) {
+      var s = stOf(n);
+      pick.appendChild(h('button', { class: 'btn sm' + (n === sqSel ? ' on' : ''), onclick: function () { sqSel = n; host.save('sq', n); draw(); } }, '第 ' + n + ' 隊' + (s.escaped ? '（逃出）' : s.start && s.cur ? '・第 ' + s.cur + ' 題' : '')));
+    })(String(i));
+    var s = stOf(sqSel), now = host.now();
+    info.textContent = s.start ? '開始 ' + blHm(s.start) + '　' + (s.escaped ? blHm(s.escaped) + ' 逃出' : '剩 ' + blClock(s.start + D.minutes * 60000 - now)) + '　求救剩 ' + s.helpLeft + ' 次' : '還沒開始（玩家按「進入系統」或你按「開始計時」）';
+    startBtn.disabled = !!s.start;
+    blClear(steps);
+    for (var n = 1; n <= 8; n++) (function (k) {
+      var man = s.ticks[k], au = s.auto[k], on = !!(man || au), late = '';
+      if (s.cur === k && s.start && !s.escaped) {
+        var t0 = s.start; for (var j = 1; j < k; j++) if (s.done[j]) t0 = Math.max(t0, s.done[j]);
+        var mins = Number((D.steps.filter(function (x) { return Number(x.n) === k; })[0] || {}).mins) || 0, used = Math.floor((now - t0) / 60000);
+        late = '進行中 ' + used + ' 分' + (mins ? (used > mins ? '（超過預估 ' + (used - mins) + ' 分）' : '／預估 ' + mins) : '');
+        if (mins && used > mins) late = { t: late, over: 1 };
+      }
+      steps.appendChild(h('button', { class: 'bl-step' + (on ? ' on' : '') + (s.cur === k ? ' cur' : '') + (late && late.over ? ' late' : ''), onclick: function () { send({ ev: 'tick', n: k, on: !man }, '第 ' + k + ' 題' + (man ? '取消打勾' : '打勾')); } },
+        h('span', { class: 'bl-chk' }), h('b', null, k + '. ' + blStepName(D, k)),
+        h('span', { class: 'small bl-dim' }, man ? blHm(man) + ' 關主打勾' : au ? blHm(au) + ' 系統偵測' : late ? (late.t || late) : '')));
+    })(n);
+    drawBoard();
+  }
+  function drawBoard() {
+    blClear(board);
+    var now = host.now();
+    for (var n = 1; n <= nSq; n++) {
+      var s = stOf(String(n)), k = 0; for (var j = 1; j <= 8; j++) if (s.done[j]) k++;
+      board.appendChild(h('div', { class: 'bl-brow' }, h('b', { class: 'bl-bsq' }, '第 ' + n + ' 隊'),
+        h('span', { class: 'bl-dots' }, [1, 2, 3, 4, 5, 6, 7, 8].map(function (j) { return h('i', { class: s.done[j] ? 'on' : '' }); })),
+        h('span', { class: 'small bl-dim grow' }, s.escaped ? blHm(s.escaped) + ' 逃出' : !s.start ? '未開始' : k + '/8・' + blClock(s.start + D.minutes * 60000 - now) + (s.helps.length ? '・求救 ' + s.helps.length : ''))));
+    }
+  }
+  function load() {
+    var jobs = [];
+    for (var i = 1; i <= nSq; i++) (function (n) { jobs.push(blLoad(host, D, n).then(function (it) { data[n] = it; }, function () {})); })(String(i));
+    return Promise.all(jobs).then(draw);
+  }
+  function answers() {
+    var v = blValid(host, D);
+    host.modal({ title: '答案總表', wide: true, body: h('div', { class: 'bl-ans' },
+      h('div', null, h('b', null, 'Big5 目標字：'), Object.keys(D.decoder).map(function (c) { return c + ' ' + D.decoder[c]; }).join('、')),
+      h('div', null, h('b', null, '目標試管：'), D.targets.map(function (t) { return t.id + '（' + t.code + '・瓶蓋 ' + t.cap + '・' + t.date + (blExpired(host, D, t) ? '・過期' : '') + '）'; }).join('、')),
+      h('div', null, h('b', null, '重複成分（隔間）：'), D.marker || ''),
+      h('div', null, h('b', null, '清醒碼：'), D.awaken || ''),
+      h('div', null, h('b', null, '光譜儀要放的：'), v.map(function (t) { return t.id + '（' + t.code + '）' + (t.wave ? ' ' + t.wave + ' ' + ((D.waveBy[t.wave] || {}).n || '?') + ' 峰' : ''); }).join('、')),
+      h('div', null, h('b', null, '感染者：'), blInfected(host, D).map(function (p) { return p.name + '（' + p.no + '・' + p.wave + '）'; }).join('、')),
+      h('div', null, h('b', null, '電子鎖：'), D.locks.map(function (l) { return l.name + ' ' + blLockCode(host, D, l); }).join('、')),
+      h('div', { class: 'small bl-dim' }, '判斷過期用的日期：' + new Date(blToday(host, D) + 8 * 3600000).toISOString().slice(0, 10) + '（有效期 ' + (Number(D.expiryMonths) || 6) + ' 個月）'))
+    });
+  }
+  draw();
+  host.every(15000, load, { now: true });
+}
+
+/* ---------------- 電子鎖（關主平板） ---------------- */
+function blLock(el, host, D) {
+  var h = host.h, saved = host.load('lock', null);
+  if (saved && saved.lock && D.locks.some(function (l) { return l.id === saved.lock; })) return lockScreen(saved.lock, String(saved.sq));
+  var nSq = Math.max(1, Number(D.squads) || 8), lk = D.locks[0] && D.locks[0].id, sq = '1';
+  var lb = h('div', { class: 'bl-sqs' }), sb = h('div', { class: 'bl-sqs' });
+  el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'bl-mtitle' }, '電子鎖設定'),
+    h('div', { class: 'small bl-dim' }, '選好鎖和小隊後，畫面會鎖在電子鎖，不能返回；要退出請長按右上角 2 秒並輸入退出密碼。'),
+    h('div', { class: 'bl-sec' }, '哪一個鎖'), lb, h('div', { class: 'bl-sec' }, '哪一隊'), sb,
+    h('div', { class: 'row', style: { gap: '8px', marginTop: '12px' } }, h('a', { class: 'btn', href: host.link({}) }, '‹ 回關主畫面'), h('button', { class: 'btn primary', onclick: function () { host.save('lock', { lock: lk, sq: sq }); blClear(el); lockScreen(lk, sq); } }, '鎖定這一頁'))));
+  function draw() {
+    blClear(lb); blClear(sb);
+    D.locks.forEach(function (l) { lb.appendChild(h('button', { class: 'btn sm' + (l.id === lk ? ' on' : ''), onclick: function () { lk = l.id; draw(); } }, l.name)); });
+    for (var i = 1; i <= nSq; i++) (function (n) { sb.appendChild(h('button', { class: 'btn sm' + (n === sq ? ' on' : ''), onclick: function () { sq = n; draw(); } }, '第 ' + n + ' 隊')); })(String(i));
+  }
+  draw();
+
+  function lockScreen(id, sqN) {
+    var l = D.locks.filter(function (x) { return x.id === id; })[0], code = blLockCode(host, D, l), st = blState(host, D, []), val = '';
+    document.body.classList.add('bl-locked');
+    try { history.pushState({ bl: 1 }, '', location.href); } catch (e) {}
+    window.addEventListener('popstate', function () { try { history.pushState({ bl: 1 }, '', location.href); } catch (e) {} });
+    var disp = h('div', { class: 'bl-ldisp' }), msg = h('div', { class: 'bl-lmsg' }), pad = h('div', { class: 'bl-pad' });
+    var exit = h('div', { class: 'bl-exit' });
+    var root = h('div', { class: 'bl-lock' }, exit, h('div', { class: 'bl-lframe' }, h('i', { class: 'c1' }), h('i', { class: 'c2' }), h('i', { class: 'c3' }), h('i', { class: 'c4' }),
+      h('div', { class: 'bl-lname' }, l.name + '　第 ' + sqN + ' 隊'), h('div', { class: 'bl-lring' }, h('div', { class: 'bl-lstat' }, host.icon('lock', 40))), msg, h('div', { class: 'bl-ldbox' }, disp), pad));
+    el.appendChild(root);
+    var holdT = 0;
+    exit.addEventListener('pointerdown', function () { holdT = setTimeout(askExit, 2000); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (e) { exit.addEventListener(e, function () { clearTimeout(holdT); }); });
+    function askExit() {
+      var inp = h('input', { class: 'input', type: 'password', inputmode: 'numeric', placeholder: '退出密碼' });
+      host.modal({ title: '退出電子鎖', body: inp, actions: [{ text: '取消' }, { text: '退出', cls: 'primary', onClick: function () {
+        if (String(inp.value) !== String(D.lockPin || '1234')) { host.toast('密碼錯誤', true); return false; }
+        host.save('lock', null); document.body.classList.remove('bl-locked'); location.href = host.link({ view: 'lock' });
+      } }] });
+    }
+    var text = l.type === 'text';
+    if (text) {
+      var inp = h('input', { class: 'input bl-lin', placeholder: '輸入密碼', autocomplete: 'off' });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { val = inp.value; tryOpen(); } });
+      inp.addEventListener('input', function () { root.classList.remove('bad'); });
+      pad.appendChild(inp); pad.appendChild(h('button', { class: 'btn primary bl-lgo', onclick: function () { val = inp.value; tryOpen(); } }, '確認'));
+      pad.classList.add('text'); disp.parentNode.style.display = 'none';
+    } else {
+      var keys = l.type === 'greek' ? D.waves.map(function (w) { return w.g; }).concat(['清除', '確認']) : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '清除', '0', '確認'];
+      if (l.type === 'greek') pad.classList.add('greek');
+      keys.forEach(function (k) {
+        pad.appendChild(h('button', { class: 'bl-key' + (k.length > 1 ? ' fn' : ''), onclick: function () {
+          root.classList.remove('bad'); if (k === '清除') val = ''; else if (k === '確認') return tryOpen(); else if (Array.from(val).length < 12) val += k;
+          drawDisp();
+        } }, k));
+      });
+    }
+    function blocked() { return (l.awaken && !st.awake) ? '保護鎖定' : (l.isolate && !st.iso) ? '保護鎖定：尚未完成管制' : ''; }
+    function drawDisp() { if (!text) disp.textContent = val ? (l.type === 'greek' ? Array.from(val).join(' ') : val.replace(/./g, '●')) : '— — — —'; }
+    function drawState() {
+      root.classList.toggle('open', !!st.locks[l.id]);
+      var b = blocked();
+      root.classList.toggle('guard', !st.locks[l.id] && !!b);
+      if (!root.classList.contains('bad') || st.locks[l.id] || b) { root.classList.remove('bad'); msg.textContent = st.locks[l.id] ? '已開鎖' : b || '請輸入密碼'; }
+      blClear(root.querySelector('.bl-lstat')).appendChild(host.icon(st.locks[l.id] ? 'check' : b ? 'shield' : 'lock', 40));
+    }
+    function tryOpen() {
+      if (st.locks[l.id]) return;
+      if (blocked()) { host.fx.shake(root); host.fx.buzz(120); val = ''; drawDisp(); return; }
+      if (blNorm(val) !== blNorm(code)) { host.fx.shake(root); host.fx.buzz([60, 40, 60]); root.classList.add('err'); setTimeout(function () { root.classList.remove('err'); }, 700); msg.textContent = '密碼錯誤'; root.classList.add('bad'); val = ''; if (text) inp.value = ''; drawDisp(); return; }
+      var d = { ev: 'lock', lock: l.id, code: blNorm(val), at: host.now() };
+      host.submit(blTeamCh(host, sqN), d).catch(function () {});
+      items.push({ t: d.at, d: d, c: 'w', local: true });
+      st = blState(host, D, items); drawState(); host.fx.flash('#7fffd4'); host.fx.buzz(200); if (host.fx.sound) host.fx.sound('win');
+    }
+    var items = [];
+    function load() { return blLoad(host, D, sqN).then(function (it) { var loc = items.filter(function (x) { return x.local; }); items = it.concat(loc.filter(function (x) { return !it.some(function (y) { return y.d && y.d.at === x.d.at && y.d.ev === 'lock'; }); })); st = blState(host, D, items); drawState(); }, function () {}); }
+    drawDisp(); drawState();
+    host.every(6000, load, { now: true });
+  }
+}
+
+/* ---------------- 列印：試管標籤＋光譜對照圖 ---------------- */
+function blPrint(el, host, D) {
+  var h = host.h;
+  el.appendChild(h('div', { class: 'bl-noprint row', style: { gap: '8px', margin: '8px 0' } }, h('a', { class: 'btn', href: host.link({}) }, '‹ 回關主畫面'), h('button', { class: 'btn primary', onclick: function () { window.print(); } }, '列印')));
+  var pg = h('div', { class: 'bl-print' });
+  pg.appendChild(h('h2', null, '試管標籤（剪下貼在試管上）'));
+  var g = h('div', { class: 'bl-labels' });
+  D.tubes.forEach(function (t) {
+    var q = h('div', { class: 'bl-lq' });
+    g.appendChild(h('div', { class: 'bl-label' }, h('div', { class: 'bl-lc' }, t.code), q, h('div', { class: 'bl-ld' }, '萃取日 ' + t.date), h('div', { class: 'bl-lcap' }, '瓶蓋：' + (t.cap || '')), h('div', { class: 'bl-lid' }, t.id)));
+    host.qr(q, 'LAB-' + t.id, 96);
+  });
+  pg.appendChild(g);
+  pg.appendChild(h('h2', { class: 'bl-break' }, '光譜對照圖'));
+  var sg = h('div', { class: 'bl-sgrid' });
+  D.waves.forEach(function (w) { sg.appendChild(h('div', { class: 'bl-scard' }, h('div', { class: 'bl-sg' }, w.g + ' wave'), blSvg(w))); });
+  pg.appendChild(sg);
+  el.appendChild(pg);
+}
