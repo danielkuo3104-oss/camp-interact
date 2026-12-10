@@ -61,7 +61,7 @@
   /** 停掉畫面上的所有計時器、回到還沒載入的狀態 */
   function stopAll() {
     clearTimeout(S.early); S.early = null;
-    clearTimeout(S.timer); clearTimeout(S.liveT); clearTimeout(S.retryT); clearTimeout(S.edgeT);
+    clearTimeout(S.timer); clearTimeout(S.liveT); clearTimeout(S.retryT); clearTimeout(S.edgeT); S.loop = null;
     S.boot = null; S.env = null; S.offline = false; S.offWhy = ''; S.retryN = 0; S.prefetched = false;
     Object.keys(S.live).forEach(function (k) { delete S.live[k]; });
     window.onhashchange = null;
@@ -373,7 +373,10 @@
     clearTimeout(S.timer);
     var loop = function () { tick(); S.timer = setTimeout(loop, 50000 + Math.random() * 20000); };
     S.timer = setTimeout(loop, 50000 + Math.random() * 20000);
+    S.loop = loop;
   }
+  /** 剛剛已經更新過（例如換場）：下一輪從現在重新算 50～70 秒，不要沒多久又問一次 */
+  function pushBack() { if (!S.loop) return; clearTimeout(S.timer); S.timer = setTimeout(S.loop, 50000 + Math.random() * 20000); }
 
   function nav(pid) {
     if (!Front.pageById(S.env, pid)) { toast('這一頁目前看不到'); return; }
@@ -402,7 +405,8 @@
     if (S.env) setTimeout(loadLive, Math.random() * 2000);
   });
   // 網路斷了又回來：剛剛沒拿到的區塊馬上補，不用等下一輪（約 1 分鐘）
-  window.addEventListener('online', function () { if (S.env && !S.offline && !document.hidden) loadLive(true); });
+  // 一棟樓的 Wi-Fi 斷了又回來時很多手機同一秒收到 online：錯開 0～6 秒再問（12/10 壓力測試）
+  window.addEventListener('online', function () { if (S.env && !S.offline && !document.hidden) { clearTimeout(S.edgeT); S.edgeT = setTimeout(function () { loadLive(true); }, Math.random() * 6000); } });
 
   /** 學員端：在最上面往下拉，放開就重新整理（加到主畫面的 App 沒有瀏覽器的下拉重新整理，Daniel 12/10）
    *  開著活動卡片、彈窗、解謎畫面時不算；拉的距離到了圓圈變實心，放開才更新 */
@@ -437,7 +441,9 @@
 
   // 整分鐘：現在線往下走、時間 +1（不用等下一次向伺服器拿資料）
   onMinute(function () { if (body && !document.hidden) Front.markNow(body); });   // 很多人一起打開手機時錯開一點
-  /** 現在主題結束、下一個行程開始的那一分鐘：不用等下一輪更新，馬上拿新的（錯開 0～12 秒，很多手機不會同一秒一起問） */
+  /** 現在主題結束、下一個行程開始的那一分鐘：不用等下一輪更新，馬上拿新的。
+   *  全營的手機會在同一分鐘碰到換場：錯開 0～20 秒，而且這次就算是這一輪的更新，下一輪重新從 50～70 秒後算，
+   *  所以換場不會多出請求，只是把原本那一輪提早（12/10 壓力測試：100 人時每秒約 5 次，在後端同時執行上限內） */
   var lastEdge = nowDate().getTime();
   onMinute(function () {
     var t = nowDate().getTime(), from = lastEdge; lastEdge = t;
@@ -445,7 +451,7 @@
     var hit = $all('.th-prog[data-end], [data-s]', body).some(function (el) {
       return [Number(el.dataset.end), Number(el.dataset.s), Number(el.dataset.e)].some(function (x) { return x && x > from && x <= t; });
     });
-    if (hit) { clearTimeout(S.edgeT); S.edgeT = setTimeout(function () { loadLive(true); }, Math.random() * 12000); }
+    if (hit) { clearTimeout(S.edgeT); S.edgeT = setTimeout(function () { loadLive(true); pushBack(); }, Math.random() * 20000); }
   });
 
   /** 夜間模式：學員首頁最上面放緊急聯絡與明日行程（夜間不是鎖死其他資訊） */
