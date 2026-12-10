@@ -225,13 +225,14 @@ var CampGame = (function () {
       h('div', { class: 'small muted' }, '打不開也沒關係：關掉這個視窗，直接輸入關主給的代碼。'));
   }
   /* 遊戲裡的 QR code 掃描：不用手機相機 App（相機 App 會用別的瀏覽器打開、又要登入一次）
-   * 有 BarcodeDetector（Android Chrome）用內建的；沒有（iPhone）就載入 jsQR 一張一張解。回傳 Promise 掃到的文字（取消是 null） */
-  var JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', JSQR_SRI = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx';
+   * 有 BarcodeDetector（Android Chrome）用內建的；沒有（iPhone）就用 jsQR（放在本地 assets/jsqr.min.js，遊戲頁一打開就先載入）。
+   * 只解框裡那一塊、縮到 400px 以內，解得比較快。回傳 Promise 掃到的文字（取消是 null） */
+  var JSQR = 'assets/jsqr.min.js';
   var jsqrP = null;
   function loadJsQR() {
     if (window.jsQR) return Promise.resolve(window.jsQR);
     return jsqrP || (jsqrP = new Promise(function (ok, bad) {
-      var sc = document.createElement('script'); sc.src = JSQR; sc.integrity = JSQR_SRI; sc.crossOrigin = 'anonymous';
+      var sc = document.createElement('script'); sc.src = JSQR;
       sc.onload = function () { ok(window.jsQR); }; sc.onerror = function () { jsqrP = null; bad(new Error('掃描元件載入失敗，請檢查網路，或改輸入代碼')); };
       document.head.appendChild(sc);
     }));
@@ -253,7 +254,7 @@ var CampGame = (function () {
         status.textContent = n === 'NotAllowedError' || n === 'SecurityError' ? '沒有相機權限：照下面的步驟打開，或改輸入代碼' : n === 'NotFoundError' ? '找不到相機，請改輸入代碼' : (e && e.message) || '相機打不開，請改輸入代碼';
         status.classList.add('bad');
       };
-      md.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (st) {
+      md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (st) {
         if (over) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
         stream = st; video.srcObject = st;
         return video.play().then(function () {
@@ -265,19 +266,21 @@ var CampGame = (function () {
               if (over) return;
               var w = video.videoWidth, hh = video.videoHeight;
               if (w && hh) {
-                var k = Math.min(1, 640 / Math.max(w, hh)); canvas.width = Math.round(w * k); canvas.height = Math.round(hh * k);
-                cx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                // 畫面是正中央的正方形，掃描框在裡面 70%：只取中間 80% 的正方形
+                var side = Math.round(Math.min(w, hh) * 0.8), sx = Math.round((w - side) / 2), sy = Math.round((hh - side) / 2), out = Math.min(side, 400);
+                if (canvas.width !== out) { canvas.width = out; canvas.height = out; }
+                cx.drawImage(video, sx, sy, side, side, 0, 0, out, out);
                 var r = jsQR(cx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' });
                 if (r && r.data) { found(r.data); return; }
               }
-              timer = setTimeout(tick, 180);
+              timer = setTimeout(tick, 90);
             };
             tick();
           };
           if (det) {
             var tick2 = function () {
               if (over) return;
-              det.detect(video).then(function (codes) { if (codes && codes[0] && codes[0].rawValue) found(codes[0].rawValue); else timer = setTimeout(tick2, 150); },
+              det.detect(video).then(function (codes) { if (codes && codes[0] && codes[0].rawValue) found(codes[0].rawValue); else timer = setTimeout(tick2, 80); },
                 function () { loadJsQR().then(viaJs, fail2); });
             };
             tick2();
@@ -287,6 +290,8 @@ var CampGame = (function () {
     });
   }
   CampGame.scan = scanQR;
+  // 沒有內建掃描的手機（iPhone）：頁面一打開就先把 jsQR 載好，按掃描時不用再等
+  if (!('BarcodeDetector' in window)) setTimeout(function () { loadJsQR().catch(function () {}); }, 1500);
 
   var manifest;
   msg('載入中…');

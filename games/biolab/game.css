@@ -87,10 +87,6 @@
 .on > .bl-chk { background: var(--c, #4aa8ff); border-color: var(--c, #4aa8ff); }
 .bl-prow.on .bl-chk { background: #ffb547; border-color: #ffb547; }
 .on > .bl-chk::after { content: ""; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid #04111f; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.bl-doc { background: #e9f1fb; color: #13243a; border-radius: 10px; padding: 14px 14px 10px; font-size: 13px; line-height: 1.75; font-family: "Noto Serif TC", serif; }
-.bl-doch { font-weight: 800; border-bottom: 2px solid #13243a; padding-bottom: 6px; margin-bottom: 6px; }
-.bl-doc ol { padding-left: 20px; margin: 0; }
-.bl-doc li { margin-bottom: 6px; }
 .bl-talk { display: flex; flex-direction: column; gap: 8px; }
 .bl-hmsg { padding: 10px 12px; border-radius: 12px; background: rgba(74,168,255,.1); border-left: 3px solid var(--c2); font-size: 14px; line-height: 1.7; }
 .bl-hmsg.new { border-left-color: #fff; }
@@ -309,3 +305,29 @@ body.bl-locked .game-top, body.bl-locked .game-bar, body.bl-locked header { disp
 .bl-helpn { font-variant-numeric: tabular-nums; }
 .bl-comp { display: flex; flex-direction: column; gap: 6px; }
 .bl-lq, .bl-ld, .bl-lcap { font-size: 10px; }
+
+/* ---- 0.4：SOP 文件（研究站正式文件） ---- */
+.bl-doc { position: relative; overflow: hidden; background: linear-gradient(180deg, #eef2f6, #e4eaf1); color: #16263b; border-radius: 4px; padding: 18px 18px 14px; font-family: "Noto Serif TC", "Songti TC", serif; box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(22,38,59,.08); }
+.bl-doc::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: #16263b; }
+.bl-dwm { position: absolute; right: -30px; top: 46%; transform: rotate(-24deg); font: 800 44px/1 ui-monospace, Menlo, monospace; letter-spacing: 8px; color: rgba(22,38,59,.045); pointer-events: none; white-space: nowrap; }
+.bl-dhead { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(22,38,59,.35); }
+.bl-dlogo { width: 30px; height: 30px; flex: none; }
+.bl-dlogo polygon, .bl-dlogo circle { fill: none; stroke: #16263b; stroke-width: 1.6; }
+.bl-dlogo circle { fill: #16263b; }
+.bl-dorg { font-weight: 800; font-size: 14px; letter-spacing: 3px; }
+.bl-dorg2 { font: 600 9px/1.4 ui-monospace, Menlo, monospace; letter-spacing: 2px; color: #4b5d74; }
+.bl-dno { display: flex; flex-direction: column; align-items: flex-end; font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: #4b5d74; letter-spacing: 1px; }
+.bl-dno b { font-size: 13px; color: #16263b; letter-spacing: 2px; }
+.bl-dtitle { font-size: 18px; font-weight: 800; letter-spacing: 4px; text-align: center; margin: 14px 0 8px; }
+.bl-dmeta { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; font-size: 10.5px; color: #4b5d74; letter-spacing: 1px; padding-bottom: 12px; border-bottom: 3px double rgba(22,38,59,.35); }
+.bl-dsecs { display: flex; flex-direction: column; }
+.bl-dsec { display: flex; gap: 12px; padding: 11px 2px; border-bottom: 1px dotted rgba(22,38,59,.3); }
+.bl-dcode { flex: none; width: 42px; font: 700 12px/1.6 ui-monospace, Menlo, monospace; color: #4b5d74; padding-top: 1px; }
+.bl-dst { font-weight: 800; font-size: 14px; letter-spacing: 2px; margin-bottom: 2px; }
+.bl-dtx { font-size: 13px; line-height: 1.75; color: #2a3b52; }
+.bl-dfoot { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 10.5px; color: #4b5d74; line-height: 1.5; }
+.bl-dstamp { flex: none; border: 2px solid rgba(22,38,59,.55); color: rgba(22,38,59,.7); border-radius: 4px; padding: 3px 8px; font-weight: 800; font-size: 12px; letter-spacing: 3px; transform: rotate(-6deg); }
+.bl-doc.one .bl-dtx { font-size: 14px; }
+.bl-dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.bl-dorg, .bl-dno b { white-space: nowrap; }
+.bl-print .bl-doc { box-shadow: none; border: 1px solid #999; background: #fff; break-inside: avoid; }
