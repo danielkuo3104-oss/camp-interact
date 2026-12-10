@@ -29,6 +29,62 @@ function blHash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.le
 function blRand(seed) { var x = blHash(seed) || 1; return function () { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 100000) / 100000; }; }
 function blArr(v) { return Array.isArray(v) ? v : []; }
 /** AI 母體的標誌：三層旋轉環＋六角核心（純 CSS 動畫） */
+/** 電子鎖音效（手機合成，不用素材）：隔間＝電子嗶聲（每個鍵音高不同），大門＝厚重機械鍵；
+ *  kind: key / clear / bad / guard / open。跟遊戲頁共用靜音設定（ia_gfx_mute）。 */
+function blSfx(kind, skin, idx) {
+  try {
+    if (localStorage.getItem('ia_gfx_mute') === '1') return;
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    var ac = blSfx.ac || (blSfx.ac = new AC()); if (ac.state === 'suspended') ac.resume();
+    var T = ac.currentTime, gate = skin === 'gate';
+    var tone = function (f, at, len, type, vol, f2) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, T + at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + at + len);
+      g.gain.setValueAtTime(0.0001, T + at); g.gain.exponentialRampToValueAtTime(vol || 0.15, T + at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, T + at + len);
+      o.connect(g); g.connect(ac.destination); o.start(T + at); o.stop(T + at + len + 0.03);
+    };
+    var noise = function (at, len, vol, hp) {
+      var n = Math.floor(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+      var src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+      src.buffer = buf; f.type = 'highpass'; f.frequency.value = hp || 1200; g.gain.value = vol || 0.2;
+      src.connect(f); f.connect(g); g.connect(ac.destination); src.start(T + at);
+    };
+    var steps = [0, 2, 4, 5, 7, 9, 11, 12, 14];
+    if (kind === 'key') {
+      if (gate) { noise(0, 0.05, 0.25, 900); tone(140, 0, 0.09, 'square', 0.1, 90); }
+      else tone(1046 * Math.pow(2, steps[(idx || 0) % steps.length] / 12 / 2), 0, 0.08, 'sine', 0.16);
+    } else if (kind === 'clear') { if (gate) noise(0, 0.12, 0.2, 500); else { tone(880, 0, 0.06, 'sine', 0.12); tone(660, 0.06, 0.08, 'sine', 0.12); } }
+    else if (kind === 'bad') { tone(gate ? 110 : 330, 0, 0.18, 'square', 0.12); tone(gate ? 104 : 311, 0.2, 0.3, 'square', 0.12); }
+    else if (kind === 'guard') { noise(0, 0.22, 0.3, 300); tone(60 + Math.random() * 40, 0, 0.2, 'sawtooth', 0.12, 40); tone(1800 + Math.random() * 1500, 0.04, 0.05, 'square', 0.05); }
+    else if (kind === 'open') {
+      if (gate) { tone(70, 0, 0.5, 'sawtooth', 0.12, 45); noise(0.05, 0.6, 0.18, 200); [392, 523, 784].forEach(function (f, i) { tone(f, 0.45 + i * 0.12, 0.3, 'triangle', 0.14); }); }
+      else { noise(0, 0.04, 0.2, 2000); [784, 988, 1319].forEach(function (f, i) { tone(f, 0.05 + i * 0.09, 0.22, 'sine', 0.15); }); }
+    }
+  } catch (e) {}
+}
+
+/** SOP 文件（系統裡的綱要、列印的細則共用）：研究站正式文件樣式 */
+function blSopDoc(h, D, list, kind, foot, one) {
+  var hx = function () {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 40 40'); svg.setAttribute('class', 'bl-dlogo');
+    [['polygon', { points: '20,3 35,11.5 35,28.5 20,37 5,28.5 5,11.5' }], ['polygon', { points: '20,11 27.5,15.5 27.5,24.5 20,29 12.5,24.5 12.5,15.5' }], ['circle', { cx: 20, cy: 20, r: 3 }]].forEach(function (a) {
+      var e = document.createElementNS(ns, a[0]); Object.keys(a[1]).forEach(function (k) { e.setAttribute(k, a[1][k]); }); svg.appendChild(e); });
+    return svg;
+  };
+  var date = String(D.labDate || '').replace(/-/g, '.') || '—';
+  return h('div', { class: 'bl-doc' + (one ? ' one' : '') },
+    h('div', { class: 'bl-dwm' }, 'INTERNAL'),
+    h('div', { class: 'bl-dhead' }, hx(), h('div', { class: 'grow' }, h('div', { class: 'bl-dorg' }, (D.title || '菌物研究站')), h('div', { class: 'bl-dorg2' }, 'BIOSAFETY OPERATING PROCEDURE')),
+      h('div', { class: 'bl-dno' }, h('b', null, 'SOP-07'), h('span', null, 'REV. 3'))),
+    h('div', { class: 'bl-dtitle' }, '疑似感染者辨識與管制程序'),
+    h('div', { class: 'bl-dmeta' }, h('span', null, kind), h('span', null, '機密等級　內部'), h('span', null, '核定　站長室')),
+    h('div', { class: 'bl-dsecs' }, list.map(function (x) {
+      return h('div', { class: 'bl-dsec' }, h('div', { class: 'bl-dcode' }, x.code ? '§ ' + x.code : ''), h('div', { class: 'grow' }, x.title ? h('div', { class: 'bl-dst' }, x.title) : null, h('div', { class: 'bl-dtx' }, x.text)));
+    })),
+    h('div', { class: 'bl-dfoot' }, h('span', { class: 'grow' }, foot), h('span', { class: 'bl-dstamp' }, '已核定')));
+}
+
 function blCore(size, cls) {
   var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'bl-core' + (cls ? ' ' + cls : '')); svg.style.width = svg.style.height = (size || 56) + 'px';
@@ -49,7 +105,9 @@ function blCfg(raw) {
   D.patients = blArr(D.patients).filter(function (p) { return p && p.name; });
   D.locks = blArr(D.locks).filter(function (l) { return l && l.id; });
   D.steps = blArr(D.steps).filter(function (s) { return s && s.n; });
-  D.sop = blArr(D.sop);
+  // SOP：系統裡只有綱要（sop），紙本細則（sopDocs）；舊格式「標題：內容」字串也認得
+  var sopN = function (a) { return blArr(a).map(function (x, i) { if (x && typeof x === 'object') return { code: String(x.code || ''), title: String(x.title || ''), text: String(x.text || '') }; var t = String(x || ''), k = t.indexOf('：'); return { code: '', title: k > 0 ? t.slice(0, k) : '', text: k > 0 ? t.slice(k + 1) : t }; }); };
+  D.sop = sopN(D.sop); D.sopDocs = sopN(D.sopDocs);
   D.decoder = D.decoder && typeof D.decoder === 'object' ? D.decoder : {};
   D.helpMax = Math.max(0, Number(D.helpMax) || 0);
   D.minutes = Math.max(1, Number(D.minutes) || 60);
@@ -269,7 +327,7 @@ function blPlayer(el, host, D) {
     ({ dec: pDec, comp: pComp, awake: pAwake, spec: pSpec, iso: pIso, sop: pSop, help: pHelp })[p](box);
   }
   function home() {
-    body.appendChild(h('div', { class: 'bl-msg' }, blCore(48), h('div', { class: 'grow' }, h('div', { class: 'bl-mt' }, D.aiName || 'AI 母體'), h('div', null, st.iso ? '感染者已管制。剩下最後一道門。' : st.spec ? '光譜資料已取得。照 SOP 比對病歷。' : (st.done[3] || st.done[4]) ? '檢體已登錄，光譜儀已開放。' + (st.awake ? '' : '門禁仍在保護鎖定中。') : D.intro || ''))));
+    body.appendChild(h('div', { class: 'bl-msg' }, blCore(48), h('div', { class: 'grow' }, h('div', { class: 'bl-mt' }, D.aiName || 'AI 母體'), h('div', null, st.iso ? '感染者已管制。剩下最後一道門。' : st.spec ? '光譜資料已取得。' : (st.done[3] || st.done[4]) ? '檢體已登錄，光譜儀已開放。' + (st.awake ? '' : '門禁仍在保護鎖定中。') : D.intro || ''))));
     var g = h('div', { class: 'bl-grid' });
     tools().forEach(function (t) {
       g.appendChild(h('button', { class: 'bl-tile' + (t.open ? '' : ' off'), onclick: function () { if (!t.open) return bad('權限不足：模組保護中'); show(t.id); } },
@@ -431,7 +489,7 @@ function blPlayer(el, host, D) {
     box.appendChild(h('div', { class: 'bl-pt' }, '隔離系統'));
     if (st.iso) {
       box.appendChild(h('div', { class: 'bl-big ok' }, '管制完成'));
-      box.appendChild(h('div', { class: 'bl-note' }, '管制對象已隔離。依 SOP 撤離：危險等級由高至低輸入門禁碼。'));
+      box.appendChild(h('div', { class: 'bl-note' }, '管制對象已隔離。剩下最後一道門。'));
       return;
     }
     box.appendChild(h('div', { class: 'bl-note' }, '勾選管制對象後執行隔離。'));
@@ -453,7 +511,7 @@ function blPlayer(el, host, D) {
 
   function pSop(box) {
     box.appendChild(h('div', { class: 'bl-pt' }, '感染者辨識 SOP'));
-    box.appendChild(h('div', { class: 'bl-doc' }, h('div', { class: 'bl-doch' }, 'SOP-07　疑似感染者辨識與管制程序'), h('ol', null, D.sop.map(function (s) { return h('li', null, s); }))));
+    box.appendChild(blSopDoc(h, D, D.sop, '程序綱要', '本文件僅列程序綱要。各節細則另見附件，依編號查閱。'));
   }
 
   /* 求救 AI 母體：送請求 → 關主授予提示（玩家看不到題目清單，不會洩漏步驟） */
@@ -717,9 +775,10 @@ function blLock(el, host, D) {
       var keys = base ? base.concat(['清除', '確認']) : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '清除', '0', '確認'];
       if (l.type === 'greek') pad.classList.add('greek');
       if (l.type === 'alpha') pad.classList.add('alpha');
-      keys.forEach(function (k) {
+      keys.forEach(function (k, ki) {
         pad.appendChild(h('button', { class: 'bl-key' + (k.length > 1 ? ' fn' : '') + (k === '確認' ? ' ok' : ''), onclick: function () {
-          if (blocked()) { host.fx.shake(root); host.fx.buzz(80); return; }
+          if (blocked()) { blSfx('guard', skin); host.fx.shake(root); host.fx.buzz(80); return; }
+          if (k !== '確認') blSfx(k === '清除' ? 'clear' : 'key', skin, ki);
           if (root.classList.contains('bad')) { root.classList.remove('bad'); drawState(); } if (k === '清除') val = ''; else if (k === '確認') return tryOpen(); else if (Array.from(val).length < 12) val += k;
           drawDisp();
         }, 'data-k': k }, k));
@@ -757,12 +816,12 @@ function blLock(el, host, D) {
     }
     function tryOpen() {
       if (st.locks[l.id]) return;
-      if (blocked()) { host.fx.shake(root); host.fx.buzz(120); val = ''; drawDisp(); return; }
-      if (blNorm(val) !== blNorm(code)) { host.fx.shake(root); host.fx.buzz([60, 40, 60]); root.classList.add('err'); setTimeout(function () { root.classList.remove('err'); }, 700); msg.textContent = '密碼錯誤'; root.classList.add('bad'); val = ''; if (text) inp.value = ''; drawDisp(); return; }
+      if (blocked()) { blSfx('guard', skin); host.fx.shake(root); host.fx.buzz(120); val = ''; drawDisp(); return; }
+      if (blNorm(val) !== blNorm(code)) { blSfx('bad', skin); host.fx.shake(root); host.fx.buzz([60, 40, 60]); root.classList.add('err'); setTimeout(function () { root.classList.remove('err'); }, 700); msg.textContent = '密碼錯誤'; root.classList.add('bad'); val = ''; if (text) inp.value = ''; drawDisp(); return; }
       var d = { ev: 'lock', lock: l.id, code: blNorm(val), at: host.now() };
       host.submit(blTeamCh(host, sqN), d).catch(function () {});
       items.push({ t: d.at, d: d, c: 'w', local: true });
-      st = blState(host, D, items); drawState(); host.fx.flash('#7fffd4'); host.fx.buzz(200); if (host.fx.sound) host.fx.sound('win');
+      st = blState(host, D, items); drawState(); host.fx.flash('#7fffd4'); host.fx.buzz(200); blSfx('open', skin);
     }
     var items = [];
     function load() { return blLoad(host, D, sqN).then(function (it) { var loc = items.filter(function (x) { return x.local; }); items = it.concat(loc.filter(function (x) { return !it.some(function (y) { return y.d && y.d.at === x.d.at && y.d.ev === 'lock'; }); })); st = blState(host, D, items); drawState(); }, function () {}); }
@@ -788,5 +847,12 @@ function blPrint(el, host, D) {
   var sg = h('div', { class: 'bl-sgrid' });
   D.waves.forEach(function (w) { sg.appendChild(h('div', { class: 'bl-scard' }, h('div', { class: 'bl-sg' }, w.g + ' wave'), blSvg(w))); });
   pg.appendChild(sg);
+  // SOP 細則：一節一張，打散放在場地裡
+  if (D.sopDocs.length) {
+    pg.appendChild(h('h2', { class: 'bl-break' }, 'SOP 細則（一節一張，剪開打散放在場地裡）'));
+    var dg = h('div', { class: 'bl-dgrid' });
+    D.sopDocs.forEach(function (x) { dg.appendChild(blSopDoc(h, D, [x], '附件・細則', '本頁為程序細則，僅限站內人員查閱。', true)); });
+    pg.appendChild(dg);
+  }
   el.appendChild(pg);
 }
