@@ -4,7 +4,7 @@
  *   學員（小隊共用進度，頻道 sqN-biolab）：
  *     ・開機：被駭的紅色畫面 → AI 母體接管（藍色）→ 進入系統，開始計時
  *     ・工具：Big5 解碼器（一開始就能用）、成分分析（解出第一個病例號後開放）、系統維護（清醒碼）、
- *             光譜儀（清醒後開放）、隔離系統（光譜成功後開放）、感染者辨識 SOP、求救 AI 母體（每隊 helpMax 次）
+ *             光譜儀（成分分析掃到目標試管後開放；清醒是支線，只影響電子鎖）、隔離系統（光譜成功後開放）、感染者辨識 SOP、求救 AI 母體（每隊 helpMax 次：玩家送請求、關主選提示授予）
  *   關主：8 題進度打勾（系統偵測到的先標出來）、各隊總覽、開始計時、加一次求救、重設；
  *         電子鎖（view=lock，選好鎖和小隊後整頁鎖住，退出要密碼）；列印（view=print：試管標籤 QR、光譜對照圖）
  * 所有判斷在手機上算，玩家送的事件由每支手機自己重新驗證（不信任 ok 旗標）；打勾、加求救、重設只認工作人員送的。
@@ -125,7 +125,7 @@ function blSvg(w, opt) {
 
 /** 小隊頻道 → 狀態。學員送的事件每支手機重新驗證；打勾、加求救、重設只認工作人員（c 開頭 w 或 u） */
 function blState(host, D, items) {
-  var st = { start: 0, dec: {}, scans: {}, awake: 0, spec: null, specFail: 0, iso: 0, isoFail: 0, ticks: {}, locks: {}, helps: [], grants: 0, escaped: 0 };
+  var st = { start: 0, dec: {}, scans: {}, awake: 0, spec: null, specFail: 0, iso: 0, isoFail: 0, ticks: {}, locks: {}, helps: [], reqs: [], answers: {}, declined: {}, grants: 0, escaped: 0 };
   var valid = blValid(host, D).map(function (t) { return t.id; }).sort().join(','), inf = blInfected(host, D).map(function (p) { return p.name; }).sort().join('|');
   items.slice().sort(function (a, b) { return (Number((a.d || {}).at) || a.t || 0) - (Number((b.d || {}).at) || b.t || 0); }).forEach(function (x) {
     var d = x.d || {}, at = Number(d.at) || x.t || 0, staff = /^[wu]/.test(String(x.c || '')) || x.local;
@@ -137,7 +137,9 @@ function blState(host, D, items) {
     else if (d.ev === 'awake') { if (!st.awake && blNorm(d.code) === blNorm(D.awaken)) st.awake = at; }
     else if (d.ev === 'spec') { if (blArr(d.tubes).slice().sort().join(',') === valid && blArr(d.tubes).length) { if (!st.spec) st.spec = { at: at, order: blArr(d.tubes) }; } else st.specFail++; }
     else if (d.ev === 'iso') { if (blArr(d.names).slice().sort().join('|') === inf) { if (!st.iso) st.iso = at; } else st.isoFail++; }
-    else if (d.ev === 'help') { st.helps.push({ at: at, n: Number(d.n) || 0, tier: Number(d.tier) || 1 }); }
+    else if (d.ev === 'req') { if (d.rid && !st.reqs.some(function (r) { return r.rid === d.rid; })) st.reqs.push({ rid: String(d.rid), at: at }); }
+    else if (d.ev === 'hint') { if (staff && d.rid && !st.answers[d.rid]) st.answers[d.rid] = { rid: String(d.rid), at: at, n: Number(d.n) || 0, tier: Number(d.tier) || 0, text: String(d.text || '').slice(0, 400), by: x.name || '' }; }
+    else if (d.ev === 'decline') { if (staff && d.rid) st.declined[d.rid] = at; }
     else if (d.ev === 'tick') { if (staff) { if (d.on) st.ticks[d.n] = at; else delete st.ticks[d.n]; } }
     else if (d.ev === 'grant') { if (staff) st.grants++; }
     else if (d.ev === 'lock') {
@@ -151,14 +153,11 @@ function blState(host, D, items) {
   st.cur = 0; var hi = -1;
   BL_CHAIN.forEach(function (k, i) { if (st.done[k]) hi = i; });
   for (var c = hi + 1; c < BL_CHAIN.length; c++) if (!st.done[BL_CHAIN[c]]) { st.cur = BL_CHAIN[c]; break; }
-  st.helpLeft = Math.max(0, D.helpMax + st.grants - st.helps.length);
-  // 求救可以選的題：從目前這一題，一直到下一個系統偵測得到的題（中間的實體題系統不知道做到哪）；8 題都做完、大門沒開 → 第 8 題（大門密碼）
-  st.helpChoices = [];
-  if (!st.escaped) {
-    if (!st.cur) st.helpChoices.push(8);
-    else for (var j = BL_CHAIN.indexOf(st.cur); j < BL_CHAIN.length; j++) { st.helpChoices.push(BL_CHAIN[j]); if (BL_DETECT[BL_CHAIN[j]]) break; }
-    if (!st.awake && (st.done[2] || st.done[3])) st.helpChoices.push(5);
-  }
+  // 求救：玩家送請求，關主選提示授予（或退回、不扣次數）
+  st.helps = st.reqs.filter(function (r) { return st.answers[r.rid]; }).map(function (r) { return st.answers[r.rid]; });
+  st.pending = st.reqs.filter(function (r) { return !st.answers[r.rid] && !st.declined[r.rid]; });
+  var used = st.reqs.filter(function (r) { return !st.declined[r.rid]; }).length;
+  st.helpLeft = Math.max(0, D.helpMax + st.grants - used);
   return st;
 }
 var BL_CHAIN = [1, 2, 3, 4, 6, 7, 8], BL_DETECT = { 2: 1, 3: 1, 6: 1, 8: 1 };
@@ -177,8 +176,6 @@ function blAuto(D, st) {
   var last = 0; for (var n = BL_CHAIN.length - 1; n >= 0; n--) { var k = BL_CHAIN[n]; if (a[k]) last = a[k]; else if (last) a[k] = last; }
   return a;
 }
-/** 求救時給玩家選的說法（不直接講答案）：steps[].ask，沒填用題名 */
-function blAsk(D, n) { var s = D.steps.filter(function (x) { return Number(x.n) === n; })[0]; return s ? (s.ask || s.name) : '第 ' + n + ' 題'; }
 function blStepName(D, n) { var s = D.steps.filter(function (x) { return Number(x.n) === n; })[0]; return s ? s.name : '第 ' + n + ' 題'; }
 function blTeamCh(host, sq) { return host.ch('sq' + sq + '-biolab'); }
 /** 讀小隊頻道＋還在排隊的自己送出（斷網時也算數） */
@@ -258,7 +255,7 @@ function blPlayer(el, host, D) {
       { id: 'spec', name: '光譜儀', icon: 'chart', open: !!(st.done[3] || st.done[4]) },
       { id: 'iso', name: '隔離系統', icon: 'shield', open: !!st.spec, note: st.iso ? '管制完成' : '' },
       { id: 'sop', name: '感染者辨識 SOP', icon: 'file', open: !!decOk },
-      { id: 'help', name: '求救 ' + (D.aiName || 'AI 母體'), icon: 'sos', open: true, note: '剩 ' + st.helpLeft + ' 次' }
+      { id: 'help', name: '求救 ' + (D.aiName || 'AI 母體'), icon: 'sos', open: true, note: st.pending.length ? '正在突破封鎖' : '剩 ' + st.helpLeft + ' 次' }
     ];
   }
   function show(p) {
@@ -459,41 +456,29 @@ function blPlayer(el, host, D) {
     box.appendChild(h('div', { class: 'bl-doc' }, h('div', { class: 'bl-doch' }, 'SOP-07　疑似感染者辨識與管制程序'), h('ol', null, D.sop.map(function (s) { return h('li', null, s); }))));
   }
 
-  /* 求救 AI 母體 */
+  /* 求救 AI 母體：送請求 → 關主授予提示（玩家看不到題目清單，不會洩漏步驟） */
   function pHelp(box) {
     box.appendChild(h('div', { class: 'bl-pt' }, '求救 ' + (D.aiName || 'AI 母體')));
     var talk = h('div', { class: 'bl-talk' });
-    var hn = h('div', { class: 'bl-note' }, '還可以求救 ' + st.helpLeft + ' 次。每次求救，我會冒著被發現的風險傳一段線索給你們。');
-    box.appendChild(h('div', { class: 'bl-hhead' }, blCore(64), hn));
-    var picks = h('div', { class: 'bl-picks' }), sel = st.helpChoices[0] || 0;
-    var btn = h('button', { class: 'btn primary bl-wide', onclick: ask }, '呼叫 ' + (D.aiName || 'AI 母體'));
-    function drawPicks() {
-      blClear(picks);
-      btn.disabled = !st.helpLeft || !sel;
-      if (st.helpChoices.length < 2) return;
-      picks.appendChild(h('div', { class: 'bl-note' }, '你們卡在哪裡？'));
-      st.helpChoices.forEach(function (n) { picks.appendChild(h('button', { class: 'bl-pick' + (n === sel ? ' on' : ''), onclick: function () { sel = n; drawPicks(); } }, h('span', { class: 'bl-chk' }), h('b', null, blAsk(D, n)))); });
+    if (st.pending.length) {
+      var dots = h('span', { class: 'bl-dots3' }, h('i'), h('i'), h('i'));
+      var wait = h('div', { class: 'bl-wait' }, blCore(110, 'busy'), h('div', { class: 'bl-big warn' }, '正在突破封鎖', dots),
+        h('div', { class: 'bl-note' }, '變異 AI 正在攔截通訊。' + (D.aiName || 'AI 母體') + '正在想辦法把線索送過來，請稍候。'));
+      host.fx.glitch(wait.querySelector('.bl-big'), true);
+      box.appendChild(wait);
+    } else {
+      box.appendChild(h('div', { class: 'bl-hhead' }, blCore(64), h('div', { class: 'bl-note' }, '還可以求救 ' + st.helpLeft + ' 次。每次求救，我會冒著被發現的風險傳一段線索給你們。')));
+      var btn = h('button', { class: 'btn primary bl-wide', onclick: function () {
+        if (!st.helpLeft) return bad('求救次數已用完');
+        btn.disabled = true;
+        push({ ev: 'req', rid: host.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) });
+        host.fx.buzz(60); show('help');
+      } }, '呼叫 ' + (D.aiName || 'AI 母體'));
+      btn.disabled = !st.helpLeft || !!st.escaped;
+      box.appendChild(btn);
     }
-    drawPicks();
-    box.appendChild(picks); box.appendChild(btn); box.appendChild(talk);
-    st.helps.slice().reverse().forEach(function (x) { talk.appendChild(h('div', { class: 'bl-hmsg' }, h('div', { class: 'bl-dim small' }, blHm(x.at) + '　第 ' + x.n + ' 題「' + blStepName(D, x.n) + '」'), h('div', null, hintText(x.n, x.tier)))); });
-    function ask() {
-      if (!st.helpLeft) return bad('求救次數已用完');
-      var n = sel; if (!n) return;
-      var tier = st.helps.filter(function (x) { return x.n === n; }).length + 1;
-      btn.disabled = true;
-      var m = h('div', { class: 'bl-hmsg new' }, h('div', { class: 'bl-dim small' }, '連線中……訊號不穩'), h('div', { class: 'bl-ht' }));
-      talk.insertBefore(m, talk.firstChild);
-      host.fx.glitch(m, true);
-      setTimeout(function () {
-        host.fx.glitch(m, false);
-        push({ ev: 'help', n: n, tier: tier });
-        hn.textContent = '還可以求救 ' + st.helpLeft + ' 次。每次求救，我會冒著被發現的風險傳一段線索給你們。';
-        m.firstChild.textContent = blHm(host.now()) + '　第 ' + n + ' 題「' + blStepName(D, n) + '」';
-        host.fx.typewriter(m.lastChild, hintText(n, tier), 40).then(function () { if (st.helpChoices.indexOf(sel) < 0) sel = st.helpChoices[0] || 0; drawPicks(); });
-        host.fx.buzz([60, 40, 60]);
-      }, 1600);
-    }
+    box.appendChild(talk);
+    st.helps.slice().reverse().forEach(function (x) { talk.appendChild(h('div', { class: 'bl-hmsg' }, h('div', { class: 'bl-dim small' }, blHm(x.at) + '　' + (D.aiName || 'AI 母體') + ' 傳來線索'), h('div', null, x.text || hintText(x.n, x.tier)))); });
   }
   function hintText(n, tier) {
     var s = D.steps.filter(function (x) { return Number(x.n) === n; })[0], hs = s ? blArr(s.hints) : [];
@@ -520,18 +505,20 @@ function blPlayer(el, host, D) {
       // 伺服器的＋自己還沒送到的（用自己的 at 比對）
       var seen = {}; srv.forEach(function (x) { if (x.d) seen[x.d.at + '|' + x.d.ev] = 1; });
       var mine = items.filter(function (x) { return x.d && !seen[x.d.at + '|' + x.d.ev] && host.now() - x.t < 10 * 60000; });
-      var before = JSON.stringify([st.awake, !!st.spec, st.iso, st.escaped, Object.keys(st.dec).length > 0, st.helpLeft]);
+      var before = JSON.stringify([st.awake, !!st.spec, st.iso, st.escaped, Object.keys(st.dec).length > 0, st.helpLeft, st.pending.length]), nHelp = st.helps.length;
       items = srv.concat(mine); host.save('items', items.slice(-300));
       st = blState(host, D, items);
-      var after = JSON.stringify([st.awake, !!st.spec, st.iso, st.escaped, Object.keys(st.dec).length > 0, st.helpLeft]);
+      var after = JSON.stringify([st.awake, !!st.spec, st.iso, st.escaped, Object.keys(st.dec).length > 0, st.helpLeft, st.pending.length]);
+      if (st.helps.length > nHelp) { host.fx.banner('收到 ' + (D.aiName || 'AI 母體') + ' 的線索'); host.fx.buzz([80, 60, 80]); if (host.fx.sound) host.fx.sound('ok'); if (page !== 'help') { show('help'); return; } }
       if (st.escaped && !ended) { host.fx.confetti({ colors: ['#9ed8ff', '#ffffff', '#4aa8ff'] }); show('home'); return; }
-      if (before !== after && (page === 'home' || page === 'awake' || page === 'iso')) show(page);
+      if (before !== after && (page === 'home' || page === 'awake' || page === 'iso' || page === 'help')) show(page);
     }, function () {});
   }
 
   if (host.load('booted', 0) || st.start) show('home'); else boot();
   tick(); host.every(1000, tick);
   host.every(8000 + Math.floor(Math.random() * 3000), refresh, { now: true });
+  host.every(4000, function () { if (st.pending.length) refresh(); });   // 等關主回應時更新快一點
   window.addEventListener('online', function () { setTimeout(refresh, 1500); });
 }
 
@@ -544,6 +531,8 @@ function blMaster(el, host, D) {
       h('a', { class: 'btn sm', href: host.link({ view: 'lock' }) }, '電子鎖'),
       h('a', { class: 'btn sm', href: host.link({ view: 'print' }), target: '_blank', rel: 'noopener' }, '列印標籤與光譜'),
       h('button', { class: 'btn sm', onclick: answers }, '答案總表'))));
+  var reqCard = h('div', { class: 'card bl-m bl-reqs', style: { display: 'none' } }), seenReq = {};
+  el.appendChild(reqCard);
   var startBtn = h('button', { class: 'btn sm', onclick: function () { send({ ev: 'start' }, '開始計時'); } }, '開始計時');
   el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'bl-sec' }, '小隊'), pick, info,
     h('div', { class: 'bl-sec' }, '進度打勾'), steps,
@@ -554,9 +543,9 @@ function blMaster(el, host, D) {
   el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('div', { class: 'bl-sec' }, '各隊總覽'), rf), board));
   host.qr(h('div'), 'x', 40);
 
-  function send(d, label) {
+  function send(d, label, sqTo) {
     d.at = host.now();
-    var sq = sqSel;
+    var sq = sqTo || sqSel;
     host.submit(blTeamCh(host, sq), d).catch(function () {});
     (data[sq] = data[sq] || []).push({ t: d.at, d: d, c: 'w', local: true });
     host.toast('第 ' + sq + ' 隊：' + label);
@@ -589,8 +578,58 @@ function blMaster(el, host, D) {
         h('span', { class: 'bl-chk' }), h('b', null, k + '. ' + blStepName(D, k)),
         h('span', { class: 'small bl-dim' }, man ? blHm(man) + ' 關主打勾' : au ? blHm(au) + ' 系統偵測' : late ? (late.t || late) : '')));
     })(n);
-    drawBoard();
+    drawBoard(); drawReqs();
   }
+  /** 求救請求：所有小隊等待中的，最上面一張卡；新的一進來就震動提醒 */
+  function drawReqs() {
+    blClear(reqCard);
+    var list = [], now = host.now(), fresh = false;
+    for (var n = 1; n <= nSq; n++) stOf(String(n)).pending.forEach(function (r) { list.push({ sq: String(n), r: r }); if (!seenReq[r.rid]) { seenReq[r.rid] = 1; fresh = true; } });
+    reqCard.style.display = list.length ? '' : 'none';
+    if (!list.length) return;
+    if (fresh) { host.toast('有小隊請求支援'); host.fx.buzz([120, 80, 120]); if (host.fx.sound) host.fx.sound('buzz'); }
+    reqCard.appendChild(h('div', { class: 'bl-sec' }, '求救請求（' + list.length + '）'));
+    list.sort(function (a, b) { return a.r.at - b.r.at; }).forEach(function (x) {
+      reqCard.appendChild(h('div', { class: 'bl-req' }, h('b', null, '第 ' + x.sq + ' 隊'), h('span', { class: 'small bl-dim grow' }, '等了 ' + blClock(now - x.r.at)),
+        h('button', { class: 'btn sm primary', onclick: function () { grantModal(x.sq, x.r); } }, '選提示')));
+    });
+  }
+  /** 授予提示：建議目前這一題（下一層），也列出前後題的提示，或自己寫 */
+  function grantModal(sq, r) {
+    var s = stOf(sq), cur = s.cur || 8, i = BL_CHAIN.indexOf(cur), cand = [];
+    if (i > 0) cand.push(BL_CHAIN[i - 1]);
+    cand.push(cur);
+    if (i >= 0 && i < BL_CHAIN.length - 1) cand.push(BL_CHAIN[i + 1]);
+    if (!s.awake && cand.indexOf(5) < 0) cand.push(5);
+    var given = {}; s.helps.forEach(function (x) { given[x.n + ':' + x.tier] = 1; });
+    var sugTier = Math.min(2, s.helps.filter(function (x) { return x.n === cur; }).length + 1), pick = { n: cur, tier: sugTier };
+    var rows = h('div', { class: 'bl-hopts' }), own = h('textarea', { class: 'input', rows: 2, placeholder: '或自己寫一段提示（會用這段）' });
+    function draw() {
+      blClear(rows);
+      cand.forEach(function (n) {
+        var st0 = D.steps.filter(function (x) { return Number(x.n) === n; })[0] || { hints: [] };
+        rows.appendChild(h('div', { class: 'bl-hstep' }, n + '. ' + blStepName(D, n) + (n === cur ? '（推估目前在這題）' : s.done[n] ? '（已完成）' : '')));
+        blArr(st0.hints).forEach(function (t, j) {
+          var on = pick.n === n && pick.tier === j + 1, tags = [];
+          if (n === cur && j + 1 === sugTier) tags.push('建議');
+          if (given[n + ':' + (j + 1)]) tags.push('給過');
+          rows.appendChild(h('button', { class: 'bl-hopt' + (on ? ' on' : ''), onclick: function () { pick = { n: n, tier: j + 1 }; draw(); } },
+            h('span', { class: 'bl-chk' }), h('span', { class: 'grow' }, (j ? '做法：' : '方向：') + t), tags.length ? h('em', null, tags.join('・')) : null));
+        });
+      });
+    }
+    draw();
+    host.modal({ title: '第 ' + sq + ' 隊請求支援', wide: true, body: h('div', { class: 'col', style: { gap: '8px' } },
+      h('div', { class: 'small bl-dim' }, '進度：' + (s.cur ? '推估在第 ' + s.cur + ' 題' : '8 題都完成，差大門') + '　求救剩 ' + s.helpLeft + ' 次（這次已算進去）'), rows, own),
+      actions: [
+        { text: '退回（不扣次數）', onClick: function () { send({ ev: 'decline', rid: r.rid }, '已退回求救', sq); } },
+        { text: '送出提示', cls: 'primary', onClick: function () {
+          var t = String(own.value || '').trim();
+          send({ ev: 'hint', rid: r.rid, n: pick.n, tier: pick.tier, text: t || hintText(pick.n, pick.tier) }, '已送出提示', sq);
+        } }
+      ] });
+  }
+  function hintText(n, tier) { var x = D.steps.filter(function (y) { return Number(y.n) === n; })[0], hs = x ? blArr(x.hints) : []; return hs[Math.min(hs.length, tier) - 1] || ''; }
   function drawBoard() {
     blClear(board);
     var now = host.now();
@@ -598,7 +637,7 @@ function blMaster(el, host, D) {
       var s = stOf(String(n)), k = 0; for (var j = 1; j <= 8; j++) if (s.done[j]) k++;
       board.appendChild(h('div', { class: 'bl-brow' }, h('b', { class: 'bl-bsq' }, '第 ' + n + ' 隊'),
         h('span', { class: 'bl-dots' }, [1, 2, 3, 4, 5, 6, 7, 8].map(function (j) { return h('i', { class: s.done[j] ? 'on' : '' }); })),
-        h('span', { class: 'small bl-dim grow' }, s.escaped ? blHm(s.escaped) + ' 逃出' : !s.start ? '未開始' : k + '/8・' + blClock(s.start + D.minutes * 60000 - now) + (s.helps.length ? '・求救 ' + s.helps.length : ''))));
+        h('span', { class: 'small bl-dim grow' }, s.escaped ? blHm(s.escaped) + ' 逃出' : !s.start ? '未開始' : k + '/8・' + blClock(s.start + D.minutes * 60000 - now) + (s.helps.length ? '・求救 ' + s.helps.length : '') + (s.pending.length ? '・等待提示' : ''))));
     }
   }
   function load() {
@@ -620,7 +659,7 @@ function blMaster(el, host, D) {
     });
   }
   draw();
-  host.every(15000, load, { now: true });
+  host.every(8000, load, { now: true });
 }
 
 /* ---------------- 電子鎖（關主平板） ---------------- */
@@ -646,9 +685,15 @@ function blLock(el, host, D) {
     try { history.pushState({ bl: 1 }, '', location.href); } catch (e) {}
     window.addEventListener('popstate', function () { try { history.pushState({ bl: 1 }, '', location.href); } catch (e) {} });
     var disp = h('div', { class: 'bl-ldisp' }), msg = h('div', { class: 'bl-lmsg' }), pad = h('div', { class: 'bl-pad' });
-    var exit = h('div', { class: 'bl-exit' });
-    var root = h('div', { class: 'bl-lock' }, exit, h('div', { class: 'bl-lframe' }, h('i', { class: 'c1' }), h('i', { class: 'c2' }), h('i', { class: 'c3' }), h('i', { class: 'c4' }),
-      h('div', { class: 'bl-lname' }, l.name + '　第 ' + sqN + ' 隊'), h('div', { class: 'bl-lring' }, h('div', { class: 'bl-lstat' }, host.icon('lock', 40))), msg, h('div', { class: 'bl-ldbox' }, disp), pad));
+    var exit = h('div', { class: 'bl-exit' }), noise = h('div', { class: 'bl-lnoise' });
+    // 兩種外觀：隔間＝樣本安全櫃（cabinet），大門＝防護大門（gate）；lock.skin 可指定
+    var skin = l.skin || (String(l.code) === 'auto' || l.type === 'greek' ? 'gate' : 'cabinet');
+    var sub = skin === 'gate' ? 'MAIN GATE　主出入口防護門' : 'SPECIMEN CABINET　樣本隔間安全櫃';
+    var lname = h('div', { class: 'bl-lname' }, l.name + '　第 ' + sqN + ' 隊'), lsub = h('div', { class: 'bl-lsub' }, sub);
+    var root = h('div', { class: 'bl-lock skin-' + skin }, noise, exit, h('div', { class: 'bl-lframe' }, h('i', { class: 'c1' }), h('i', { class: 'c2' }), h('i', { class: 'c3' }), h('i', { class: 'c4' }),
+      skin === 'gate' ? h('div', { class: 'bl-hazard' }) : null,
+      lsub, lname, h('div', { class: 'bl-lring' }, h('div', { class: 'bl-lstat' }, host.icon('lock', 40))), msg, h('div', { class: 'bl-ldbox' }, disp), pad,
+      skin === 'gate' ? h('div', { class: 'bl-hazard' }) : null));
     el.appendChild(root);
     var holdT = 0;
     exit.addEventListener('pointerdown', function () { holdT = setTimeout(askExit, 2000); });
@@ -674,18 +719,40 @@ function blLock(el, host, D) {
       if (l.type === 'alpha') pad.classList.add('alpha');
       keys.forEach(function (k) {
         pad.appendChild(h('button', { class: 'bl-key' + (k.length > 1 ? ' fn' : '') + (k === '確認' ? ' ok' : ''), onclick: function () {
+          if (blocked()) { host.fx.shake(root); host.fx.buzz(80); return; }
           if (root.classList.contains('bad')) { root.classList.remove('bad'); drawState(); } if (k === '清除') val = ''; else if (k === '確認') return tryOpen(); else if (Array.from(val).length < 12) val += k;
           drawDisp();
-        } }, k));
+        }, 'data-k': k }, k));
       });
     }
     function blocked() { return (l.awaken && !st.awake) ? '保護鎖定' : (l.isolate && !st.iso) ? '保護鎖定：尚未完成管制' : ''; }
-    function drawDisp() { if (!text) disp.textContent = val ? (l.type === 'digits' || !l.type ? val.replace(/./g, '●') : Array.from(val).join(' ')) : '— — — —'; }
+    // 沒輸入時只顯示「輸入密碼」，不透露密碼有幾個字
+    function drawDisp() { if (text) return; disp.classList.toggle('empty', !val); disp.textContent = val ? (l.type === 'digits' || !l.type ? val.replace(/./g, '●') : Array.from(val).join(' ')) : '輸入密碼'; }
+    /** 保護鎖定＝被入侵：紅色、亂碼跑動、按鍵變亂碼 */
+    var gl = 0, GL = '#%&@?!<>/\\|=+*~^ΞΣΔ▒░▓■01';
+    function garble(n) { var o = ''; for (var i = 0; i < n; i++) o += GL[Math.floor(Math.random() * GL.length)]; return o; }
+    function hacked(on) {
+      if (on && !gl) {
+        gl = setInterval(function () {
+          root.querySelectorAll('.bl-key').forEach(function (b) { if (Math.random() < 0.5) b.textContent = garble(b.getAttribute('data-k').length > 1 ? 2 : 1); });
+          lname.textContent = Math.random() < 0.3 ? garble(8) : l.name + '　第 ' + sqN + ' 隊';
+          disp.textContent = garble(6);
+          var line = ''; for (var i = 0; i < 4; i++) line += garble(18) + '  ERR 0x' + Math.floor(Math.random() * 4096).toString(16).toUpperCase() + '  ';
+          noise.textContent = (line + '\n' + noise.textContent).slice(0, 3000);
+        }, 140);
+        host.fx.glitch(msg, true);
+      } else if (!on && gl) {
+        clearInterval(gl); gl = 0; host.fx.glitch(msg, false); noise.textContent = '';
+        root.querySelectorAll('.bl-key').forEach(function (b) { b.textContent = b.getAttribute('data-k'); });
+        lname.textContent = l.name + '　第 ' + sqN + ' 隊'; drawDisp();
+      }
+    }
     function drawState() {
       root.classList.toggle('open', !!st.locks[l.id]);
       var b = blocked();
       root.classList.toggle('guard', !st.locks[l.id] && !!b);
-      if (!root.classList.contains('bad') || st.locks[l.id] || b) { root.classList.remove('bad'); msg.textContent = st.locks[l.id] ? '已開鎖' : b || '請輸入密碼'; }
+      hacked(!st.locks[l.id] && !!b);
+      if (!root.classList.contains('bad') || st.locks[l.id] || b) { root.classList.remove('bad'); msg.textContent = st.locks[l.id] ? '已開鎖' : b ? '系統遭入侵・' + b : '請輸入密碼'; }
       blClear(root.querySelector('.bl-lstat')).appendChild(host.icon(st.locks[l.id] ? 'check' : b ? 'shield' : 'lock', 40));
     }
     function tryOpen() {
