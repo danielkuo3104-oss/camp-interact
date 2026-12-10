@@ -325,7 +325,7 @@ function hdShow(el, host, D) {
   }
   clear(tools);
   tools.appendChild(formBox); hdForm(host, D, H, formBox, true);
-  tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } }, '⛶ 全螢幕'));
+  tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } }, '全螢幕'));
   var sb = tools.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { sound = !sound; host.save('sound', sound); sb.textContent = sound ? '聲音' : '靜音'; } }, sound ? '聲音' : '靜音'));
   update(); setInterval(update, 1000);
 }

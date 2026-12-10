@@ -99,13 +99,13 @@ var PkgAdmin = (function () {
         LK.auto = R.pkg;
         A.op('pkglock.take', { data: { pkg: R.pkg, tab: pageTab() } }).then(function (r) { LK.mine = true; LK.other = false; R.lock = r.lock; reload(); }, function () {});
       }
-      el.appendChild(h('span', { class: 'grow' }, self ? '🔒 你在另一個分頁正在編輯這份資料，這個分頁先只能查看。' : '🔒 ' + L.name + ' 正在編輯這份資料（' + fmt(L.active) + ' 有動作）。你現在只能查看；對方離開這個畫面或閒置 30 分鐘後就能編輯。'));
+      el.appendChild(h('span', { class: 'grow' }, icon('lock', 16), ' ', self ? '你在另一個分頁正在編輯這份資料，這個分頁先只能查看。' : L.name + ' 正在編輯這份資料（' + fmt(L.active) + ' 有動作）。你現在只能查看；對方離開這個畫面或閒置 30 分鐘後就能編輯。'));
       if (R.canEditReal && (self || R.isAdmin)) el.appendChild(h('button', { class: 'btn sm', onclick: function (e) {
         var go = function () { busy(e.target, function () { return A.op('pkglock.take', { data: { pkg: R.pkg, tab: pageTab() } }); }).then(function (r) { LK.mine = true; LK.other = false; R.lock = r.lock; toast('已改由你編輯'); reload(); }, function () {}); };
         if (self) go(); else confirmBox('強制接手', L.name + ' 還沒儲存的內容會留在對方畫面上，對方之後要重新整理再改。確定要接手嗎？', '接手').then(function (ok) { if (ok) go(); });
       } }, self ? '改在這個分頁編輯' : '強制接手'));
     } else if (LK.mine) {
-      el.appendChild(h('span', { class: 'grow' }, '✏️ 你正在編輯這份資料，其他人這段時間只能查看。'));
+      el.appendChild(h('span', { class: 'grow' }, icon('pencil', 16), ' 你正在編輯這份資料，其他人這段時間只能查看。'));
       el.appendChild(h('button', { class: 'btn sm', onclick: function () {
         if (dirtyAny()) { toast('還有沒儲存的改動（橘色框），先儲存再結束', true); return; }
         lockRelease(); lockBar(); toast('已結束編輯，其他人現在可以編輯');
@@ -251,7 +251,7 @@ var PkgAdmin = (function () {
     var m = clear(M), tabs = TABS[R.pkg] || [['config', '設定']];
     var tab = TAB && tabs.some(function (t) { return t[0] === TAB; }) ? TAB : tabs[0][0];
     R.canEdit = R.canEditReal && !LK.other;
-    A.title(m, R.name, 'v' + R.version + (R.maintenance ? '　🔧 維護中：' + (R.reason || '') : ''), h('a', { class: 'btn sm', href: '#packages' }, 'Package 管理'));
+    A.title(m, R.name, 'v' + R.version + (R.maintenance ? '　維護中：' + (R.reason || '') : ''), h('a', { class: 'btn sm', href: '#packages' }, 'Package 管理'));
     if (!R.canEditReal) m.appendChild(h('div', { class: 'recall-banner', style: { marginBottom: '12px' } }, '你只能查看這個 Package，沒有編輯權限。'));
     m.appendChild(h('div', { id: 'pkgLock', class: 'pkg-lock hidden' }));
     if (R.maintenance) m.appendChild(h('div', { class: 'fb-notice', style: { marginBottom: '12px' } }, '模組維護中：暫停寫入（緊急應變的切結書仍可送出）。到「Package 管理」解除維護。'));
@@ -271,7 +271,7 @@ var PkgAdmin = (function () {
   function syncBar() {
     var I = A.info, linked = I.regUrl && I.regPrefix && I.secretSet, demo = !!R.config.demoMode;
     if (demo) return h('div', { class: 'card row wrap', style: { padding: '10px 14px', marginBottom: '12px', background: 'var(--info-soft)' } },
-      h('span', { class: 'grow' }, h('b', null, '🧪 正在用測試資料'), '　工作人員、學員、小隊、房間是虛擬的，不和報名後台同步（每小時同步也會跳過）。可以放心試排程、分工、跑關。'),
+      h('span', { class: 'grow' }, h('b', null, iconText('flask', '正在用測試資料')), '　工作人員、學員、小隊、房間是虛擬的，不和報名後台同步（每小時同步也會跳過）。可以放心試排程、分工、跑關。'),
       R.canEdit ? h('button', { class: 'btn', onclick: function (e) {
         confirmBox('改回報名後台名單', '會刪掉測試資料（虛擬的工作人員、學員、小隊、房間；工作分配裡的虛擬人員也會拿掉），之後恢復和報名後台同步。你自己新增的資料不會動。', '刪掉測試資料').then(function (ok) {
           if (!ok) return;
@@ -533,7 +533,7 @@ var PkgAdmin = (function () {
       var bad = o.validate ? list.map(function (x) { return x.op !== o.delOp ? o.validate(x.data, x.op) : ''; }).filter(String) : [];
       if (bad.length) { toast(bad[0], true); return Promise.resolve(); }
       return queueSave(list, rows, {
-        onStart: function (n) { upMsg.textContent = '⏳ 上傳中 ' + n + ' 列…（斜線底色的列傳完前先不要改）'; },
+        onStart: function (n) { upMsg.textContent = '上傳中 ' + n + ' 列…（斜線底色的列傳完前先不要改）'; },
         onEnd: function () { upMsg.textContent = ''; G.changed(); },
         done: function (x) { upMsg.textContent = '✓ 已存 ' + x.saved + ' 列'; setTimeout(function () { if (upMsg.textContent.charAt(0) === '✓') upMsg.textContent = ''; }, 3000); if (o.done) o.done(x, G); }
       });
@@ -965,7 +965,7 @@ var PkgAdmin = (function () {
                   .then(function () { return sched(function () { return A.op('pkg.data', { action: 'delete', target: { pkg: 'schedule', op: 'activity.delete' }, data: { id: sa.id } }); }); })
                   .then(function (w) { toast('已刪除活動「' + k + '」' + w); return reload(); });
               } }] });
-            } }, '🗑 刪除'));
+            } }, iconText('trash', '刪除')));
         },
         // Enter 在下面插入一列：同一個活動、工作、日期、人數，詳細工作自動接下一關（第一關 → 第二關、第 1 關 → 第 2 關）
         enterInsert: true,
@@ -1415,8 +1415,8 @@ var PkgAdmin = (function () {
               if (par) { x.r.tr.classList.add('g-child'); cell.appendChild(h('span', { class: 'tag info' }, '⤷ 在「' + (par.v.name || '?') + '」期間')); }
               if (kids) cell.appendChild(h('span', { class: 'small muted' }, ' 期間內有 ' + kids + ' 項'));
               if (same.length) { x.col = x.col || same.map(function (y) { return y.col; }).filter(Boolean)[0] || OVC[color++ % OVC.length]; same.forEach(function (y) { y.col = y.col || x.col; }); x.r.tr.classList.add('g-ov'); x.r.tr.style.setProperty('--ov', x.col); cell.appendChild(h('span', { class: 'tag', style: { background: 'transparent', color: x.col, border: '1px solid ' + x.col } }, '並行')); }
-              if (cross.length) cell.appendChild(h('span', { class: 'g-warn', style: { display: 'block' } }, '⚠ 和「' + cross.map(function (y) { return y.v.name; }).join('、') + '」時間交錯'));
-              if (clash.length) cell.appendChild(h('span', { class: 'g-warn', style: { display: 'block' } }, '⚠ ' + clash.map(function (p) { return wn[p] || '?'; }).join('、') + ' 同時有別的'));
+              if (cross.length) cell.appendChild(h('span', { class: 'g-warn', style: { display: 'block' } }, icon('sos', 12), ' 和「' + cross.map(function (y) { return y.v.name; }).join('、') + '」時間交錯'));
+              if (clash.length) cell.appendChild(h('span', { class: 'g-warn', style: { display: 'block' } }, icon('sos', 12), ' ' + clash.map(function (p) { return wn[p] || '?'; }).join('、') + ' 同時有別的'));
             });
           });
         },
@@ -1482,7 +1482,7 @@ var PkgAdmin = (function () {
       var G = grid(box, [
         { k: 'name', label: '活動／課程', w: '180px' },
         { k: 'pub', label: '學員看得到', type: 'switch', w: '100px' },
-        { k: 'scored', label: '🏆 計分', type: 'switch', w: '80px', hint: '打開＝團隊計分自動有這個活動的 Game（連了會計分的遊戲時預設打開）' },
+        { k: 'scored', label: '計分', type: 'switch', w: '80px', hint: '打開＝團隊計分自動有這個活動的 Game（連了會計分的遊戲時預設打開）' },
         { k: 'autoAt', label: '自動公開時間', type: 'datetime', w: '200px' }
       ].concat(rhs.map(function (x) { return { k: 'rh:' + x.id, label: x.name + '時開放（' + x.start.slice(5) + '～' + x.end.slice(5) + '）', type: 'datetime', w: '210px', min: x.start + 'T00:00', max: x.end + 'T23:59' }; })).concat([
         { k: 'summary', label: '簡介（現在主題、活動列表顯示）', w: '320px', multi: true },
@@ -1538,7 +1538,7 @@ var PkgAdmin = (function () {
       var a = acts.filter(function (x) { return x.id === Q.act; })[0] || acts[0];
       box.appendChild(h('div', { class: 'hint', style: { marginBottom: '8px' } }, '學員端「活動列表」每個活動一張卡片，點開看詳細；學員行程連到活動的項目、現在主題也會打開這張卡片。標題和時間固定在最上面，其他元件可以拖曳（⠿）排順序、在封面和點開後之間移動，也可以置左／置中／置右。點右邊預覽裡的元件可以直接跳到那個元件。'));
       box.appendChild(h('div', { class: 'chips', style: { marginBottom: '12px' } }, acts.map(function (x) {
-        return h('a', { class: 'chip' + (x.id === a.id ? ' on' : ''), href: '#data/schedule/cards?act=' + x.id, style: { textDecoration: 'none' } }, (x.data.card ? '🎨 ' : '') + x.data.name);
+        return h('a', { class: 'chip' + (x.id === a.id ? ' on' : ''), href: '#data/schedule/cards?act=' + x.id, style: { textDecoration: 'none' } }, x.data.card ? iconText('image', x.data.name) : x.data.name);
       })));
       // 預覽用的資料：時間、地點看總流程，資源包看學員端連到這個活動的頁面，關卡順序用第一個小隊示範
       var flows = D.flows || [], mainF = flows.filter(function (f) { return f.data.kind === 'main'; })[0] || flows.filter(function (f) { return f.data.kind !== 'rehearsal'; })[0];
@@ -1721,7 +1721,7 @@ var PkgAdmin = (function () {
       }
       function listBox(list, title) {
         var lb = h('div', { class: 'acd-list' });
-        lb.appendChild(h('div', { class: 'acd-pin' }, '📌 ' + (list === 'cover' ? '標題（時間在右下）' : '標題＋時間') + '：固定在最上面'));
+        lb.appendChild(h('div', { class: 'acd-pin' }, icon('pin', 14), ' ' + (list === 'cover' ? '標題（時間在右下）' : '標題＋時間') + '：固定在最上面'));
         C[list].forEach(function (e, i) { lb.appendChild(elRow(list, i)); });
         if (!C[list].length) lb.appendChild(h('div', { class: 'small muted', style: { padding: '6px 8px' } }, '還沒有元件'));
         var at = function (ev) { var rows = [].slice.call(lb.querySelectorAll('.acd-el')); for (var k = 0; k < rows.length; k++) { var r = rows[k].getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2) return k; } return rows.length; };
@@ -1755,7 +1755,7 @@ var PkgAdmin = (function () {
         // 還沒有卡片時先不放進 C（不然一打開就算「有改動」）；打字或新增時才放進去
         var I = C.intro || { title: '', items: [] }, sec = h('div', { class: 'acd-sec acd-intro' }), own = function () { C.intro = I; };
         if (!I.items) I.items = [];
-        sec.appendChild(h('div', { class: 'row' }, h('h3', { class: 'grow' }, '📖 簡介卡片（左右滑）'),
+        sec.appendChild(h('div', { class: 'row' }, h('h3', { class: 'grow' }, iconText('book', '簡介卡片（左右滑）')),
           I.items.length ? h('button', { class: 'btn sm', type: 'button', onclick: function (ev) { Front.openIntro(I, { name: a.data.name }, ev.target); } }, '▶ 預覽') : null));
         sec.appendChild(h('div', { class: 'hint' }, '規則太長時用：一張放一個遊戲或重點，學員點開活動後左右滑著看。活動公開後學員才看得到。'));
         var tt = inp(I.title || '', { placeholder: '這一疊的標題，例如：賭場遊戲規則', maxlength: '30' });
@@ -1900,7 +1900,7 @@ var PkgAdmin = (function () {
           var gm = g.master || {}, mOn = h('input', { type: 'checkbox' }), mPass = inp(gm.pass || '', { placeholder: '不設就不用輸入', maxlength: '20', autocomplete: 'off' });
           mOn.checked = gm.on !== false;
           var masterBox = h('div', { class: 'grid2', style: { marginTop: '8px' } },
-            field('關主登入', h('div', { class: 'row', style: { gap: '8px', minHeight: '38px' } }, mOn, '工作人員端活動卡片顯示「🎯 關主登入」'), '關主從這裡進去產生密鑰、上傳分數'),
+            field('關主登入', h('div', { class: 'row', style: { gap: '8px', minHeight: '38px' } }, mOn, '工作人員端活動卡片顯示「關主登入」'), '關主從這裡進去產生密鑰、上傳分數'),
             field('關主通行碼', mPass, '有設的話，工作人員第一次進關主要輸入（改了要重新輸入）'));
           var save = h('button', { class: 'btn primary' }, '儲存'), links = h('div', { class: 'small muted' });
           var drawFields = function () {
@@ -1908,7 +1908,7 @@ var PkgAdmin = (function () {
             if (!pk.value) return;
             getMan(pk.value).then(function (m) {
               fields.appendChild(h('div', { class: 'small muted' }, (m.summary || '') + '（v' + (m.version || '?') + '）　', h('a', { href: 'games/' + pk.value + '/README.md', target: '_blank', rel: 'noopener' }, '說明')));
-              fields.appendChild(h('div', { class: 'small', style: { color: m.scoring ? 'var(--ok)' : '' } }, m.scoring ? '🏆 這個遊戲會計分：儲存後「團隊計分 → Game 清單」自動有「' + a.data.name + '」，關主過關就進排行榜。' : '這個遊戲不計分（要的話到「活動＆課程」打開「🏆 計分」）。'));
+              fields.appendChild(h('div', { class: 'small', style: { color: m.scoring ? 'var(--ok)' : '' } }, m.scoring ? '這個遊戲會計分：儲存後「團隊計分 → Game 清單」自動有「' + a.data.name + '」，關主過關就進排行榜。' : '這個遊戲不計分（要的話到「活動＆課程」打開「計分」）。'));
               // 預設組合（manifest.presets）：一鍵把這個活動的設定換成整組，例如「2027 清大定向越野」
               if ((m.presets || []).length && R.canEdit) fields.appendChild(h('div', { class: 'row wrap', style: { gap: '6px' } }, h('span', { class: 'small muted' }, '套用預設：'),
                 m.presets.map(function (ps) { return h('button', { class: 'btn sm', type: 'button', title: ps.hint || '', onclick: function () {
@@ -1987,7 +1987,7 @@ var PkgAdmin = (function () {
           // 測試模式：玩法、計分都跟正式一樣，關掉後這次測試的資料全部歸零
           var testing = !!(g.test && g.test.on), testBox = null;
           if (g.pack) {
-            var tb = h('button', { class: 'btn' + (testing ? ' danger' : '') }, testing ? '結束測試並歸零' : '🧪 開始測試模式');
+            var tb = h('button', { class: 'btn' + (testing ? ' danger' : '') }, testing ? '結束測試並歸零' : iconText('flask', '開始測試模式'));
             tb.addEventListener('click', function () {
               var on = !testing;
               confirmBox(on ? '開始測試「' + a.data.name + '」' : '結束測試並歸零',
@@ -2001,7 +2001,7 @@ var PkgAdmin = (function () {
             if (!R.canEdit) tb.disabled = true;
             var studentLink = location.href.replace(/admin\.html.*$/, '') + 'game.html?c=' + encodeURIComponent(A.camp) + '&g=' + g.pack + '&a=' + a.id;
             testBox = h('div', { class: 'game-test' + (testing ? ' on' : '') },
-              h('div', { class: 'row wrap' }, h('div', { class: 'grow' }, h('b', null, testing ? '🧪 測試中（第 ' + g.test.n + ' 次）' : '測試模式'),
+              h('div', { class: 'row wrap' }, h('div', { class: 'grow' }, h('b', null, testing ? iconText('flask', '測試中（第 ' + g.test.n + ' 次）') : '測試模式'),
                 h('div', { class: 'small muted' }, testing ? '跟正式一樣在跑，結束後這次測試的資料全部歸零。' : '開起來試玩，跟正式環境一樣；結束後全部歸零。')), tb),
               testing ? h('div', { class: 'small muted' }, '學員測試連結：', h('code', null, studentLink)) : null);
           }
@@ -2009,7 +2009,7 @@ var PkgAdmin = (function () {
           var arrow = h('span', { class: 'gcard-arrow' }), gCard = h('div', { class: 'card gcard' });
           var setFold = function (f) { if (f) fold[a.id] = 1; else delete fold[a.id]; gCard.classList.toggle('folded', !!f); arrow.textContent = f ? '▸' : '▾'; saveFold(); };
           var gHead = h('div', { class: 'row wrap gcard-hd', role: 'button', tabindex: '0', title: '點一下收合／展開', onclick: function (ev) { if (ev.target.closest('a,button,input,select')) return; setFold(!fold[a.id]); } },
-            arrow, h('h3', { class: 'grow', style: { margin: 0 } }, a.data.name), testing ? h('span', { class: 'tag warn' }, '🧪 測試中') : null, g.pack ? h('span', { class: 'tag ok' }, '🎮 ' + g.pack) : h('span', { class: 'tag' }, '沒有連遊戲'));
+            arrow, h('h3', { class: 'grow', style: { margin: 0 } }, a.data.name), testing ? h('span', { class: 'tag warn' }, iconText('flask', '測試中')) : null, g.pack ? h('span', { class: 'tag ok' }, iconText('play', g.pack)) : h('span', { class: 'tag' }, '沒有連遊戲'));
           gHead.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setFold(!fold[a.id]); } });
           gCard.appendChild(gHead); gCard.appendChild(gBody);
           setFold(!!fold[a.id]);
@@ -2044,7 +2044,7 @@ var PkgAdmin = (function () {
         var fit = its.some(function (it) { var a = mm(it.data.time), b = a + (Number(it.data.dur) || dflt); return a <= s0 && e0 <= b; });
         var it = its[0], a = mm(it.data.time), b = a + (Number(it.data.dur) || dflt);
         box2.appendChild(fit ? h('div', { class: 'small', style: { color: 'var(--ok)' } }, '✓ 在營期流程「' + it.data.name + '」' + toHm(a) + '–' + toHm(b) + ' 的時段內')
-          : h('div', { class: 'fb-notice' }, '⚠ 營期流程「' + it.data.name + '」排 ' + toHm(a) + '–' + toHm(b) + '，這份細流是 ' + toHm(s0) + '–' + toHm(e0) + (e0 > b ? '，會超過 ' + (e0 - b) + ' 分鐘' : '，比流程早開始') + '。'));
+          : h('div', { class: 'fb-notice' }, icon('sos', 14), ' 營期流程「' + it.data.name + '」排 ' + toHm(a) + '–' + toHm(b) + '，這份細流是 ' + toHm(s0) + '–' + toHm(e0) + (e0 > b ? '，會超過 ' + (e0 - b) + ' 分鐘' : '，比流程早開始') + '。'));
         return box2;
       };
       /** 時間表型：每列一個時段，好幾欄；格子打 < 和左邊合併、^ 和上面合併；可以從 Excel 整塊貼上 */
@@ -2391,7 +2391,7 @@ var PkgAdmin = (function () {
     /** 回顧彩蛋：營隊結束後，學員首頁的「現在主題」換成回顧卡（影片、照片、雲端資料夾），每個連結可以各自設出現時間 */
     recap: function (box, D) {
       var rc = D.recap || { on: true, title: '', note: '', links: [] }, rows = (rc.links || []).map(function (x) { return Object.assign({}, x); });
-      var KINDS = [{ value: 'video', label: '🎬 影片' }, { value: 'photo', label: '📷 照片' }, { value: 'folder', label: '📁 雲端資料夾' }, { value: 'link', label: '🔗 其他連結' }];
+      var KINDS = [{ value: 'video', label: '影片' }, { value: 'photo', label: '照片' }, { value: 'folder', label: '雲端資料夾' }, { value: 'link', label: '其他連結' }];
       var dis = { disabled: !R.canEdit };
       var on = h('input', Object.assign({ type: 'checkbox', class: 'sw', checked: rc.on !== false }, dis));
       var title = inp(rc.title, Object.assign({ placeholder: '營隊回顧', maxlength: 30 }, dis)), note = area(rc.note, Object.assign({ rows: 2, maxlength: 300, placeholder: '例如：謝謝大家這幾天的陪伴！回顧影片在這裡～' }, dis));
@@ -2552,7 +2552,7 @@ var PkgAdmin = (function () {
       });
     },
     pending: function (box, D) {
-      if (!D.pending.length) { box.appendChild(h('div', { class: 'card empty' }, '沒有待處理的變更 👍')); return; }
+      if (!D.pending.length) { box.appendChild(h('div', { class: 'card empty' }, '沒有待處理的變更')); return; }
       var rows = D.pending.map(function (p) {
         var ck = h('input', { type: 'checkbox', checked: true }), ch = sel([{ value: 'apply', label: p.type === 'add' ? '加入學員行程' : p.type === 'delete' ? '從學員行程刪除' : '套用' }, { value: 'keep', label: p.type === 'add' ? '不加入' : '維持現狀' }].concat(p.type === 'time' || p.type === 'add' ? [{ value: 'custom', label: '自訂時間' }] : []), 'apply');
         var d = inp(p.date || '', { type: 'date' }), t = inp(p.time || '', { type: 'time' }), cw = h('div', { class: 'row hidden' }, d, t);
@@ -2900,7 +2900,7 @@ var PkgAdmin = (function () {
           files.forEach(function (f, i) {
             var n = inp(f.name, { placeholder: '顯示名稱' }), u = inp(f.url, { placeholder: 'https://' });
             n.oninput = function () { f.name = n.value; }; u.oninput = function () { f.url = u.value; };
-            fl.appendChild(h('div', { class: 'row' }, h('span', null, f.kind === 'pdf' ? '📄' : f.kind === 'slides' ? '📊' : '📎'), h('div', { style: { flex: '1 1 40%' } }, n), h('div', { style: { flex: '1 1 60%' } }, u), h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { files.splice(i, 1); drawFiles(); } }, '✕')));
+            fl.appendChild(h('div', { class: 'row' }, icon(f.kind === 'pdf' ? 'file' : f.kind === 'slides' ? 'chart' : 'link', 18), h('div', { style: { flex: '1 1 40%' } }, n), h('div', { style: { flex: '1 1 60%' } }, u), h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { files.splice(i, 1); drawFiles(); } }, '✕')));
           });
           var pick = h('input', { type: 'file', multiple: true, class: 'hidden', accept: '.pdf,.ppt,.pptx,.key,.doc,.docx,.xls,.xlsx,.zip,image/*' });
           pick.addEventListener('change', function () {
@@ -3038,14 +3038,14 @@ var PkgAdmin = (function () {
         VIEWS.scoreboard._synced = true;
         run('game.syncActs', {}, { action: 'run', msg: false }).then(function (x) { if (x && (x.add || x.rename)) toast('已自動把 ' + (x.add + x.rename) + ' 個計分活動連到團隊計分'); }, function () {});
       }
-      box.appendChild(h('div', { class: 'hint', style: { marginBottom: '8px' } }, '活動有計分時（在「營期流程與活動 → 活動＆課程」打開「🏆 計分」，或連了會計分的遊戲），這裡會自動有那個活動的 Game，不用手動新增。手動新增的 Game 用在沒有活動的計分（例如小隊表演）。'));
+      box.appendChild(h('div', { class: 'hint', style: { marginBottom: '8px' } }, '活動有計分時（在「營期流程與活動 → 活動＆課程」打開「計分」，或連了會計分的遊戲），這裡會自動有那個活動的 Game，不用手動新增。手動新增的 Game 用在沒有活動的計分（例如小隊表演）。'));
       box.appendChild(bar(addBtn('新增 Game', function () { edit(); }), R.canEdit ? h('button', { class: 'btn sm', onclick: function (e) {
         busy(e.target, function () { return run('game.syncActs', {}, { action: 'run', msg: false }); }).then(function (x) { if (x) toast(x.add || x.rename || x.drop ? '新增 ' + x.add + '、改名 ' + x.rename + '、拿掉 ' + x.drop : '計分活動都已經連好了'); }, function () {});
-      } }, '🔗 從活動同步') : null));
+      } }, iconText('link', '從活動同步')) : null));
       box.appendChild(table(['Game', '來源', '發布方式', '已收到', '狀態', ''], D.games.map(function (g) {
         var n = D.results.filter(function (r) { return r.data.game === g.id; }).length, ok = D.board.released[g.id];
         var ac = g.data.act ? acts[g.data.act] : null;
-        var src = g.data.act ? h('span', { class: 'tag ' + (ac ? 'info' : '') }, ac ? '🔗 ' + (g.data.test ? '測試・' : '') + ac.name + (ac.pack ? '（🎮 ' + ac.pack + '）' : '') : '活動已刪除') : h('span', { class: 'small muted' }, '手動');
+        var src = g.data.act ? h('span', { class: 'tag ' + (ac ? 'info' : '') }, ac ? iconText('link', (g.data.test ? '測試・' : '') + ac.name + (ac.pack ? '（' + ac.pack + '）' : '')) : '活動已刪除') : h('span', { class: 'small muted' }, '手動');
         return h('tr', null, h('td', null, h('b', null, g.data.name)), h('td', null, src), h('td', null, REL[g.data.release]), h('td', null, n + '／' + D.teams.length + ' 隊'),
           h('td', null, ok ? h('span', { class: 'tag ok' }, '已發布') : h('span', { class: 'tag' }, '未發布'), canPub && R.canEdit ? h('button', { class: 'btn sm', style: { marginLeft: '6px' }, onclick: function (e) {
             busy(e.target, function () { return run('game.publish', { id: g.id, published: !g.data.published }, { msg: g.data.published ? '已收回' : '已發布' }); }).catch(function () {});

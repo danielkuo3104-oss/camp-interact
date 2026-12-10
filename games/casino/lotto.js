@@ -261,22 +261,22 @@ CS.lottoPanel = function (box, host, D) {
     var sig = JSON.stringify([c, items.length, pays.length, pr && pr.done, pr && pr.k]);
     if (!force && sig === last) return; last = sig;
     clear(ctrl);
-    ctrl.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '🎱 樂透・第 ' + c.round + ' 期'), h('span', { class: 'cs-phase ' + c.phase }, dr ? (pr.done ? '已開獎' : '開獎中') : CS_LT_PHASE[c.phase])));
+    ctrl.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, CS.it(host, 'ticket', '樂透・第 ' + c.round + ' 期')), h('span', { class: 'cs-phase ' + c.phase }, dr ? (pr.done ? '已開獎' : '開獎中') : CS_LT_PHASE[c.phase])));
     ctrl.appendChild(h('div', { class: 'cs-kpis' }, h('div', { class: 'cs-kpi big' }, h('div', { class: 'small' }, '有效的券'), h('b', null, String(T.tickets.length))),
       T.late ? h('div', { class: 'cs-kpi' }, h('div', { class: 'small' }, '截止後才送到'), h('b', null, String(T.late))) : null, T.over ? h('div', { class: 'cs-kpi' }, h('div', { class: 'small' }, '超過每人張數'), h('b', null, String(T.over))) : null));
     var row = h('div', { class: 'cs-row wrap' });
-    if (c.phase === 'open') row.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { set({ phase: 'closed', closedAt: host.now() }); } }, '⏸ 截止填券'));
+    if (c.phase === 'open') row.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { set({ phase: 'closed', closedAt: host.now() }); } }, CS.it(host, 'pause', '截止填券')));
     if (c.phase === 'closed') row.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { set({ phase: 'open', closedAt: null }); } }, '▶ 重新開放'));
-    if (c.phase !== 'draw') row.appendChild(h('button', { class: 'btn primary', type: 'button', onclick: askDraw }, '🎲 開獎'));
-    if (c.phase === 'draw') row.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { CS.confirm(host, '開下一期？', '第 ' + (c.round + 1) + ' 期重新開放填券。' + (L.roll && LP.prizes.length && !T.jack ? '這期頭獎沒人中，下一期頭獎累積到 ' + csMoney(nextPot(c, T)) + '。' : ''), '開下一期', function () { stage.set({ round: c.round + 1, phase: 'open', closedAt: null, draw: null, pot: nextPot(c, T) }); load(); }); } }, '➡ 下一期'));
-    row.appendChild(h('a', { class: 'btn ghost', href: host.link({ view: 'show', p: 'lotto' }), target: '_blank', rel: 'noopener' }, '📺 開獎投影'));
+    if (c.phase !== 'draw') row.appendChild(h('button', { class: 'btn primary', type: 'button', onclick: askDraw }, CS.it(host, 'dice', '開獎')));
+    if (c.phase === 'draw') row.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { CS.confirm(host, '開下一期？', '第 ' + (c.round + 1) + ' 期重新開放填券。' + (L.roll && LP.prizes.length && !T.jack ? '這期頭獎沒人中，下一期頭獎累積到 ' + csMoney(nextPot(c, T)) + '。' : ''), '開下一期', function () { stage.set({ round: c.round + 1, phase: 'open', closedAt: null, draw: null, pot: nextPot(c, T) }); load(); }); } }, '下一期 →'));
+    row.appendChild(h('a', { class: 'btn ghost', href: host.link({ view: 'show', p: 'lotto' }), target: '_blank', rel: 'noopener' }, CS.it(host, 'screen', '開獎投影')));
     row.appendChild(h('button', { class: 'btn ghost', type: 'button', onclick: load }, '↻'));
     ctrl.appendChild(row);
     ctrl.appendChild(h('div', { class: 'small muted' }, '頭獎 ' + (LP.prizes[0] ? csMoney(LP.prizes[0].amt) + (LP.prizes[0].base ? '（累積）' : '') : '（沒設）') + (L.roll ? '・沒人中下一期加 ' + csMoney(L.roll) : '') + '・每張期望值約 ' + csMoney(Math.round(csLottoEV(LP)))));
     if (dr) ctrl.appendChild(csLottoBalls(host, dr, pr));
     // 紙本代填
     clear(paper);
-    paper.appendChild(h('div', { class: 'cs-t' }, '📝 紙本樂透券代填'));
+    paper.appendChild(h('div', { class: 'cs-t' }, CS.it(host, 'pencil', '紙本樂透券代填')));
     if (c.phase !== 'open') paper.appendChild(h('div', { class: 'small muted' }, '已截止，不能再代填。'));
     else {
       var nm = h('input', { class: 'input', placeholder: '姓名', maxlength: '20' }), nums = h('input', { class: 'input', placeholder: L.zone ? '第一區 ' + L.pick + ' 個＋第二區 1 個，例如 3 8 15 12 5' : L.pick + ' 個號碼，例如 3 8 15 12', inputmode: 'numeric' }), sq = '';
@@ -307,7 +307,7 @@ CS.lottoPanel = function (box, host, D) {
       var s = q.value.trim().toUpperCase();
       T.win.filter(function (t) { return !s || String(t.name).toUpperCase().indexOf(s) >= 0 || t.code.indexOf(s) >= 0; }).forEach(function (t) {
         var pd = paid[t.key];
-        list.appendChild(h('div', { class: 'cs-tx' + (pd ? ' done' : '') }, h('div', { class: 'grow' }, h('b', null, t.name), t.squad ? '（' + csSq(t.squad) + '）' : '', t.paper ? ' 📝' : '', h('div', { class: 'small muted' }, t.prize.name + ' ' + csMoney(t.prize.amt) + '・' + t.n.map(csPad).join(' ') + (t.z ? '＋' + csPad(t.z) : '') + '・兌獎碼 ' + t.code)),
+        list.appendChild(h('div', { class: 'cs-tx' + (pd ? ' done' : '') }, h('div', { class: 'grow' }, h('b', null, t.name), t.squad ? '（' + csSq(t.squad) + '）' : '', t.paper ? '（紙本）' : '', h('div', { class: 'small muted' }, t.prize.name + ' ' + csMoney(t.prize.amt) + '・' + t.n.map(csPad).join(' ') + (t.z ? '＋' + csPad(t.z) : '') + '・兌獎碼 ' + t.code)),
           pd ? h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { host.submit(chP, { k: 'void', ref: pd.d.id }).then(load); } }, '✓ 已兌（取消）')
             : h('button', { class: 'btn sm primary', type: 'button', onclick: function () { host.submit(chP, { k: 'paid', id: csId('lp'), key: t.key, amt: t.prize.amt }).then(load); host.toast(t.name + ' 已兌獎 ' + csMoney(t.prize.amt)); } }, '兌獎')));
       });

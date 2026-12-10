@@ -2,7 +2,7 @@
 
 先讀這份，需要細節再開對應檔案；不要整包重讀。回覆 Daniel 一律繁體中文、簡短、步驟在前。
 
-**Daniel 的設計原則**：給玩家／學員看的畫面（前台、遊戲手機畫面、投影、紙本單、活動簡介卡片）不要一直用表情符號，標題、按鈕、提示用文字就好；配色跟整體風格一致，不要另外加突兀的顏色。管理端／關主後台不限。需要圖示時用 `core.js icon(name)`（線條 SVG，`ICON_PATHS`）。
+**Daniel 的設計原則**：給玩家／學員看的畫面（前台、遊戲手機畫面、投影、紙本單、活動簡介卡片）不要一直用表情符號，標題、按鈕、提示用文字就好；配色跟整體風格一致，不要另外加突兀的顏色。管理端／關主後台不限。需要圖示時用 `core.js icon(name)`（線條 SVG，`ICON_PATHS`）。管理端／關主端也統一用線條圖示：圖示＋文字用 `iconText(name, 文字)`；賭場包用 `CS.it(host, name, 文字)`。
 
 ## 程式放在哪
 
@@ -50,7 +50,7 @@
 | `assets/staff.js` | 編輯者頁面共用（登入狀態等） |
 | `assets/richtext.js` | 格式文字 `RT`（和報名系統信件編輯器同語法） |
 | `game.html?c=&g=&a=&s=` + `assets/game.js` | 遊戲載入頁：提供 `host`、下載資源包到 Cache Storage（`ia-game-<id>`）、測試模式、關主通行碼、QR 掃描 |
-| `bench.html?c=` + `assets/bench.js` | 遊戲測試台（編輯者用）：一頁用 iframe 同時開關主、玩家 1～3 位（可選小隊）、投影。選資源包會自動建立活動「🧪 測試台：包名」、連上、開測試模式；玩家格網址 `as=player&vp=p1&sq=1&dev=p1`，用後端虛擬玩家身分（`Sync.gs gameAs_`，cid `v` 開頭），資料和關主同一個範圍 |
+| `bench.html?c=` + `assets/bench.js` | 遊戲測試台（編輯者用）：一頁用 iframe 同時開關主、玩家 1～3 位（可選小隊）、投影。選資源包會自動建立活動「測試台：包名」（舊的「🧪 測試台：」也認得）、連上、開測試模式；玩家格網址 `as=player&vp=p1&sq=1&dev=p1`，用後端虛擬玩家身分（`Sync.gs gameAs_`，cid `v` 開頭），資料和關主同一個範圍 |
 | `assets/config.js` | 後端 API 網址（不要改） |
 | `assets/login.js`、`assets/admin-boot.js`、`assets/camps-boot.js` | 原本寫在 index／admin／camps.html 裡的程式（搬出來才能用內容安全政策） |
 | `sw.js` | 離線打開：快取 `ia-shell-vN`（SHELL 清單＋jsQR CDN）；網路優先、斷網用快取；不管 API 與 `games/` |
@@ -95,7 +95,7 @@
 - 2027 測試包：`labescape`（密室級聯封鎖）、`factions`（雙陣營 RPG）、`horserace`（賭馬，不計分）。新遊戲優先用 `host.key`／`host.scoreSafe`／`host.fx`／`host.every`（host.api 2）。
 - 主持人控場包（host.api 3）：`quiz`（搶答問答，計分）、`buzzer`（搶答鈴，計分）、`vote`（即時投票，不計分）。都用 `host.stage(name)`（主持人寫狀態、手機 peek 跟著走，自動備份到收件 `w-名稱`）＋`host.at(伺服器時間, fn)`；統計是全域純函式（`qzTally`／`bzOrder`／`vtTally`），`test/loadtest-games.js` 直接載入。
 - 遊戲頁共用：左下角連線提示 `gameNetPill`（離線／`gameSync.fails>=2`／`host.pending()`）、`GameFx`（fireworks／rain／countdown／float／typewriter／spotlight／sound）、`gameSync` 失敗退避（最多 30 秒）＋`online` 事件馬上補。
-- 計分自動連動：manifest `scoring: true`（或活動「🏆 計分」開關）→ `Pkg_scoreboard.gs sbLinkAct_` 自動建／改名／移除 Game `gx<活動>`（測試 `-tN`）；活動的 save/delete/game/gameTest/reveal 都會呼叫。
+- 計分自動連動：manifest `scoring: true`（或活動「計分」開關）→ `Pkg_scoreboard.gs sbLinkAct_` 自動建／改名／移除 Game `gx<活動>`（測試 `-tN`）；活動的 save/delete/game/gameTest/reveal 都會呼叫。
 - 遊戲頁（game.js）：編輯者有 `ia_token` 就直接用（side `staff`；關主連結＝關主、其他＝試玩，返回鍵回管理端）；有計分的遊戲上方有「🏆 分數」（`gameBoard` 唯讀 API）、`view=board` 投影分數榜；`view=show/board` 右上角工具列（主持人畫面／全螢幕／結束投影）。
 
 ## 測試（在 `/mnt/project-files/camp-interact/` 下跑）

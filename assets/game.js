@@ -500,7 +500,7 @@ function gameShowBar(host) {
     var d = document;
     if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
     else { var r = d.documentElement; (r.requestFullscreen || r.webkitRequestFullscreen || function () {}).call(r); }
-  } }, '⛶ 全螢幕');
+  } }, iconText('expand', '全螢幕'));
   var end = h('button', { class: 'btn sm', type: 'button', onclick: function () {
     try { window.close(); } catch (e) {}
     setTimeout(function () { location.href = main; }, 300);   // 不是用新分頁打開的（關不掉）：回主持人畫面

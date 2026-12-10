@@ -99,10 +99,10 @@ A.badge = function (c) {
   if (bd) {
     bd.classList.toggle('hidden', !(w || u));
     bd.classList.toggle('w', !w);
-    bd.textContent = w ? '⚠' + w : u;
+    clear(bd); if (w) bd.appendChild(iconText('sos', String(w))); else bd.textContent = u;
   }
   var ev = $('#navEvents');
-  if (ev) ev.textContent = '警示與通知' + (w ? '（⚠️' + w + '）' : '');
+  if (ev) ev.textContent = '警示與通知' + (w ? '（' + w + ' 個警示）' : '');
 };
 
 A.navBuild = function () {
@@ -114,8 +114,8 @@ A.navBuild = function () {
   if (A.canSide('worker')) nav.appendChild(h('a', { href: '#edit/worker', 'data-r': 'edit/worker' }, h('span', { class: 'side-dot worker' }), '工作人員端'));
   if (A.isAdmin()) nav.appendChild(item('fx', '動畫管理'));
   var info = A.pool.filter(function (p) { return p.category !== 'activity'; }), act = A.pool.filter(function (p) { return p.category === 'activity'; });
-  if (info.length) { nav.appendChild(h('div', { class: 'grp' }, '資料')); info.forEach(function (p) { nav.appendChild(item('data/' + p.pkg, p.name + (p.maintenance ? ' 🔧' : ''))); }); }
-  if (act.length) { nav.appendChild(h('div', { class: 'grp' }, '活動 Package')); act.forEach(function (p) { nav.appendChild(item('data/' + p.pkg, p.name + (p.maintenance ? ' 🔧' : ''))); }); }
+  if (info.length) { nav.appendChild(h('div', { class: 'grp' }, '資料')); info.forEach(function (p) { nav.appendChild(item('data/' + p.pkg, p.name + (p.maintenance ? '（維護中）' : ''))); }); }
+  if (act.length) { nav.appendChild(h('div', { class: 'grp' }, '活動 Package')); act.forEach(function (p) { nav.appendChild(item('data/' + p.pkg, p.name + (p.maintenance ? '（維護中）' : ''))); }); }
   // 直接打開兩端的頁面（用編輯者身分看目前發布的版本；開新分頁）
   var openSide = function (side) { return A.isAdmin() || (I.allPerms || I.perms || []).indexOf('edit_' + side) >= 0; };
   if (openSide('student') || openSide('worker')) {
@@ -128,7 +128,7 @@ A.navBuild = function () {
   // 遊戲測試台：一頁同時看關主、玩家、投影（會自動建立測試用的活動）
   if (A.pool.some(function (p) { return p.pkg === 'schedule'; })) {
     if (!(openSide('student') || openSide('worker'))) nav.appendChild(h('div', { class: 'grp' }, '打開頁面'));
-    nav.appendChild(h('a', { class: 'nav-open', href: 'bench.html?c=' + encodeURIComponent(A.camp), target: '_blank', title: '一頁同時看關主、玩家、投影畫面，測試每個遊戲資源包', onclick: A.openTab }, '🧪 遊戲測試台 ↗'));
+    nav.appendChild(h('a', { class: 'nav-open', href: 'bench.html?c=' + encodeURIComponent(A.camp), target: '_blank', title: '一頁同時看關主、玩家、投影畫面，測試每個遊戲資源包', onclick: A.openTab }, iconText('flask', '遊戲測試台 ↗')));
   }
   nav.appendChild(h('div', { class: 'grp' }, '管理'));
   nav.appendChild(item('packages', 'Package 管理'));
@@ -136,7 +136,7 @@ A.navBuild = function () {
   nav.appendChild(item('members', '成員與權限'));
   nav.appendChild(item('log', '操作紀錄'));
   if (A.isAdmin()) nav.appendChild(item('settings', '營隊設定與備份'));
-  if (I.isRoot) nav.appendChild(item('eggs', '🥚 隱藏彩蛋'));   // 只有系統終端（Daniel）看得到
+  if (I.isRoot) nav.appendChild(item('eggs', '隱藏彩蛋'));   // 只有系統終端（Daniel）看得到
   A.navMark();
 };
 A.navMark = function () {
@@ -227,8 +227,8 @@ A.views.home = function (m) {
   m.appendChild(ev);
   apiCached('listEvents', [A.camp, true], function (r) {
     clear(stats); clear(ev);
-    stats.appendChild(h('a', { class: 'card', href: '#events', style: { textDecoration: 'none', color: 'inherit' } }, h('b', { style: { color: r.warnings ? 'var(--bad)' : 'var(--ok)' } }, r.warnings), '⚠️ 警示（會阻擋發布）'));
-    stats.appendChild(h('a', { class: 'card', href: '#events', style: { textDecoration: 'none', color: 'inherit' } }, h('b', null, r.reminders), '💡 提醒'));
+    stats.appendChild(h('a', { class: 'card', href: '#events', style: { textDecoration: 'none', color: 'inherit' } }, h('b', { style: { color: r.warnings ? 'var(--bad)' : 'var(--ok)' } }, r.warnings), iconText('sos', '警示（會阻擋發布）')));
+    stats.appendChild(h('a', { class: 'card', href: '#events', style: { textDecoration: 'none', color: 'inherit' } }, h('b', null, r.reminders), iconText('bulb', '提醒')));
     ['student', 'worker'].filter(A.canSide).forEach(function (side) {
       var slot = h('a', { class: 'card', href: '#edit/' + side, style: { textDecoration: 'none', color: 'inherit' } });
       stats.appendChild(slot);
@@ -297,11 +297,11 @@ A.eventRow = function (e, after, hideIgnored) {
       if (row && row.parentNode) { if (st === 'ignore' && hideIgnored) row.remove(); else row.parentNode.replaceChild(nr, row); }
       A.markQ = (A.markQ || Promise.resolve()).then(function () { return A.op('event.mark', { data: { eid: e.eid, state: st } }); }).then(function () { if (A.poll) A.poll(); }, function (er) { e.state = old; toast('「' + e.text.slice(0, 20) + '」沒有改成功：' + (er && er.message || er), true); if (after) after(); });
     }; };
-    if (e.state !== 'pin') acts.appendChild(h('button', { class: 'btn sm ghost', onclick: mark('pin'), title: '釘選（只對自己）' }, '📌'));
+    if (e.state !== 'pin') acts.appendChild(h('button', { class: 'btn sm ghost', onclick: mark('pin'), title: '釘選（只對自己）', 'aria-label': '釘選' }, icon('pin', 16)));
     if (e.state !== 'ignore') acts.appendChild(h('button', { class: 'btn sm ghost', onclick: mark('ignore'), title: '忽略（只對自己）' }, '忽略'));
     if (e.state) acts.appendChild(h('button', { class: 'btn sm ghost', onclick: mark('') }, '取消' + (e.state === 'pin' ? '釘選' : '忽略')));
   }
-  return h('div', { class: 'ev ' + e.type + (e.state === 'ignore' ? ' ignored' : '') }, h('span', null, e.type === 'warning' ? '⚠️' : (e.state === 'pin' ? '📌' : '💡')),
+  return h('div', { class: 'ev ' + e.type + (e.state === 'ignore' ? ' ignored' : '') }, h('span', { class: 'ev-ic' }, icon(e.type === 'warning' ? 'sos' : (e.state === 'pin' ? 'pin' : 'bulb'), 18)),
     h('div', { class: 'tx' }, h('div', null, e.text), h('div', { class: 'small muted' }, e.sourceName + (e.side ? '　·　' + (e.side === 'student' ? '學員端' : '工作人員端') : '') + '　·　自 ' + fmt(e.since))), acts);
 };
 
@@ -316,7 +316,7 @@ A.views.events = function (m) {
     apiCached('listEvents', [A.camp, true], function (r) {
       clear(evBox).appendChild(h('h2', null, '目前的警示與提醒', h('button', { class: 'btn sm ghost', onclick: function () { showIgnored = !showIgnored; loadEv(); } }, showIgnored ? '隱藏已忽略' : '顯示已忽略')));
       var list = r.events.filter(function (e) { return showIgnored || e.state !== 'ignore'; });
-      if (!list.length) evBox.appendChild(h('div', { class: 'card empty' }, '目前沒有需要處理的事 👍'));
+      if (!list.length) evBox.appendChild(h('div', { class: 'card empty' }, '目前沒有需要處理的事'));
       list.forEach(function (e) { evBox.appendChild(A.eventRow(e, loadEv, !showIgnored)); });
       A.badge({ warnings: r.warnings, reminders: r.reminders });
     }).then(null, fail);
@@ -502,14 +502,14 @@ function errCard() {
   find.addEventListener('input', draw);
   load();
   return h('div', { class: 'card', style: { marginBottom: '12px' } },
-    h('div', { class: 'row', style: { alignItems: 'center', gap: '8px', marginBottom: '6px' } }, h('b', { class: 'grow' }, '🛠 最近的系統錯誤（只有你看得到）'), h('div', { style: { width: '200px' } }, find), h('button', { class: 'btn sm', onclick: load }, '重新整理')),
+    h('div', { class: 'row', style: { alignItems: 'center', gap: '8px', marginBottom: '6px' } }, h('b', { class: 'grow' }, iconText('wrench', '最近的系統錯誤（只有你看得到）')), h('div', { style: { width: '200px' } }, find), h('button', { class: 'btn sm', onclick: load }, '重新整理')),
     box);
 }
 
 /* ---------------- 隱藏彩蛋（只有系統終端） ---------------- */
 A.views.eggs = function (m) {
   if (!A.info.isRoot) { A.views.home(m); return; }
-  A.title(m, '🥚 隱藏彩蛋', '只有你（系統終端）看得到這一頁。回顧彩蛋在「營期流程與活動 → 回顧彩蛋」，一般編輯者也能設定。');
+  A.title(m, iconText('egg', '隱藏彩蛋'), '只有你（系統終端）看得到這一頁。回顧彩蛋在「營期流程與活動 → 回顧彩蛋」，一般編輯者也能設定。');
   var box = h('div', { class: 'col', style: { gap: '14px', maxWidth: '860px' } });
   m.appendChild(box);
   var pv = function (q, t) { return h('a', { class: 'btn', href: 'app.html?c=' + encodeURIComponent(A.camp) + '&s=student&preview=pub' + q, target: '_blank', onclick: A.openTab }, t); };
@@ -538,7 +538,7 @@ A.views.eggs = function (m) {
       box.appendChild(h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
         h('b', null, '第一位報名'),
         h('div', null, r.firstName ? '目前是「' + r.firstName + '」（報名後台名單裡第一位有效報名；取消或候補會由下一位遞補，每次同步更新）' : h('span', { class: 'muted' }, '還不知道是誰：到「人員與分隊」按「從報名後台同步」')),
-        h('div', { class: 'row wrap' }, pv('&egg=first', '🥇 預覽他看到的樣子 ↗'), pv('', '預覽一般學員 ↗'))));
+        h('div', { class: 'row wrap' }, pv('&egg=first', iconText('medal', '預覽他看到的樣子 ↗')), pv('', '預覽一般學員 ↗'))));
       box.appendChild(h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
         h('b', null, '有多少人發現'),
         h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['彩蛋', '發現人數', '其中學員', '總次數', '誰'].map(function (x) { return h('th', null, x); }))),
@@ -560,10 +560,10 @@ function campRunCard(rr) {
   var qdraw = function () { if (!window.Rift || !Rift.qrcode) return; if (qbox._q) qbox._q.stop(); clear(qbox); qbox._q = Rift.qrcode(qin.value.trim() || 'GUO', { size: 220 }); qbox.appendChild(qbox._q.el); };
   qin.addEventListener('change', qdraw); setTimeout(qdraw, 0);
   return h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
-    h('b', null, '📽 全營 RUN REPORT'),
+    h('b', null, iconText('screen', '全營 RUN REPORT')),
     h('div', { class: 'small muted' }, '學員＋工作人員合併：浮上來的順序、全營平均五角圖、各世界平均時間、走到哪裡的人數。營隊最後一晚可以投影（按「全螢幕」）。'),
-    rr ? h('div', null, '走進隱藏世界 ', h('b', null, n), ' 人，浮上地面 ', h('b', null, fin), ' 人') : h('div', { class: 'small', style: { color: '#b45309' } }, '⚠️ 後端還沒更新：請把最新的 Eggs.gs、Puzzle.gs 貼到 Apps Script，再「管理部署作業 → 新版本」，這裡才會有全營統計。'),
-    h('div', { class: 'row wrap' }, h('button', { class: 'btn primary', onclick: function () { if (window.Rift && Rift.campBoard) Rift.campBoard(rr); else toast('rift.js 沒有載入'); } }, '📽 打開全營 RUN REPORT')),
+    rr ? h('div', null, '走進隱藏世界 ', h('b', null, n), ' 人，浮上地面 ', h('b', null, fin), ' 人') : h('div', { class: 'small', style: { color: '#b45309' } }, '後端還沒更新：請把最新的 Eggs.gs、Puzzle.gs 貼到 Apps Script，再「管理部署作業 → 新版本」，這裡才會有全營統計。'),
+    h('div', { class: 'row wrap' }, h('button', { class: 'btn primary', onclick: function () { if (window.Rift && Rift.campBoard) Rift.campBoard(rr); else toast('rift.js 沒有載入'); } }, iconText('screen', '打開全營 RUN REPORT'))),
     h('details', null, h('summary', { class: 'small' }, '球的預覽（輸入任何文字看長相）'),
       h('div', { class: 'col', style: { gap: '8px', marginTop: '8px' } }, h('div', { class: 'small muted' }, '黑底綠色的粒子球：外圈的弧就是碼，沒有定位角，轉到哪個角度都能掃。玩家的球在他的 RUN REPORT 最下面。'), qin, qbox)));
 }
@@ -596,10 +596,10 @@ function paceCard(cfg, at, start, reload) {
       var d = JSON.parse(JSON.stringify(cfg)); d.hold = !hold; holdBtn.disabled = true;
       A.op('egg.settings', { data: { pace: d } }).then(function () { toast(!hold ? '已全部攔截' : '已解除'); reload(); }, function (e) { holdBtn.disabled = false; fail(e); });
     });
-  } }, hold ? '▶ 解除全部攔截' : '⛔ 全部攔截（像系統維護）');
+  } }, hold ? iconText('play', '解除全部攔截') : iconText('ban', '全部攔截（像系統維護）'));
   return h('div', { class: 'card col', style: { gap: '12px', padding: '18px 20px' } },
-    h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { class: 'grow' }, '⏳ 解題節奏'), holdBtn),
-    hold ? h('div', { class: 'small', style: { color: '#b91c1c', fontWeight: 600 } }, '⛔ 全部攔截中：所有人打開隱藏解謎只看到維護畫面') : null,
+    h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { class: 'grow' }, iconText('sand', '解題節奏')), holdBtn),
+    hold ? h('div', { class: 'small', style: { color: '#b91c1c', fontWeight: 600 } }, '全部攔截中：所有人打開隱藏解謎只看到維護畫面') : null,
     h('div', { class: 'small muted' }, '怕玩家解太快、沒有體驗：還沒到開放時間的人只看到停住的時鐘「你超前你的時代。時間還沒走到這。」和一條跟著營期走的時間線，時間到自動打開。進度照樣保留，停在這裡的時間不算遊玩時間；你（系統終端、預覽）不受限。' + (start ? '天數從營期開始日 ' + start + ' 算。' : '營隊設定還沒填營期開始日：不會擋。')),
     on, staff, show, ri.el, rs.el, h('div', null, save));
 }
@@ -627,7 +627,7 @@ function awardCard(cfg, list, reload) {
       pubBtn.disabled = true;
       A.op('puzzle.award', { data: { pub: !pub } }).then(function (r) { pubBtn.disabled = false; toast(!pub ? (r && r.scoreboard === false ? '已公布，但團隊計分沒有啟用' : '已公布，加進團隊計分') : '已收回'); reload(); }, function (e) { pubBtn.disabled = false; fail(e); });
     });
-  } }, pub ? '收回公布' : '📣 公布並加到團隊計分');
+  } }, pub ? '收回公布' : iconText('horn', '公布並加到團隊計分'));
   var sync = h('button', { class: 'btn sm', onclick: function () {
     sync.disabled = true;
     A.op('puzzle.award', {}).then(function (r) { sync.disabled = false; toast(r && r.scoreboard === false ? '團隊計分沒有啟用：獎項只記在這裡' : '已同步（改了 ' + ((r && r.changed) || 0) + ' 筆）'); reload(); }, function (e) { sync.disabled = false; fail(e); });
@@ -637,10 +637,10 @@ function awardCard(cfg, list, reload) {
     h('tbody', null, list.map(function (x) {
       return h('tr', null, h('td', null, h('b', null, '#' + x.rank)), h('td', null, x.name + (x.kind === 'worker' ? '（工作人員）' : '')),
         h('td', null, x.team === '' || x.team == null ? h('span', { class: 'muted small' }, x.kind === 'worker' ? '不加分' : '沒有小隊') : '第 ' + x.team + ' 小隊'),
-        h('td', { class: 'small' }, fmt(x.at)), h('td', { class: 'small' }, x.guo ? '✨ ' + fmt(x.guo) : h('span', { class: 'muted' }, '—')), h('td', null, h('b', null, x.pts || 0)));
+        h('td', { class: 'small' }, fmt(x.at)), h('td', { class: 'small' }, x.guo ? fmt(x.guo) : h('span', { class: 'muted' }, '—')), h('td', null, h('b', null, x.pts || 0)));
     })))) : h('div', { class: 'muted small' }, '還沒有人浮上地面');
   return h('div', { class: 'card col', style: { gap: '12px', padding: '18px 20px' } },
-    h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { class: 'grow' }, '🏅 領獎'), h('button', { class: 'btn primary guo-btn', onclick: function () { guoScan(reload); } }, '📷 掃開發者的球')),
+    h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { class: 'grow' }, iconText('medal', '領獎')), h('button', { class: 'btn primary guo-btn', onclick: function () { guoScan(reload); } }, iconText('camera', '掃開發者的球'))),
     h('div', { class: 'small muted' }, '分數先只在這裡統計，玩家看不到、也不會出現在團隊計分（避免為了分數趕快通關）。你按「公布並加到團隊計分」才會加進各小隊，備註寫是誰拿到的（工作人員、預覽不加分）。找到開發者：玩家出示 RUN REPORT 裡那顆球，你按「掃開發者的球」掃到就記下來，他手機上的球會變成金球。'),
     h('div', { class: 'row wrap', style: { gap: '8px', alignItems: 'center' } }, h('span', { class: 'pill', style: { background: pub ? '#dcfce7' : '#fef3c7', color: pub ? '#166534' : '#92400e', padding: '3px 10px', borderRadius: '999px', fontSize: '13px' } }, pub ? '已公布：分數在團隊計分裡' : '還沒公布：只統計，大家看不到'), pubBtn),
     h('div', { class: 'row wrap', style: { gap: '14px', alignItems: 'flex-end' } },
@@ -767,12 +767,12 @@ function puzzleCard(list, pv, reload) {
   };
   var wpv = h('a', { class: 'btn', href: 'app.html?c=' + encodeURIComponent(A.camp) + '&s=worker&preview=pub', target: '_blank', onclick: A.openTab }, '預覽工作人員端 ↗');
   return h('div', { class: 'card col', style: { gap: '10px', padding: '18px 20px' } },
-    h('b', null, '🧩 隱藏解謎進度'),
-    h('div', { class: 'small muted' }, '目前做到：星辰（敲 7 下 → 歡迎信圈 4 個錯字 → 夜空點雙魚座 → 兩隻魚提示）→ 個人資訊／小隊資料滑到底的石門 → 中世紀（四顆浮石提示 → 找四把鑰匙 → 機關輪 → 後四把鑰匙）→ 過關後登出（30 秒內）在姓名欄輸入暗號（SHOWTIME；TO WISH ME 也算，會標 ✨） → 工業（打字機歡迎紙 → 找三枚環 → 照大中小組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶）→ 活動列表最下面的晶片照 G、D、C 敲 → 科技（系統洩漏的歡迎畫面 → 點三下攻破屏障 → OUTLIER-2006305 給三組座標 → 星辰、中世紀、動力三個場景找 bug（星辰 5、中世紀 6、動力 5）→ 最後一關「訊號」→ 虛無之地）→ 頁尾版權 → 保護程式（假當機）→ 邊界夾層（看到異常就回頭，亮完 DANIEL）→ 浮上地面短片＋RUN REPORT（報告關掉時收進「其他」頁，之後從那裡打開總覽：再看短片、分享卡、重新啟動；版權只留金邊；重玩不列入結算、不影響平均）。答案都在後端。'),
+    h('b', null, iconText('puzzle', '隱藏解謎進度')),
+    h('div', { class: 'small muted' }, '目前做到：星辰（敲 7 下 → 歡迎信圈 4 個錯字 → 夜空點雙魚座 → 兩隻魚提示）→ 個人資訊／小隊資料滑到底的石門 → 中世紀（四顆浮石提示 → 找四把鑰匙 → 機關輪 → 後四把鑰匙）→ 過關後登出（30 秒內）在姓名欄輸入暗號（SHOWTIME；TO WISH ME 也算，會另外標出來） → 工業（打字機歡迎紙 → 找三枚環 → 照大中小組回轉盤 → 地圖、三則傳說 → 轉出三組密碼 → 三片摩斯水晶）→ 活動列表最下面的晶片照 G、D、C 敲 → 科技（系統洩漏的歡迎畫面 → 點三下攻破屏障 → OUTLIER-2006305 給三組座標 → 星辰、中世紀、動力三個場景找 bug（星辰 5、中世紀 6、動力 5）→ 最後一關「訊號」→ 虛無之地）→ 頁尾版權 → 保護程式（假當機）→ 邊界夾層（看到異常就回頭，亮完 DANIEL）→ 浮上地面短片＋RUN REPORT（報告關掉時收進「其他」頁，之後從那裡打開總覽：再看短片、分享卡、重新啟動；版權只留金邊；重玩不列入結算、不影響平均）。答案都在後端。'),
     list.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['誰', '到哪', '點錯／點擊次數', '進星辰', '最後', ''].map(function (x) { return h('th', null, x); }))),
       h('tbody', null, list.map(function (x) {
         var nm = x.kind === 'root' ? '你的預覽' : (x.name || x.who) + (x.kind === 'worker' ? '（工作人員）' : '');
-        return h('tr', null, h('td', null, nm), h('td', null, h('b', null, ST[x.stage] || ('第 ' + x.stage + ' 關')), x.stage === 4 || x.stage === 5 ? h('span', { class: 'small muted' }, '（鑰匙 ' + (x.keys || 0) + '/' + (x.stage === 4 ? 4 : 8) + '）') : x.stage === 6 ? h('span', { class: 'small muted' }, x.asm ? '（密碼 ' + (x.solved || 0) + '/3，轉了 ' + (x.dtries || 0) + ' 次）' : '（環 ' + (x.rings || 0) + '/3）') : x.stage === 7 ? h('span', { class: 'small muted' }, x.breach ? '（bug ' + (x.bugs || 0) + '/16）' : '（屏障還沒破）') : x.stage >= 8 && x.seam ? h('span', { class: 'small muted' }, '（夾層 ' + (x.seam.trips || 0) + ' 趟、最多亮到 ' + 'DANIEL'.slice(0, x.seam.best || 0) + (x.seam.best ? '' : '0') + '）') : null, x.calt ? h('div', { class: 'small', style: 'color:#b8860b;font-weight:600' }, '✨ 用 TO WISH ME 解開暗號（SHOWTIME 的重組）') : null, x.gh ? h('div', { class: 'small', style: 'color:#7c3aed;font-weight:600' }, '⏳ 解很快：' + [x.gh.ind ? '碰到工業攔截 ' + fmt(x.gh.ind) : '', x.gh.sig ? '碰到最後一關攔截 ' + fmt(x.gh.sig) : ''].filter(Boolean).join('・')) : null, x.replays ? h('div', { class: 'small muted' }, '重新啟動 ' + x.replays + ' 次' + (x.fin9 ? '・第一次浮上 ' + fmt(x.fin9) : '') + '（重玩不列入結算）') : null), h('td', null, x.tries || 0),
+        return h('tr', null, h('td', null, nm), h('td', null, h('b', null, ST[x.stage] || ('第 ' + x.stage + ' 關')), x.stage === 4 || x.stage === 5 ? h('span', { class: 'small muted' }, '（鑰匙 ' + (x.keys || 0) + '/' + (x.stage === 4 ? 4 : 8) + '）') : x.stage === 6 ? h('span', { class: 'small muted' }, x.asm ? '（密碼 ' + (x.solved || 0) + '/3，轉了 ' + (x.dtries || 0) + ' 次）' : '（環 ' + (x.rings || 0) + '/3）') : x.stage === 7 ? h('span', { class: 'small muted' }, x.breach ? '（bug ' + (x.bugs || 0) + '/16）' : '（屏障還沒破）') : x.stage >= 8 && x.seam ? h('span', { class: 'small muted' }, '（夾層 ' + (x.seam.trips || 0) + ' 趟、最多亮到 ' + 'DANIEL'.slice(0, x.seam.best || 0) + (x.seam.best ? '' : '0') + '）') : null, x.calt ? h('div', { class: 'small', style: 'color:#b8860b;font-weight:600' }, iconText('star', '用 TO WISH ME 解開暗號（SHOWTIME 的重組）')) : null, x.gh ? h('div', { class: 'small', style: 'color:#7c3aed;font-weight:600' }, '解很快：' + [x.gh.ind ? '碰到工業攔截 ' + fmt(x.gh.ind) : '', x.gh.sig ? '碰到最後一關攔截 ' + fmt(x.gh.sig) : ''].filter(Boolean).join('・')) : null, x.replays ? h('div', { class: 'small muted' }, '重新啟動 ' + x.replays + ' 次' + (x.fin9 ? '・第一次浮上 ' + fmt(x.fin9) : '') + '（重玩不列入結算）') : null), h('td', null, x.tries || 0),
           h('td', { class: 'small' }, x.t1 ? fmt(x.t1) : ''), h('td', { class: 'small' }, x.at ? fmt(x.at) : ''),
           h('td', null, h('div', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } }, restore(x.who, nm), h('button', { class: 'btn sm', onclick: function () { reset(x.who, nm); } }, '重設'))));
       })))) : h('div', { class: 'muted' }, '還沒有人進來。'),
@@ -989,7 +989,7 @@ A.views.packages = function (m) {
       var card = h('div', { class: 'card col section' }), hd;
       card.appendChild(hd = h('div', { class: 'row wrap' }, h('h2', { class: 'grow' }, r.name, h('span', { class: 'tag', style: { marginLeft: '6px' } }, r.category === 'activity' ? '活動 Package' : '資訊模組'),
         cur ? h('span', { class: 'tag ok', style: { marginLeft: '6px' } }, 'v' + cur.version) : h('span', { class: 'tag', style: { marginLeft: '6px' } }, '未安裝'),
-        s && s.maintenance ? h('span', { class: 'tag warn', style: { marginLeft: '6px' } }, '🔧 維護中') : null),
+        s && s.maintenance ? h('span', { class: 'tag warn', style: { marginLeft: '6px' } }, iconText('wrench', '維護中')) : null),
         cur && cur.version !== latest.version && s.canEdit ? h('button', { class: 'btn primary sm', onclick: function () { prepare(r, s, latest.version); } }, '更新到 v' + latest.version) : null,
         !s || !s.active ? h('button', { class: 'btn primary sm', disabled: !P.canInstall, onclick: function () { install(r); } }, '安裝') : null));
       card.appendChild(h('div', { class: 'muted small' }, r.description));
@@ -1010,7 +1010,7 @@ A.views.packages = function (m) {
         var others = s.instances.filter(function (i) { return i.inst !== s.active; });
         if (others.length) card.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('tbody', null, others.map(function (i) {
           var t = i.test;
-          return h('tr', null, h('td', null, 'v' + i.version), h('td', null, STATUS[i.status] || i.status), h('td', { class: 'small' }, t ? (t.ok ? '✅ 測試通過 ' + fmt(t.at) : '❌ 測試未通過 ' + fmt(t.at)) : (i.status === 'standby' ? '尚未測試' : '')),
+          return h('tr', null, h('td', null, 'v' + i.version), h('td', null, STATUS[i.status] || i.status), h('td', { class: 'small' }, t ? (t.ok ? '✓ 測試通過 ' + fmt(t.at) : '✗ 測試未通過 ' + fmt(t.at)) : (i.status === 'standby' ? '尚未測試' : '')),
             h('td', null, h('div', { class: 'row', style: { gap: '4px' } },
               i.status === 'standby' ? h('button', { class: 'btn sm', onclick: function () { test(r, i); } }, '測試') : null,
               i.status === 'standby' && t && t.ok && P.isAdmin ? h('button', { class: 'btn sm primary', onclick: function () { apply(r, i); } }, '正式採用') : null,
@@ -1019,7 +1019,7 @@ A.views.packages = function (m) {
               } }, '刪除副本') : null)));
         })))));
         if (s.migrations.length) card.appendChild(h('details', null, h('summary', { class: 'small', style: { cursor: 'pointer' } }, '資料遷移紀錄（' + s.migrations.length + '）'), s.migrations.map(function (g) {
-          return h('div', { class: 'small row', style: { padding: '4px 0' } }, h('span', { class: 'grow' }, fmt(g.started) + '　v' + g.from + ' → v' + g.to + '　' + g.done + '／' + g.total + '　' + ({ success: '✅ 完成', failed: '❌ 失敗', pending: '⏸ 中斷（可續跑）', running: '進行中' }[g.status] || g.status) + (g.error ? '　' + g.error : '')),
+          return h('div', { class: 'small row', style: { padding: '4px 0' } }, h('span', { class: 'grow' }, fmt(g.started) + '　v' + g.from + ' → v' + g.to + '　' + g.done + '／' + g.total + '　' + ({ success: '✓ 完成', failed: '✗ 失敗', pending: '中斷（可續跑）', running: '進行中' }[g.status] || g.status) + (g.error ? '　' + g.error : '')),
             g.status === 'pending' && P.isAdmin ? h('button', { class: 'btn sm primary', onclick: function (e) { busy(e.target, function () { return A.op('pkg.migration.resume', { target: { migration: g.id } }); }).then(function (x) { toast(x.applied ? '遷移完成，已採用新版' : '仍未完成：' + x.error); load(); }, function () {}); } }, '接續遷移') : null);
         })));
       }
@@ -1036,7 +1036,7 @@ A.views.packages = function (m) {
     sec.appendChild(list); box.appendChild(sec);
     var uses = {};
     var actsP = api('getPkgAdmin', A.camp, 'schedule', 'games').then(function (r) {
-      ((r.data || {}).activities || []).forEach(function (a) { var g = a.data.game; if (g && g.pack) (uses[g.pack] = uses[g.pack] || []).push(a.data.name + (g.test && g.test.on ? '（🧪 測試中）' : '')); });
+      ((r.data || {}).activities || []).forEach(function (a) { var g = a.data.game; if (g && g.pack) (uses[g.pack] = uses[g.pack] || []).push(a.data.name + (g.test && g.test.on ? '（測試中）' : '')); });
     }, function () {});
     var idxP = fetch('games/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : { packs: [] }; }, function () { return { packs: [] }; });
     Promise.all([idxP, actsP]).then(function (res) {
@@ -1046,7 +1046,7 @@ A.views.packages = function (m) {
       packs.forEach(function (p) {
         var u = uses[p.id] || [];
         var ghd = h('div', { class: 'row wrap' }, h('h2', { class: 'grow' }, p.name, h('span', { class: 'tag', style: { marginLeft: '6px' } }, '遊戲資源包'), p.version ? h('span', { class: 'tag ok', style: { marginLeft: '6px' } }, 'v' + p.version) : null,
-            p.test ? h('span', { class: 'tag warn', style: { marginLeft: '6px' } }, '測試用') : null, u.length ? h('span', { class: 'tag ok', style: { marginLeft: '6px' } }, '🎮 ' + u.length + ' 個活動') : null));
+            p.test ? h('span', { class: 'tag warn', style: { marginLeft: '6px' } }, '測試用') : null, u.length ? h('span', { class: 'tag ok', style: { marginLeft: '6px' } }, iconText('play', u.length + ' 個活動')) : null));
         var gcard = h('div', { class: 'card col section' }, ghd,
           h('div', { class: 'muted small' }, p.summary || ''),
           h('div', { class: 'small' }, u.length ? '連到的活動：' + u.join('、') : h('span', { class: 'muted' }, '還沒有活動連到這個遊戲')),
@@ -1084,8 +1084,8 @@ A.views.packages = function (m) {
     var m2 = modal({ title: '測試 v' + i.version, sticky: true, body: h('div', { class: 'empty' }, '正在建立測試環境並執行…（約需數十秒）') });
     A.op('pkg.update.test', { target: { inst: i.inst } }).then(function (t) {
       m2.close();
-      modal({ title: t.ok ? '✅ 測試通過' : '❌ 測試未通過', body: h('div', { class: 'col' }, h('ul', { style: { margin: 0, paddingLeft: '20px' } }, t.log.map(function (l) { return h('li', null, l); })),
-        t.checks.length ? h('details', null, h('summary', null, '測試資料的檢查結果（' + t.checks.length + '）'), t.checks.map(function (c) { return h('div', { class: 'small' }, (c.type === 'warning' ? '⚠️ ' : '💡 ') + c.text); })) : null,
+      modal({ title: t.ok ? '✓ 測試通過' : '✗ 測試未通過', body: h('div', { class: 'col' }, h('ul', { style: { margin: 0, paddingLeft: '20px' } }, t.log.map(function (l) { return h('li', null, l); })),
+        t.checks.length ? h('details', null, h('summary', null, '測試資料的檢查結果（' + t.checks.length + '）'), t.checks.map(function (c) { return h('div', { class: 'small' }, (c.type === 'warning' ? '警示：' : '提醒：') + c.text); })) : null,
         t.ok ? h('div', { class: 'hint' }, A.pkgs.isAdmin ? '可以正式採用了。' : '請專案管理員到「Package 管理」正式採用。') : null),
         actions: t.ok && A.pkgs.isAdmin ? [{ text: '稍後' }, { text: '正式採用', cls: 'primary', onClick: function () { apply(r, i); } }] : [{ text: '關閉' }] });
       load();
@@ -1105,7 +1105,7 @@ A.views.packages = function (m) {
   function release(r, s) {
     A.op('pkg.maintenance.release', { target: { pkg: r.id }, data: {} }).then(function (x) {
       if (x.released) { toast('已解除維護'); load(); return; }
-      var list = (x.problems || []).map(function (p) { return h('li', null, (p.unsafe ? '❌ ' : '💡 ') + p.text); });
+      var list = (x.problems || []).map(function (p) { return h('li', null, (p.unsafe ? '✗ ' : '提醒：') + p.text); });
       if (!x.needConfirm) { modal({ title: '還不能解除維護', body: h('ul', null, list) }); return; }
       confirmBox('解除維護', h('div', { class: 'col' }, h('div', null, '系統檢查沒有發現阻擋的問題。請確認資料正常後再解除。'), list.length ? h('ul', null, list) : null), '確認解除').then(function (ok) {
         if (ok) A.op('pkg.maintenance.release', { target: { pkg: r.id }, data: { confirm: true } }).then(function () { toast('已解除維護'); load(); }, fail);
