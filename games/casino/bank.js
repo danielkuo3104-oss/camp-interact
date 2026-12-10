@@ -48,8 +48,11 @@ function csBankTally(items, D, B, stock) {
   var set = csBankSet(items), sq = {}, st = {}, tot = { out: 0, in: 0, owe: 0, counted: 0 };
   csSquadList(D).forEach(function (n) { sq[n] = { n: n, issue: 0, relief: 0, other: 0, horse: 0, loan: 0, loanDue: 0, repay: 0, exch: 0, fine: 0, count: null, countAt: 0, list: [] }; });
   B.stations.forEach(function (s) { st[s] = { name: s, float: 0, back: 0, list: [] }; });
+  var refs = {};
   items.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (x) {
     var d = x.d, to = String(d.to || '');
+    // 同一張賭馬單的獎金只算一次（公布名次自動存＋有人同時按「補送銀行」時可能記兩筆）
+    if (d.k === 'tx' && d.kind === 'horse' && d.ref) { if (refs[d.ref]) return; refs[d.ref] = 1; }
     if (d.k === 'tx') {
       var amt = Math.round(Number(d.amt) || 0);
       if (!(CS_BANK_KINDS[d.kind] || {}).credit) { if (amt > 0) tot.out += amt; else tot.in -= amt; }
