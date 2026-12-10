@@ -1,7 +1,7 @@
 {
   "id": "biolab",
   "name": "菌物實驗室・密室（測試）",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "entry": "game.js",
   "css": "game.css",
   "files": [],

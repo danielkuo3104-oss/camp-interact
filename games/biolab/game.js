@@ -722,14 +722,14 @@ function blMaster(el, host, D) {
 
 /* ---------------- 電子鎖（關主平板） ---------------- */
 function blLock(el, host, D) {
-  var h = host.h, saved = host.load('lock', null);
-  if (saved && saved.lock && D.locks.some(function (l) { return l.id === saved.lock; })) return lockScreen(saved.lock, String(saved.sq));
+  // 不記住鎖定：重新整理／重新登入就回到這裡，可以換鎖（現場有人看著，不怕學員跳出去）
+  var h = host.h; host.save('lock', null);
   var nSq = Math.max(1, Number(D.squads) || 8), lk = D.locks[0] && D.locks[0].id, sq = '1';
   var lb = h('div', { class: 'bl-sqs' }), sb = h('div', { class: 'bl-sqs' });
   el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'bl-mtitle' }, '電子鎖設定'),
-    h('div', { class: 'small bl-dim' }, '選好鎖和小隊後，畫面會鎖在電子鎖，不能返回；要退出請長按右上角 2 秒並輸入退出密碼。'),
+    h('div', { class: 'small bl-dim' }, '選好鎖和小隊後，整頁變成電子鎖，畫面上沒有返回按鈕。要換鎖：重新整理這一頁（或長按右上角 2 秒輸入退出密碼）。'),
     h('div', { class: 'bl-sec' }, '哪一個鎖'), lb, h('div', { class: 'bl-sec' }, '哪一隊'), sb,
-    h('div', { class: 'row', style: { gap: '8px', marginTop: '12px' } }, h('a', { class: 'btn', href: host.link({}) }, '‹ 回關主畫面'), h('button', { class: 'btn primary', onclick: function () { host.save('lock', { lock: lk, sq: sq }); blClear(el); lockScreen(lk, sq); } }, '鎖定這一頁'))));
+    h('div', { class: 'row', style: { gap: '8px', marginTop: '12px' } }, h('a', { class: 'btn', href: host.link({}) }, '‹ 回關主畫面'), h('button', { class: 'btn primary', onclick: function () { blClear(el); lockScreen(lk, sq); } }, '鎖定這一頁'))));
   function draw() {
     blClear(lb); blClear(sb);
     D.locks.forEach(function (l) { lb.appendChild(h('button', { class: 'btn sm' + (l.id === lk ? ' on' : ''), onclick: function () { lk = l.id; draw(); } }, l.name)); });
@@ -760,7 +760,7 @@ function blLock(el, host, D) {
       var inp = h('input', { class: 'input', type: 'password', inputmode: 'numeric', placeholder: '退出密碼' });
       host.modal({ title: '退出電子鎖', body: inp, actions: [{ text: '取消' }, { text: '退出', cls: 'primary', onClick: function () {
         if (String(inp.value) !== String(D.lockPin || '1234')) { host.toast('密碼錯誤', true); return false; }
-        host.save('lock', null); document.body.classList.remove('bl-locked'); location.href = host.link({ view: 'lock' });
+        document.body.classList.remove('bl-locked'); location.href = host.link({ view: 'lock' });
       } }] });
     }
     var text = l.type === 'text';
