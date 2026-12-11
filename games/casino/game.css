@@ -370,4 +370,7 @@ body.cs-printing { background: #fff; }
 .cs-co.tbd { opacity: .55; border-style: dashed; }
 .cs-co-hd { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .cs-co-p { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-@media (max-width: 560px) { .cs-al { grid-template-columns: 1fr auto 1fr auto; } .cs-al-rng { grid-column: 1 / -1; grid-row: 2; } .cs-al-amt { display: none; } }
+@media (max-width: 560px) {
+  .cs-al { grid-template-columns: auto 1fr auto auto; grid-template-areas: "n n pc amt" "m r r p"; row-gap: 4px; }
+  .cs-al-n { grid-area: n; } .cs-al-pc { grid-area: pc; } .cs-al-amt { grid-area: amt; } .cs-al-m { grid-area: m; } .cs-al-rng { grid-area: r; } .cs-al-p { grid-area: p; }
+}

@@ -192,8 +192,8 @@ CS.stockPanel = function (box, host, D) {
         var pc = h('b', { class: 'cs-al-pc' }, v + '%');
         f.appendChild(h('div', { class: 'cs-al' + (v ? ' on' : '') },
           h('div', { class: 'cs-al-n' }, h('b', null, x.name), h('div', { class: 'small muted' }, (st.i >= 0 ? '股價 ' : '發行價 ') + csMoney(P[x.id]))),
-          h('button', { type: 'button', class: 'btn sm', disabled: !can.ok || v <= 0, onclick: function () { set(v - 5); } }, '－'), rng,
-          h('button', { type: 'button', class: 'btn sm', disabled: !can.ok || v >= 100 || sum >= 100, onclick: function () { set(v + 5); } }, '＋'),
+          h('button', { type: 'button', class: 'btn sm cs-al-m', disabled: !can.ok || v <= 0, onclick: function () { set(v - 5); } }, '－'), rng,
+          h('button', { type: 'button', class: 'btn sm cs-al-p', disabled: !can.ok || v >= 100 || sum >= 100, onclick: function () { set(v + 5); } }, '＋'),
           pc, h('span', { class: 'cs-al-amt small' }, csMoney(Math.round((lastA && st.i >= 0 ? V : S.cap) * v / 100)))));
       });
       var ok = sum === 100;
