@@ -153,20 +153,20 @@ CS.bankPanel = function (box, host, D) {
     table.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '各小隊'), h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { csv(R); } }, '匯出 CSV')));
     var tb = h('table', { class: 'cs-table' });
     var hz = csSquadList(D).some(function (n) { return R.sq[n].horse; });
-    tb.appendChild(h('thead', null, h('tr', null, ['小隊', '發錢', '救濟', '借款未還', '清點現金', stock ? '股票' : null, hz ? '賭馬獎金' : null, '淨資產', '名次'].filter(Boolean).map(function (x) { return h('th', null, x); }))));
+    tb.appendChild(h('thead', null, h('tr', null, ['小隊', '發錢', '救濟', '借款未還', '清點現金', stock ? '股市損益' : null, hz ? '賭馬獎金' : null, '淨資產', '名次'].filter(Boolean).map(function (x) { return h('th', null, x); }))));
     var tbd = h('tbody');
     csSquadList(D).forEach(function (n) {
       var r = R.sq[n];
       tbd.appendChild(h('tr', { class: 'cs-tr' + (String(sel) === String(n) ? ' on' : ''), onclick: function () { sel = String(sel) === String(n) ? null : n; render(true); } },
         h('td', null, h('b', null, String(n))), h('td', null, csMoney(r.issue)), h('td', null, r.relief ? csMoney(r.relief) : '—'),
         h('td', { class: r.owe ? 'warn' : '' }, r.owe ? csMoney(r.owe) : '—'), h('td', null, r.cash === null ? h('span', { class: 'muted' }, '未清點') : csMoney(r.cash)),
-        stock ? h('td', null, r.stock ? csMoney(r.stock) : '—') : null,
+        stock ? h('td', { class: r.stock > 0 ? 'cs-up' : r.stock < 0 ? 'cs-down' : '' }, r.stock ? (r.stock < 0 ? '－' : '+') + csMoney(Math.abs(r.stock)) : '—') : null,
         hz ? h('td', null, r.horse ? csMoney(r.horse) : '—') : null,
         h('td', null, r.net === null ? '—' : h('b', null, csMoney(r.net))), h('td', null, r.rank ? '#' + r.rank : '—')));
     });
     tb.appendChild(tbd);
     table.appendChild(h('div', { class: 'cs-scroll' }, tb));
-    table.appendChild(h('div', { class: 'small muted' }, '淨資產＝清點現金' + (stock ? '＋股票市值（目前股價）' : '') + (hz ? '＋賭馬獎金（帳上）' : '') + '－借款未還（含利息）。點一列看那一隊的明細。'));
+    table.appendChild(h('div', { class: 'small muted' }, '淨資產＝清點現金' + (stock ? '＋股市損益（配股市值－本金，照目前股價）' : '') + (hz ? '＋賭馬獎金（帳上）' : '') + '－借款未還（含利息）。點一列看那一隊的明細。'));
     if (R.ranked.length && B.rankScores.length) table.appendChild(h('div', { class: 'cs-row' }, h('button', { class: 'btn sm', type: 'button', onclick: function () { sendScores(R); } }, CS.it(host, 'trophy', '名次分送進團隊計分')), h('span', { class: 'small muted' }, '第 1 名 ' + B.rankScores[0] + ' 分…（設定的「名次分」）')));
     // 明細
     clear(detail);
@@ -329,7 +329,7 @@ CS.bankPanel = function (box, host, D) {
     var upd = function () {
       var bills = {}; CS_BILLS.forEach(function (b) { bills[b[0]] = csInt(ins[b[0]].value, 0, 0, 1e6); });
       var r = R.sq[target], cash = csBillsValue(bills, R.set.void100);
-      sum.textContent = '現金 ' + csMoney(cash) + (r ? '　－ 借款未還 ' + csMoney(r.owe) + (r.stock ? '　＋ 股票 ' + csMoney(r.stock) : '') + (r.horse ? '　＋ 賭馬獎金 ' + csMoney(r.horse) : '') + '　＝ 淨資產 ' + csMoney(cash - r.owe + (r.stock || 0) + (r.horse || 0)) : '');
+      sum.textContent = '現金 ' + csMoney(cash) + (r ? '　－ 借款未還 ' + csMoney(r.owe) + (r.stock ? '　＋ 股市損益 ' + (r.stock < 0 ? '－' : '') + csMoney(Math.abs(r.stock)) : '') + (r.horse ? '　＋ 賭馬獎金 ' + csMoney(r.horse) : '') + '　＝ 淨資產 ' + csMoney(cash - r.owe + (r.stock || 0) + (r.horse || 0)) : '');
     };
     drawT();
     body.appendChild(h('div', { class: 'cs-lbl' }, '小隊')); body.appendChild(tgt);
@@ -350,7 +350,7 @@ CS.bankPanel = function (box, host, D) {
     } }] });
   }
   function csv(R) {
-    var rows = [['小隊', '發錢', '救濟金', '其他給錢', '借款本金', '應還', '已還', '未還', '換鈔(淨)', '收款/罰款', '清點現金', '股票', '賭馬獎金', '淨資產', '名次']];
+    var rows = [['小隊', '發錢', '救濟金', '其他給錢', '借款本金', '應還', '已還', '未還', '換鈔(淨)', '收款/罰款', '清點現金', '股市損益', '賭馬獎金', '淨資產', '名次']];
     csSquadList(D).forEach(function (n) { var r = R.sq[n]; rows.push([n, r.issue, r.relief, r.other, r.loan, r.loanDue, r.repay, r.owe, r.exch, r.fine, r.cash === null ? '' : r.cash, r.stock, r.horse, r.net === null ? '' : r.net, r.rank || '']); });
     rows.push([]); rows.push(['時間', '對象', '項目', '金額', '利率', '借款／還款人', '備註', '記帳的人', '狀態']);
     var gone = {}; csStaffItems(items).forEach(function (x) { if (x.d && x.d.k === 'void') gone[x.d.ref] = 1; });

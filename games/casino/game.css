@@ -323,3 +323,51 @@ body.cs-printing { background: #fff; }
 .cs-codes-list { max-height: 360px; overflow: auto; margin-top: 8px; }
 .cs-code-row { display: flex; align-items: center; gap: 10px; padding: 5px 2px; border-top: 1px solid var(--line, #eee); }
 .cs-code-row .cs-code { font-family: ui-monospace, Menlo, monospace; letter-spacing: 2px; min-width: 4.5em; }
+/* 股市投影（小隊排名＋折線圖＋股價磚＋快訊） */
+.cs-sx { gap: 1vh; padding-bottom: 14px; }
+.cs-sx-head { display: flex; align-items: baseline; gap: 2vw; flex-wrap: wrap; }
+.cs-sx-head .cs-s-title { text-align: left; font-size: clamp(24px, 2.6vw, 48px); }
+.cs-sx-st { font-size: clamp(14px, 1.4vw, 24px); opacity: .9; }
+.cs-sx-grid { flex: 1; height: calc(100vh - 110px); min-height: 480px; display: grid; grid-template-columns: minmax(220px, 21%) 1fr minmax(220px, 22%); grid-template-rows: 1fr auto; gap: 1.4vw; }
+.cs-sx-rankw { grid-row: 1 / span 2; display: flex; flex-direction: column; gap: .8vh; }
+.cs-sx-lbl { font-weight: 800; color: #ffd978; font-size: clamp(14px, 1.2vw, 20px); letter-spacing: 1px; }
+.cs-sx-rank { position: relative; flex: 1; }
+.cs-sx-row { position: absolute; left: 0; right: 0; top: 0; height: 10.6%; min-height: 36px; display: grid; grid-template-columns: auto 1.6em 1fr auto; grid-template-rows: auto auto; column-gap: .6vw; align-items: center; padding: 0 .8vw; border-radius: 12px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); transition: transform .7s cubic-bezier(.3,1.3,.5,1), background .4s; box-sizing: border-box; }
+.cs-sx-row.top { background: rgba(255,217,120,.2); border-color: rgba(255,217,120,.55); }
+.cs-sx-dot { grid-row: 1 / span 2; width: 10px; height: 34%; min-height: 18px; border-radius: 5px; }
+.cs-sx-rk { grid-row: 1 / span 2; font-size: clamp(16px, 1.6vw, 28px); color: #ffd978; text-align: center; }
+.cs-sx-nm { font-weight: 800; font-size: clamp(13px, 1.15vw, 20px); }
+.cs-sx-v { grid-column: 4; grid-row: 1; text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; font-size: clamp(14px, 1.3vw, 22px); }
+.cs-sx-d { grid-column: 4; grid-row: 2; text-align: right; font-size: clamp(11px, .9vw, 15px); opacity: .85; }
+.cs-sx-d.up, .cs-sx-tile.up .cs-sx-tp, .cs-sx-tile.up .cs-sx-tc { color: #ff6b5e; } .cs-sx-d.down, .cs-sx-tile.down .cs-sx-tp, .cs-sx-tile.down .cs-sx-tc { color: #4ee08a; }
+.cs-sx-chart { display: flex; flex-direction: column; gap: .6vh; min-height: 0; }
+.cs-sx-svg { flex: 1; width: 100%; min-height: 0; border-left: 2px solid rgba(255,255,255,.35); border-bottom: 2px solid rgba(255,255,255,.35); }
+.cs-sx-grid-l { stroke: rgba(255,255,255,.08); stroke-width: 1; } .cs-sx-cap { stroke: rgba(255,217,120,.45); stroke-width: 1.5; stroke-dasharray: 6 6; }
+.cs-sx-ax { fill: rgba(255,255,255,.45); font-size: 15px; } .cs-sx-ax.on { fill: rgba(255,255,255,.85); }
+.cs-sx-lb { font-size: 20px; font-weight: 900; }
+.cs-sx-news { display: flex; flex-direction: column; gap: .8vh; font-size: clamp(13px, 1.1vw, 19px); overflow: hidden; }
+.cs-sx-news .cs-news { display: block; background: rgba(255,255,255,.08); color: #fff; } .cs-sx-news .cs-news b { display: block; margin-bottom: 4px; } .cs-sx-news .cs-news.rum { background: rgba(255,209,102,.16); } .cs-sx-news .cs-news.ev { background: rgba(255,107,94,.18); } .cs-sx-news .cs-news.res { background: rgba(120,170,255,.18); }
+.cs-sx-news .muted { color: rgba(255,255,255,.6); } .cs-sx-news.pop .cs-newsgrp { animation: cs-pop .7s ease; }
+.cs-sx-wait { opacity: .6; padding: 2vh 0; }
+.cs-sx-tiles { grid-column: 2 / span 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8vw; }
+.cs-sx-tile { padding: .8vh 1vw; border-radius: 14px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.12); }
+.cs-sx-tile.tbd { opacity: .45; }
+.cs-sx-tn { font-weight: 800; font-size: clamp(13px, 1.1vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-sx-tp { font-weight: 900; font-size: clamp(18px, 1.8vw, 34px); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.cs-sx-tc { font-size: clamp(12px, 1vw, 17px); opacity: .9; }
+@media (max-width: 900px) { .cs-sx-grid { grid-template-columns: 1fr; height: auto; } .cs-sx-svg { min-height: 260px; } .cs-sx-rankw { grid-row: auto; min-height: 420px; } .cs-sx-tiles { grid-column: auto; grid-template-columns: repeat(2, 1fr); } }
+/* 配股櫃檯、學員公司資訊 */
+.cs-al { display: grid; grid-template-columns: 1fr auto minmax(80px, 1.2fr) auto 3.2em 6em; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line, #eee); }
+.cs-al.on .cs-al-n b { color: var(--accent, #1d5c4a); }
+.cs-al-rng { width: 100%; accent-color: #1d5c4a; }
+.cs-al-pc { text-align: right; font-variant-numeric: tabular-nums; } .cs-al-amt { text-align: right; color: var(--muted, #777); font-variant-numeric: tabular-nums; }
+.cs-al-sum { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; margin: 10px 0; padding: 8px 10px; border-radius: 10px; background: #fdeceb; color: #b42318; }
+.cs-al-sum.ok { background: #e9f5ee; color: #1d5c4a; }
+.cs-al-bar { height: 10px; border-radius: 5px; background: rgba(0,0,0,.08); overflow: hidden; } .cs-al-bar i { display: block; height: 100%; background: currentColor; transition: width .25s; }
+.cs-al-row.cur { background: rgba(29,92,74,.06); border-radius: 8px; }
+.cs-cos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+.cs-co { border: 1px solid var(--line, #e5e5e5); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.cs-co.tbd { opacity: .55; border-style: dashed; }
+.cs-co-hd { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.cs-co-p { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 560px) { .cs-al { grid-template-columns: 1fr auto 1fr auto; } .cs-al-rng { grid-column: 1 / -1; grid-row: 2; } .cs-al-amt { display: none; } }
