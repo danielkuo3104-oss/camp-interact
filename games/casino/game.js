@@ -108,7 +108,7 @@ CS.main = function (el, host) {
 };
 
 /* ---------------- 投影 ---------------- */
-CS.SHOWS = [['stock', '股市看板', '小隊即時排名、市值走勢折線圖、八家公司股價、快訊（加 &replay=1 從頭重播）', 'chart'], ['lotto', '樂透開獎', '搖獎機、一顆一顆開球、中獎名單', 'ticket'], ['horse', '賭馬彩池與賽果', '各場次投注、彩池、名次與派彩', 'horse'], ['rank', '小隊總資產排名', '銀行最後清點後的排名（可以先藏起來）', 'trophy']];
+CS.SHOWS = [['stock', '股市看板', '小隊即時排名、市值走勢折線圖、八家公司股價、快訊（加 &replay=1 從頭重播，約 5 分鐘）', 'chart'], ['lotto', '樂透開獎', '搖獎機、一顆一顆開球、中獎名單', 'ticket'], ['horse', '賭馬彩池與賽果', '各場次投注、彩池、名次與派彩', 'horse'], ['rank', '小隊總資產排名', '銀行最後清點後的排名（可以先藏起來）', 'trophy']];
 CS.showLinks = function (box, host, D) {
   var h = host.h, c = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, CS.it(host, 'screen', '投影畫面')), h('div', { class: 'small muted' }, '用工作人員登入的電腦打開，按「全螢幕」。每個畫面自己更新，不用操作。'));
   CS.SHOWS.forEach(function (s) {
