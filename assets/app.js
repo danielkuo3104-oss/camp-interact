@@ -98,7 +98,7 @@
   function studentLogin() {
     var name = inp('', { autocomplete: 'name', maxlength: 40 }), idk = inp('', { autocomplete: 'off', placeholder: '例如：A123456789', maxlength: 80 });
     // 身分證：看起來是身分證（字母＋數字）才轉大寫、最多 10 碼；Email 也放在這格，打字中不動它
-    function idNorm(v) { return v.indexOf('@') >= 0 ? v.trim() : v.toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+    function idNorm(v) { return v.indexOf('@') >= 0 || !/^\s*[A-Za-z][A-Za-z]?[0-9\s-]*$/.test(v) ? v.trim() : v.toUpperCase().replace(/[^A-Z0-9]/g, ''); }
     idk.addEventListener('blur', function () { var v = idNorm(idk.value); if (v !== idk.value) idk.value = v; });
     idk.addEventListener('input', function () {
       if (!/^[A-Za-z][A-Za-z]?[0-9][0-9\s]*$/.test(idk.value.trim())) return;
@@ -110,14 +110,14 @@
     api('campPublicInfo', camp).then(function (c) {
       rememberLogo(c.loadImg);
       title.textContent = c.name; setAppName(c.name);
-      if (!c.studentLogin) { clear(note).appendChild(document.createTextNode('這個營隊還沒有開放直接登入，請打開報名系統的「學員專區」，按「進入營隊互動」。')); name.disabled = idk.disabled = btn.disabled = true; }
+      if (!c.studentLogin) clear(note).appendChild(document.createTextNode('這個營隊還沒有開放直接登入，請打開報名系統的「學員專區」，按「進入營隊互動」。'));
     }, function () {});
     var go = function () {
       err.textContent = '';
       if (viaCode(name, btn)) return;   // 假登出中：姓名欄是不是暗號（不是就鎖住，等倒數完才能登入）
       if (!name.value.trim() || !idk.value.trim()) { err.textContent = '請填姓名與身分證字號'; return; }
       idk.value = idNorm(idk.value);
-      if (idk.value.indexOf('@') < 0 && !/^[A-Z][A-Z0-9][0-9]{8}$/.test(idk.value)) { err.textContent = '身分證字號是 10 碼：英文字母開頭，例如 A123456789'; return; }
+      // 格式不對也送後端檢查（後端回一樣的提示）
       busy(btn, function () { return api('studentLogin', camp, name.value, idk.value); }).then(function (r) {
         loggedIn(btn, [name, idk]);
         store(TK, r.token, true);
@@ -223,7 +223,7 @@
     var go = function () {
       err.textContent = '';
       if (viaCode(name, btn)) return;
-      if (!dept.value.trim()) { err.textContent = '請選擇股別'; return; }
+      if (!dept.value.trim() && !pass.value.trim()) { passF.classList.remove('hidden'); err.textContent = '請選擇股別'; return; }   // 股別不選要填通行碼（後端判斷；不是隱藏帳號一樣回「請選擇股別」）
       busy(btn, function () { return api('workerLogin', camp, name.value, dept.value, pass.value); }).then(function (r) {
         loggedIn(btn, [name, dept, pass]);
         store(TK, r.token, true);
