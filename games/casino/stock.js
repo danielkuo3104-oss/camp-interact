@@ -387,6 +387,67 @@ CS.stockPanel = function (box, host, D) {
   return function () { s1(); s2(); stage.stop(); };
 };
 
+/* ---------------- 投影音效（Web Audio 即時合成，不用音檔） ----------------
+ *   倒數嗶聲、開盤鐘、插播警報＋重擊、快訊飛入、股價跳動（很小聲，漲高跌低）、名次上升、換冠軍、下一個消息前的心跳、收盤鐘＋歡呼、背景節奏。
+ *   瀏覽器規定要先點一下畫面才有聲音：投影右下角有「音效」按鈕（也記住開／關，和遊戲頁共用 ia_gfx_mute）。 */
+CS.stockSfx = function (host) {
+  var AC = window.AudioContext || window.webkitAudioContext, ac = null, out = null, nz = null, last = {};
+  var muted = function () { try { return localStorage.getItem('ia_gfx_mute') === '1'; } catch (e) { return false; } };
+  function ctx() {
+    if (!AC) return null;
+    if (!ac) { ac = new AC(); out = ac.createDynamicsCompressor(); var g = ac.createGain(); g.gain.value = 0.9; out.connect(g); g.connect(ac.destination); }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  function ok() { return !muted() && ctx() && ac.state === 'running'; }
+  function tone(f, at, len, type, vol, f2) {
+    var T = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, T); if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + len);
+    g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(vol || 0.2, T + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, T + len);
+    o.connect(g); g.connect(out); o.start(T); o.stop(T + len + 0.05);
+  }
+  function noise(at, len, vol, f0, f1, q) {
+    if (!nz) { nz = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); var d = nz.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    var T = ac.currentTime + at, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = nz; s.loop = true; f.type = 'bandpass'; f.Q.value = q || 1; f.frequency.setValueAtTime(f0, T); if (f1) f.frequency.exponentialRampToValueAtTime(f1, T + len);
+    g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(vol, T + Math.min(0.03, len / 3)); g.gain.exponentialRampToValueAtTime(0.0001, T + len);
+    s.connect(f); f.connect(g); g.connect(out); s.start(T); s.stop(T + len + 0.05);
+  }
+  function bell(f, at, vol) { [1, 2.76, 5.4, 8.93].forEach(function (m, i) { tone(f * m, at, 2.4 / (i + 1), 'sine', vol / (i + 1)); }); }
+  function boom(at, vol) { tone(90, at, 0.9, 'sine', vol || 0.5, 35); noise(at, 0.35, (vol || 0.5) * 0.4, 400, 80, 0.7); }
+  var S = {
+    cd: function (n) { tone(n <= 3 ? 1320 : 990, 0, 0.12, 'square', n <= 3 ? 0.12 : 0.08); if (n <= 3) tone(n <= 3 ? 660 : 495, 0, 0.18, 'sine', 0.15); },
+    open: function () { boom(0, 0.5); bell(523, 0.02, 0.35); bell(784, 0.25, 0.28); },
+    breaking: function () {
+      boom(0, 0.6);
+      for (var i = 0; i < 3; i++) { tone(988, 0.15 + i * 0.32, 0.14, 'square', 0.09); tone(740, 0.31 + i * 0.32, 0.14, 'square', 0.09); }
+      noise(0, 1.2, 0.08, 3000, 300, 0.6);
+    },
+    line: function (up) { noise(0, 0.28, 0.12, 400, 4000, 1.2); tone(up === false ? 330 : up ? 784 : 587, 0.22, 0.18, 'triangle', 0.16); },
+    tick: function (dir) { tone(dir > 0 ? 1760 : dir < 0 ? 1175 : 1480, 0, 0.035, 'sine', 0.035); },
+    rise: function () { tone(784, 0, 0.1, 'triangle', 0.14); tone(1175, 0.08, 0.16, 'triangle', 0.14); },
+    leader: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.07, i === 3 ? 0.5 : 0.1, 'sawtooth', 0.07); tone(f, i * 0.07, i === 3 ? 0.5 : 0.1, 'triangle', 0.12); }); },
+    heart: function (n) { var v = 0.25 + (5 - n) * 0.05; tone(70, 0, 0.18, 'sine', v, 45); tone(70, 0.2, 0.16, 'sine', v * 0.7, 45); },
+    close: function () { [0, 0.55, 1.1].forEach(function (a) { bell(659, a, 0.3); }); boom(1.7, 0.5); },
+    cheer: function () { for (var i = 0; i < 16; i++) noise(i * 0.09 + Math.random() * 0.05, 0.25, 0.05 + Math.random() * 0.05, 1200 + Math.random() * 2500, 0, 2); [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.1 + i * 0.12, i === 4 ? 0.9 : 0.16, 'triangle', 0.18); }); },
+    beat: function (lv) {
+      // 一拍（1.2 秒兩下大鼓＋反拍小鈸）；lv 0～2 越接近收盤越密
+      tone(120, 0, 0.22, 'sine', 0.28, 45); tone(120, 0.6, 0.22, 'sine', 0.24, 45);
+      noise(0.3, 0.05, 0.05, 8000, 0, 1); noise(0.9, 0.05, 0.05, 8000, 0, 1);
+      if (lv >= 1) { noise(0.15, 0.04, 0.03, 9000, 0, 1); noise(0.45, 0.04, 0.03, 9000, 0, 1); noise(0.75, 0.04, 0.03, 9000, 0, 1); noise(1.05, 0.04, 0.03, 9000, 0, 1); }
+      if (lv >= 2) { tone(55, 0, 0.5, 'sawtooth', 0.05); tone(55, 0.6, 0.5, 'sawtooth', 0.05); }
+    }
+  };
+  return {
+    play: function (name, a) { var gap = { rise: 600, leader: 6000, line: 0 }[name] || 0, now = Date.now(); if (gap && now - (last[name] || 0) < gap) return; last[name] = now; try { if (ok() && S[name]) S[name](a); } catch (e) {} },
+    ready: function () { return !!AC && !muted() && !!ac && ac.state === 'running'; },
+    unlock: function () { try { ctx(); } catch (e) {} },
+    muted: muted,
+    setMuted: function (v) { try { localStorage.setItem('ia_gfx_mute', v ? '1' : ''); } catch (e) {} if (!v) this.unlock(); },
+    close: function () { try { ac && ac.close(); } catch (e) {} }
+  };
+};
+
 /* ---------------- 投影：小隊排名＋走勢圖＋即時股價＋快訊（會動） ----------------
  *   一次跑完（主控按「開始」，stage.run＝開始時間）：倒數 10 秒 → 時間軸從開盤一路往前走到收盤（csStockPlan），
  *     走勢圖每 1.2 秒留一個點、每個時間點（開盤）留一條刻度；每一步開始時全螢幕插播快訊；跑馬燈即時股價；名次變動有箭頭；收盤揭曉冠軍。
@@ -405,6 +466,11 @@ CS.stockShow = function (el, host, D) {
   svg.setAttribute('class', 'cs-sx-svg'); svg.setAttribute('viewBox', '0 0 1000 520'); svg.setAttribute('preserveAspectRatio', 'none');
   el.appendChild(h('div', { class: 'cs-sx-grid' }, pan('cs-sx-rankw', '小隊即時排名', rank), pan('cs-sx-chart', '小隊市值走勢', svg, h('span', { class: 'cs-sx-leg' }, h('i', { class: 'cs-sx-capk' }), '本金 ' + csMoney(S.cap))), pan('cs-sx-news', '快訊・發生事件', newsBody), tiles));
   el.appendChild(over);
+  var sfx = CS.stockSfx(host), sbtn = h('button', { type: 'button', class: 'cs-sx-snd', onclick: function () { if (!sfx.ready()) { sfx.setMuted(false); } else sfx.setMuted(true); setTimeout(sndLbl, 150); } }, '');
+  function sndLbl() { var on = sfx.ready(), tx = sfx.muted() ? '音效：關（點一下打開）' : on ? '音效：開' : '點一下開啟音效'; if (sbtn.textContent !== tx) sbtn.textContent = tx; sbtn.classList.toggle('off', !on); }
+  el.appendChild(sbtn); sndLbl();
+  var unl = function () { if (!sfx.muted()) { sfx.unlock(); setTimeout(sndLbl, 150); } };
+  document.addEventListener('pointerdown', unl); document.addEventListener('keydown', unl);
   var mk = function (tag, at) { var e = document.createElementNS(NS, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); }); return e; };
   // 排名列（位置用 transform 移，名次變了會滑過去）
   var rows = {}, RH = 100 / Math.max(8, sqs.length);
@@ -423,7 +489,7 @@ CS.stockShow = function (el, host, D) {
 
   var st = { i: -1 }, target = -1, prices = [], lastSig = '', newsAt = null, yLo = 0, yHi = 0, bak = null;
   var pos = null, STEP = 2200, liveN = null, live = null, liveV = {}, hist = {};
-  var samples = [], runKey = '', brkAt = null, endShown = false, cdShown = null, Sv = S;
+  var lastBeat = null, samples = [], runKey = '', brkAt = null, endShown = false, cdShown = null, Sv = S;
   function cur0() { return csStockBak([{ c: 'w', d: { st: stage.get() } }], bak) || { i: -1 }; }
   function runOf(s) { return replay && s.i >= 0 ? openAt + 3000 : s.run || 0; }
   function rebuild() {
@@ -438,8 +504,9 @@ CS.stockShow = function (el, host, D) {
   }
   function loadA() { return host.inbox(ch, 0).then(function (r) { A = csStockAllocs(r.items || [], S); bak = csStockBak(r.items, null); lastSig = ''; }, function () {}); }
   function tick() {
+    sndLbl();
     var s = cur0(), sig = JSON.stringify([s.i, s.out, s.ts, s.run, Object.keys(A).map(function (k) { return k + A[k].length; })]);
-    if (sig !== lastSig) { var was = target; lastSig = sig; rebuild(); if (target > was && was > -2 && !runOf(st)) host.fx.sound('drum'); }
+    if (sig !== lastSig) { var was = target; lastSig = sig; rebuild(); if (target > was && was > -2 && !runOf(st)) sfx.play('breaking'); }
   }
   /** 一次跑完：第 n 格的股價與各隊市值（算過的存起來） */
   function sample(n, plan, run) {
@@ -471,7 +538,7 @@ CS.stockShow = function (el, host, D) {
     vals.forEach(function (r, k) {
       var R = rows[r.n], d = r.v - S.cap, c = R.el.children;
       if (R.rk !== k) {
-        if (R.rk >= 0 && k < R.rk) { R.mv.textContent = '▲' + (R.rk - k); R.mv.className = 'cs-sx-mv up'; R.mvT = now + 2500; R.el.classList.remove('rise'); void R.el.offsetWidth; R.el.classList.add('rise'); }
+        if (R.rk >= 0 && k < R.rk) { if (k === 0) sfx.play('leader'); else if (k < 3) sfx.play('rise'); R.mv.textContent = '▲' + (R.rk - k); R.mv.className = 'cs-sx-mv up'; R.mvT = now + 2500; R.el.classList.remove('rise'); void R.el.offsetWidth; R.el.classList.add('rise'); }
         else if (R.rk >= 0 && k > R.rk) { R.mv.textContent = '▼' + (k - R.rk); R.mv.className = 'cs-sx-mv down'; R.mvT = now + 2500; }
         R.rk = k; R.el.style.transform = 'translateY(' + (k * 100) + '%)'; c[0].textContent = String(k + 1); R.el.classList.toggle('top', k === 0);
       }
@@ -519,7 +586,8 @@ CS.stockShow = function (el, host, D) {
     box.appendChild(lines);
     clear(over); over.appendChild(box); over.className = 'cs-sx-over on brk';
     el.classList.remove('shock'); void el.offsetWidth; el.classList.add('shock');
-    host.fx.sound('drum');
+    sfx.play('breaking');
+    [].forEach.call(lines.children, function (ln, j) { setTimeout(function () { if (over.firstChild === box) sfx.play('line', ln.classList.contains('up') ? true : ln.classList.contains('down') ? false : null); }, 500 + j * 600); });
     var me = box; setTimeout(function () { if (over.firstChild === me) { over.className = 'cs-sx-over'; clear(over); } }, 5200);
   }
   /* ---- 一次跑完 ---- */
@@ -529,23 +597,23 @@ CS.stockShow = function (el, host, D) {
     // 倒數
     if (e < 0) {
       var left = Math.ceil(-e / 1000);
-      if (cdShown !== left) { cdShown = left; clear(over); over.className = 'cs-sx-over on cd'; over.appendChild(h('div', { class: 'cs-sx-cd' }, h('small', null, '即將開盤'), h('b', null, String(left)))); if (left <= 5) host.fx.sound('tick'); }
+      if (cdShown !== left) { cdShown = left; clear(over); over.className = 'cs-sx-over on cd'; over.appendChild(h('div', { class: 'cs-sx-cd' }, h('small', null, '即將開盤'), h('b', null, String(left)))); sfx.play('cd', left); }
       setHead([S.title, 'wait', '即將開盤', '', '倒數 ' + left + ' 秒']);
       setRank(function () { return S.cap; }); setTiles(csStockIssue(S), null, -1); setNews(-1);
       drawChartRun(plan, run, -1); return;
     }
-    if (cdShown !== null) { cdShown = null; if (over.classList.contains('cd')) { over.className = 'cs-sx-over'; clear(over); } }
+    if (cdShown !== null) { cdShown = null; if (over.classList.contains('cd')) { over.className = 'cs-sx-over'; clear(over); } if (e < 3000) sfx.play('open'); }
     var n = Math.min(Math.floor(e / CS_STOCK_TICK), Math.floor(total / CS_STOCK_TICK)), sm = sample(n, plan, run), k = sm.k, seg = plan.segs[k], done = e >= total && Sv.steps[N - 1].kind === 'final';
     // 插播（剛進這一步 6 秒內才播，晚打開的不補播）
     if (brkAt !== k) { var fresh = e - seg.t0 < 6000; brkAt = k; if (fresh) breaking(k); setNews(k, fresh); }
     // 收盤揭曉
     if (done && !endShown) {
-      endShown = true;
+      endShown = true; if (e - total < 15000) sfx.play('close');
       var top = sqs.map(function (q) { return { q: q, v: sm.v[q] }; }).sort(function (a, b) { return b.v - a.v; })[0];
       if (top && e - total < 15000) setTimeout(function () {
         clear(over); over.className = 'cs-sx-over on end';
         over.appendChild(h('div', { class: 'cs-sx-endb' }, h('small', null, '收盤・冠軍'), h('b', null, csSq(top.q)), h('em', null, csMoney(top.v) + '（' + (top.v >= S.cap ? '+' : '−') + Math.abs(Math.round((top.v - S.cap) / S.cap * 1000) / 10) + '%）')));
-        host.fx.sound('win'); host.fx.fireworks && host.fx.fireworks({ n: 6 });
+        sfx.play('cheer'); host.fx.fireworks && host.fx.fireworks({ n: 6 });
         setTimeout(function () { if (over.classList.contains('end')) { over.className = 'cs-sx-over'; clear(over); } }, 9000);
       }, 1200);
     }
@@ -554,6 +622,16 @@ CS.stockShow = function (el, host, D) {
     var clock = ('0' + Math.floor(mm / 60)).slice(-2) + ':' + ('0' + Math.floor(mm % 60)).slice(-2);
     var nx = Sv.steps[k + 1], lft = nx ? Math.max(0, Math.ceil((run + plan.segs[k + 1].t0 - now) / 1000)) : 0;
     setHead([S.title, done ? 'end' : 'on', done ? '已收盤' : '開盤中', clock, Sv.steps[k].title, nx && !done ? '下一個消息　' + nx.title : '', nx && !done ? lft + ' 秒' : '']);
+    // 每一格（1.2 秒）：背景節奏、股價跳動聲、下一個消息前 5 秒心跳
+    if (n !== lastBeat && !done) {
+      var fresh2 = lastBeat !== null; lastBeat = n;
+      if (fresh2) {
+        var mv = 0; S.stocks.forEach(function (x) { var a0 = (sample(Math.max(0, n - 1), plan, run).p || {})[x.id], b0 = sm.p[x.id]; if (!x.tbd && a0 !== undefined) mv += b0 > a0 ? 1 : b0 < a0 ? -1 : 0; });
+        sfx.play('beat', e / total > 0.75 ? 2 : k >= 1 ? 1 : 0);
+        sfx.play('tick', mv);
+        if (nx && lft > 0 && lft <= 5) sfx.play('heart', lft);
+      }
+    }
     setRank(function (q) { return sm.v[q]; });
     setTiles(sm.p, prices[k], k);
     drawChartRun(plan, run, n);
@@ -645,5 +723,5 @@ CS.stockShow = function (el, host, D) {
   loadA().then(tick);
   var s1 = host.every(300, tick), s2 = host.every(10000, loadA);
   requestAnimationFrame(frame);
-  return function () { alive = false; s1(); s2(); stage.stop(); };
+  return function () { alive = false; s1(); s2(); stage.stop(); document.removeEventListener('pointerdown', unl); document.removeEventListener('keydown', unl); sfx.close(); };
 };
