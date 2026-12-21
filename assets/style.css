@@ -146,7 +146,9 @@ html.side-student, html.side-student body { overscroll-behavior-y: contain; }
 .sched .it:last-child { border-bottom: 0; }
 .sched .tm { font-variant-numeric: tabular-nums; color: var(--brand); font-weight: 700; min-width: 48px; }
 .sched .it.link { cursor: pointer; } .sched .it.link .nm::after { content: ' ›'; color: var(--text-3); }
-.sched .day { font-weight: 700; color: var(--text-2); font-size: 12.5px; padding-top: 10px; }
+.sched .day { font-weight: 700; color: var(--brand); background: var(--brand-soft); font-size: 14px; padding: 7px 12px; margin: 18px 0 4px; border-radius: var(--radius-sm); position: sticky; top: 0; z-index: 1; }
+.sched .day:first-child { margin-top: 2px; }
+.sched .it:has(+ .day) { border-bottom: 0; }
 .fb .sf-more { display: block; margin: 6px 0 -4px auto; padding: 6px 2px; border: 0; background: none; color: var(--brand); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
 .fb .sf-more::after { content: ' ›'; }
 .app-shell.night .fb .sf-more { color: #8fd0d6; }
@@ -167,7 +169,7 @@ html.side-student, html.side-student body { overscroll-behavior-y: contain; }
 .app-shell.night .muted, .app-shell.night .contact .who small { color: #a8b5cc; }
 .app-shell.night .contact { border-color: #263553; }
 .app-shell.night .app-tabs { background: #0c1320; border-color: #263553; }
-.app-shell.night .sched .tm { color: #8fd0d6; } .app-shell.night .sched .it, .app-shell.night .sched .day { border-color: #263553; color: inherit; }
+.app-shell.night .sched .tm { color: #8fd0d6; } .app-shell.night .sched .it, .app-shell.night .sched .day { border-color: #263553; color: inherit; } .app-shell.night .sched .day { background: #22304d; color: #8fd0d6; }
 .app-shell.night .sched .it.now { background: #3a2f1e; } .app-shell.night .sched .it.now .tm { color: #f2c27e; }
 .app-shell.night .board .r { border-color: #263553; } .app-shell.night .board .r.me { background: #23314d; } .app-shell.night .rk { background: #263553; color: var(--night-text); }
 .app-shell.night .night-banner { background: #23314d; }
