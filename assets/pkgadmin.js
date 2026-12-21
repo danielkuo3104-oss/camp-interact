@@ -873,11 +873,26 @@ var PkgAdmin = (function () {
         var name = inp(''), squad = inp('', { type: 'number', min: 1 });
         form('手動新增學員', [field('姓名', name), field('小隊', squad), h('div', { class: 'hint' }, '正式學員請從報名系統同步；手動新增的學員不能從學員專區進入，只用於測試畫面。')], function () { return run('student.save', { name: name.value, squad: squad.value }, { action: 'create' }); });
       });
-      box.appendChild(bar(add, h('span', { class: 'hint' }, '有效 ' + active.length + ' 位')));
+      var inact = D.students.length - active.length;
+      // 無效（取消／候補）排到最後；可選擇隱藏（記在這台裝置）
+      var hideOff = false; try { hideOff = localStorage.getItem('ia_stu_hide_inactive') === '1'; } catch (e) {}
+      var tblBox = h('div');
+      var draw = function () {
+        var list = D.students.filter(function (s) { return !(hideOff && s.data.active === false); }).sort(function (a, b) {
+          return ((a.data.active === false) - (b.data.active === false)) || ((Number(a.data.squad) || 99) - (Number(b.data.squad) || 99)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+        });
+        tblBox.innerHTML = '';
+        tblBox.appendChild(table(['學員代碼', '姓名', '小隊', '房間', '狀態'], list.map(function (s) {
+          var off = s.data.active === false;
+          return h('tr', off ? { class: 'muted' } : null, h('td', { class: 'small' }, s.id), h('td', null, s.data.name), h('td', null, s.data.squad || '—'), h('td', null, s.data.room || '—'), h('td', null, off ? h('span', { class: 'tag' }, '無效（取消／候補）') : h('span', { class: 'tag ok' }, '有效'), s.data.manual ? h('span', { class: 'tag info', style: { marginLeft: '4px' } }, '手動') : null));
+        }), D.students.length ? '無效學員已隱藏' : '還沒有學員。到「營隊設定」完成串接後按「從報名後台同步」。'));
+      };
+      var hideCb = h('input', { type: 'checkbox', onchange: function () { hideOff = hideCb.checked; try { localStorage.setItem('ia_stu_hide_inactive', hideOff ? '1' : '0'); } catch (e) {} draw(); } });
+      hideCb.checked = hideOff;
+      box.appendChild(bar(add, h('span', { class: 'hint' }, '有效 ' + active.length + ' 位' + (inact ? '，無效 ' + inact + ' 位（排在最後）' : '')), inact ? h('label', { class: 'small', style: { display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer' } }, hideCb, '隱藏無效') : null));
       box.appendChild(h('div', { class: 'hint', style: { marginBottom: '8px' } }, '報名系統是正式資料來源：互動系統只保存學員代碼、姓名、小隊、房間與是否有效，分隊、分房要在報名系統改。'));
-      box.appendChild(table(['學員代碼', '姓名', '小隊', '房間', '狀態'], D.students.slice().sort(function (a, b) { return (Number(a.data.squad) || 99) - (Number(b.data.squad) || 99); }).map(function (s) {
-        return h('tr', null, h('td', { class: 'small' }, s.id), h('td', null, s.data.name), h('td', null, s.data.squad || '—'), h('td', null, s.data.room || '—'), h('td', null, s.data.active === false ? h('span', { class: 'tag' }, '無效（取消／候補）') : h('span', { class: 'tag ok' }, '有效'), s.data.manual ? h('span', { class: 'tag info', style: { marginLeft: '4px' } }, '手動') : null));
-      }), '還沒有學員。到「營隊設定」完成串接後按「從報名後台同步」。'));
+      box.appendChild(tblBox);
+      draw();
     },
     rooms: function (box, D) {
       var act = D.students.filter(function (s) { return s.data.active !== false; });
