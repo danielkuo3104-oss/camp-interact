@@ -139,7 +139,7 @@ var CrashFx = (function () {
     try { if (!preview) localStorage.setItem(k, '1'); } catch (e) {}
     setTimeout(function () {
       confetti(false);
-      if (window.modal) modal({ title: '謝謝你第一個報名！', body: el('p', 'fe-thx', '你是這一屆第一位報名的學員。這個營隊裡藏了幾個只有你看得到的小東西，慢慢找吧 😉'), actions: [{ text: '好，我去找找', cls: 'primary' }] });
+      if (window.modal) modal({ title: '謝謝你第一個報名！', body: el('p', 'fe-thx', '你是這一屆第一位報名的學員。這個營隊裡藏了幾個只有你看得到的小東西，慢慢找吧。'), actions: [{ text: '好，我去找找', cls: 'primary' }] });
       if (found) found('first-thanks');
     }, 600);
     return true;
