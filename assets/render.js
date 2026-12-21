@@ -1140,8 +1140,11 @@ var Front = (function () {
     // 連到活動的行程：點了打開活動卡片（活動還沒公開就沒有卡片，有活動頁時照舊到那一頁）
     var map = function (arr, showDay) { return arr.map(function (x) { var a = acts[x.activity]; return { date: x.date, time: x.time, end: x.end, title: x.title, note: x.note, act: a || null, page: a ? 'act' : pageOf(x), showDay: showDay }; }); };
     var go = function (it, row) { if (it.act) openAct(it.act, env, row); else env.nav(it.page); };
-    if (which === 'today') return card('今日行程 · ' + dayLabel(t.ymd), schedList(map(items.filter(function (x) { return x.date === t.ymd; })), go));
-    if (which === 'tomorrow') return card('明日行程 · ' + dayLabel(tm.ymd), schedList(map(items.filter(function (x) { return x.date === tm.ymd; })), go));
+    // 今日／明日行程下方「看更多」：跳到放完整行程表的那一頁（找不到就不顯示）
+    var fullPg = (env.blocks || []).filter(function (b) { var d = b.data || {}; return b.type === 'pkg' && d.pkg === 'studentflow' && d.view === 'all' && pageById(env, b.page); }).map(function (b) { return b.page; })[0];
+    var more = fullPg ? h('button', { class: 'sf-more', type: 'button', onclick: function () { env.nav(fullPg); } }, '看更多') : null;
+    if (which === 'today') return card('今日行程 · ' + dayLabel(t.ymd), schedList(map(items.filter(function (x) { return x.date === t.ymd; })), go), more);
+    if (which === 'tomorrow') return card('明日行程 · ' + dayLabel(tm.ymd), schedList(map(items.filter(function (x) { return x.date === tm.ymd; })), go), more);
     return card(title, schedList(map(items, true), go));
   }
 
