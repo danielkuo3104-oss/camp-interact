@@ -127,7 +127,7 @@
       }, function (e) { err.textContent = e.message; });
     };
     btn.addEventListener('click', go);
-    [name, idk].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); }); });
+    [name, idk].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !imeBusy(e)) go(); }); });
     screen(h('div', { class: 'login-wrap' }, h('div', { class: 'card login-card col' },
       h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, '營'), '學員端'), title,
       field('姓名', name), field('身分證字號', idk), err, btn, note, installTip())));
@@ -231,7 +231,7 @@
       }, function (e) { err.textContent = e.message; });
     };
     btn.addEventListener('click', go);
-    [name, deptTx, pass].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); }); });
+    [name, deptTx, pass].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !imeBusy(e)) go(); }); });
     screen(h('div', { class: 'login-wrap' }, h('div', { class: 'card login-card col' },
       h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, '營'), '工作人員端'), title,
       field('姓名', name), deptF, passF, err, btn, installTip())));

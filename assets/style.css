@@ -298,7 +298,9 @@ html.side-student, html.side-student body { overscroll-behavior-y: contain; }
 .fe-br { display: flex; flex-direction: column; gap: 6px; }
 .fe-n { font-size: 11px; color: var(--text-3); min-width: 18px; }
 /* 一覽表（試算表式編輯） */
+/* 一覽表的工具列（儲存變更）捲下去也看得到 */
 .g-bar { margin-bottom: 8px; }
+@media (min-width: 761px) { .g-bar { position: sticky; top: 0; z-index: 12; background: var(--bg); padding: 6px 0; } }
 .g-wrap { overflow-x: auto; }
 .t.grid { table-layout: fixed; min-width: 100%; }
 .t.grid td { padding: 2px 4px; vertical-align: middle; }

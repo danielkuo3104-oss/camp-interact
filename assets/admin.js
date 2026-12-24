@@ -668,7 +668,7 @@ function guoScan(reload) {
   document.body.appendChild(ov);
   var stream = null, on = true, busy = false, last = -1, cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), tm = 0;
   function stop() { on = false; clearTimeout(tm); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); ov.remove(); if (reload) reload(); }
-  code.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
+  code.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !imeBusy(e)) go.click(); });
   function tick() {
     if (!on) return;
     if (!busy && vid.readyState >= 2 && vid.videoWidth && window.Rift && Rift.qrdecode) {
