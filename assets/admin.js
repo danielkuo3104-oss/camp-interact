@@ -905,15 +905,19 @@ A.views.settings = function (m) {
     api('getBackups', A.camp).then(function (r) {
       clear(bk).appendChild(h('h2', null, '備份與復原'));
       var freq = sel([{ value: 'off', label: '不自動備份' }, { value: 'daily', label: '每天' }, { value: 'weekly', label: '每週' }], r.settings.freq), keep = inp(r.settings.keep, { type: 'number', min: 1, max: 30 });
+      var hourly = h('input', { type: 'checkbox' }); hourly.checked = r.settings.hourly !== false;
       bk.appendChild(h('div', { class: 'row wrap', style: { alignItems: 'flex-end' } }, h('div', { style: { width: '160px' } }, field('自動整庫備份', freq)), h('div', { style: { width: '120px' } }, field('保留份數', keep)),
-        h('button', { class: 'btn', onclick: function (e) { busy(e.target, function () { return A.op('camp.settings', { data: { backup: { freq: freq.value, keep: Number(keep.value) } } }); }).then(function () { toast('已儲存'); }, function () {}); } }, '儲存備份設定'),
+        h('button', { class: 'btn', onclick: function (e) { busy(e.target, function () { return A.op('camp.settings', { data: { backup: { freq: freq.value, keep: Number(keep.value), hourly: hourly.checked } } }); }).then(function () { toast('已儲存'); }, function () {}); } }, '儲存備份設定'),
         h('span', { class: 'grow' }),
+        h('button', { class: 'btn', title: '整份營隊資料庫存成 Excel 檔，下載到這台電腦', onclick: function (e) { busy(e.target, exportXlsx).then(null, function () {}); } }, iconText('download', '下載整份資料（Excel）')),
         h('button', { class: 'btn primary', onclick: function (e) { busy(e.target, function () { return A.op('backup.create', { data: { note: '手動備份' } }); }).then(function () { toast('已建立備份'); loadBk(); }, function () {}); } }, '立即備份')));
+      bk.appendChild(h('label', { class: 'row', style: { gap: '6px', alignItems: 'center' } }, hourly, h('span', null, '營期中每小時再多備份一份（資料有變動才備份，保留最近 24 份、3 天後自動刪除；驗收日程也算營期）')));
       bk.appendChild(h('div', { class: 'hint' }, '復原不會覆蓋現有檔案：系統會先替目前的資料再備份一次，再把選的備份複製成新的營隊資料庫並改用它，原本的檔案保留在雲端硬碟。'));
+      bk.appendChild(h('div', { class: 'hint' }, '「下載整份資料」會把營隊資料庫（名單、分數、流程、所有 Package 資料、操作紀錄）存成 Excel 到這台電腦，含學員個資，請妥善保管。營隊開始前、每天晚上各下載一份，現場網路或 Google 出問題時還查得到資料。'));
       if (!r.list.length) { bk.appendChild(h('div', { class: 'empty' }, '還沒有備份')); return; }
       bk.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['時間', '種類', '說明', '到期', ''].map(function (x) { return h('th', null, x); }))),
         h('tbody', null, r.list.map(function (b) {
-          return h('tr', null, h('td', null, fmt(b.at)), h('td', null, { full: '手動', auto: '定時', migration: '遷移前（' + b.pkg + '）' }[b.kind] || b.kind), h('td', { class: 'small' }, b.note), h('td', { class: 'small' }, b.expires ? fmt(b.expires) : '依保留份數'),
+          return h('tr', null, h('td', null, fmt(b.at)), h('td', null, { full: '手動', auto: '定時', hourly: '營期每小時', migration: '遷移前（' + b.pkg + '）' }[b.kind] || b.kind), h('td', { class: 'small' }, b.note), h('td', { class: 'small' }, b.expires ? fmt(b.expires) : '依保留份數'),
             h('td', null, h('div', { class: 'row', style: { gap: '4px' } }, h('button', { class: 'btn sm', onclick: function () { restore(b); } }, '復原'), h('button', { class: 'btn sm ghost', onclick: function () {
               confirmBox('刪除備份', '刪除 ' + fmt(b.at) + ' 的' + (b.kind === 'migration' ? '「' + b.pkg + '」遷移前' : '') + '備份？刪除後無法再用它復原。', '刪除', true).then(function (ok) {
                 if (ok) A.op('backup.delete', { target: { backup: b.id }, data: { confirm: b.id } }).then(function () { toast('已刪除'); loadBk(); }, fail);
@@ -921,6 +925,15 @@ A.views.settings = function (m) {
             } }, '刪除'))));
         })))));
     }, fail);
+  };
+  /** 一鍵匯出：後端把營隊資料庫轉成 xlsx（base64），在這裡存成檔案 */
+  var exportXlsx = function () {
+    return api('campExport', A.camp).then(function (x) {
+      var bin = atob(x.b64), u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      saveBlob(new Blob([u8], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.name);
+      toast('已下載 ' + x.name + '（' + Math.max(1, Math.round(x.size / 1024)) + ' KB）');
+    });
   };
   var restore = function (b) {
     var nm = inp('', { placeholder: I.name });
