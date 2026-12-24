@@ -142,14 +142,34 @@ CS.stockWatch = function (host) {
   load(); var s = host.every(20000, load);
   return {
     values: function () {
-      var st = csStockBak([{ c: 'w', d: { st: stage.get() } }], bak) || { i: -1 }, o = {};
-      Object.keys(A).forEach(function (sq) { var v = csStockValueAt(S, A[sq], st.i, st.out, S.cap) - S.cap; if (v) o[sq] = v; });
+      var st = csStockBak([{ c: 'w', d: { st: stage.get() } }], bak) || { i: -1 }, o = {}, pl = csStockPlay(S, st, host.now()), i = pl ? (pl.pre ? -1 : pl.done ? S.steps.length - 1 : pl.k) : st.i;
+      Object.keys(A).forEach(function (sq) { var v = csStockValueAt(S, A[sq], i, st.out, S.cap) - S.cap; if (v) o[sq] = v; });
       return Object.keys(o).length ? o : null;
     },
     stop: function () { s(); stage.stop(); }
   };
 };
-function csArrow(now, prev) { return now > prev ? ['up', '▲ ' + csMoney(now - prev)] : now < prev ? ['down', '▼ ' + csMoney(prev - now)] : ['flat', '—']; }
+function csArrow(now, prev) { return now > prev ? ['up', '+' + csMoney(now - prev)] : now < prev ? ['down', '−' + csMoney(prev - now)] : ['flat', '持平']; }
+/** 每家公司一個代表色（配股組成條、學員公司卡、投影股價磚的色條）：和賭場的墨綠、金色搭 */
+var CS_STK_COL = ['#d4a537', '#3f8fb0', '#d0564b', '#4f9d6e', '#8a6cc0', '#e08a3c', '#3a8c8c', '#b07a5a', '#6f88c9', '#a7a24a'];
+function csStkCol(S, id) { var k = 0; S.stocks.forEach(function (x, i) { if (x.id === id) k = i; }); return CS_STK_COL[k % CS_STK_COL.length]; }
+/** 線條箭頭（漲／跌／持平），不用符號字元：回傳 <svg> */
+var CS_ARW = { up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', flat: 'M5 12h14' };
+function csArwSvg(dir, size) {
+  var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', String(size || 14)); s.setAttribute('height', String(size || 14)); s.setAttribute('class', 'cs-arw'); s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', CS_ARW[dir] || CS_ARW.flat); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2.6'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+  s.appendChild(p); return s;
+}
+function csArwSet(svg, dir) { var p = svg && svg.firstChild; if (p && p.getAttribute('d') !== CS_ARW[dir]) p.setAttribute('d', CS_ARW[dir] || CS_ARW.flat); }
+/** 漲跌標籤（工作人員表格用）：線條箭頭＋金額 */
+function csChg(host, now, prev) { var a = csArrow(now, prev); return host.h('span', { class: 'cs-chg ' + a[0] }, csArwSvg(a[0], 13), a[1]); }
+/** 配股組成條：每家公司一段（顏色＝公司代表色） */
+function csAllocBar(host, S, a, cls) {
+  var h = host.h, bar = h('div', { class: 'cs-mix' + (cls ? ' ' + cls : '') });
+  S.stocks.forEach(function (x) { var v = Number(a && a[x.id]) || 0; if (v > 0) bar.appendChild(h('i', { style: { width: v + '%', background: csStkCol(S, x.id) }, title: x.name + ' ' + v + '%' })); });
+  return bar;
+}
 
 /** 一次跑完：整段時間軸。每一步一段（第一步如果不動股價只給 0.4 段），總長 stockReplay 秒 */
 function csStockPlan(S) {
@@ -179,26 +199,40 @@ function csStockRunAt(S, plan, prices, run, n) {
 
 /* ---------------- 學員：公司資訊 ---------------- */
 CS.stockPlayer = function (box, host, D) {
-  var h = host.h, S = csStockCfg(host.data), c = h('div', { class: 'card cs-card' });
-  box.appendChild(c);
-  c.appendChild(h('div', { class: 'cs-t' }, S.title));
-  c.appendChild(h('div', { class: 'small muted' }, '每隊有 ' + csMoney(S.cap) + ' 可以投資。請隊輔到股市櫃檯，以 5% 為單位把錢分配到下面的公司（合計 100%）。開盤後的股價、各隊市值與排名請看大螢幕。'));
+  var h = host.h, S = csStockCfg(host.data);
+  // 上方：墨綠底金字的說明卡（本金＋三個步驟）
+  box.appendChild(h('div', { class: 'cs-stk-hero' },
+    h('div', { class: 'cs-stk-hero-t' }, h('small', null, '模擬股市'), h('b', null, S.title)),
+    h('div', { class: 'cs-stk-cap' }, h('small', null, '每隊本金'), h('b', null, csMoney(S.cap))),
+    h('ol', { class: 'cs-stk-how' },
+      h('li', null, host.icon('users', 18), h('span', null, '隊輔到股市櫃檯，幫小隊配股')),
+      h('li', null, host.icon('chart', 18), h('span', null, '以 5% 為單位分到各公司，合計 100%')),
+      h('li', null, host.icon('screen', 18), h('span', null, '開盤後的股價、市值與排名看大螢幕')))));
+  var c = h('div', { class: 'card cs-card' }), live = S.stocks.filter(function (x) { return !x.tbd; }).length;
+  c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '上市公司'), h('span', { class: 'small muted' }, live + ' 家' + (live < S.stocks.length ? '・' + (S.stocks.length - live) + ' 家待公布' : ''))));
   var g = h('div', { class: 'cs-cos' });
-  S.stocks.forEach(function (x) { g.appendChild(h('div', { class: 'cs-co' + (x.tbd ? ' tbd' : '') }, h('div', { class: 'cs-co-hd' }, h('b', null, x.name), h('span', { class: 'cs-co-p' }, '發行價 ' + csMoney(x.price))), x.intro ? h('div', { class: 'small' }, x.intro) : null)); });
+  S.stocks.forEach(function (x) {
+    g.appendChild(h('div', { class: 'cs-co' + (x.tbd ? ' tbd' : ''), style: { '--c': csStkCol(S, x.id) } },
+      h('span', { class: 'cs-co-mk', 'aria-hidden': 'true' }, x.name.charAt(0)),
+      h('div', { class: 'cs-co-tx' }, h('b', null, x.name), x.intro ? h('div', { class: 'small' }, x.intro) : null),
+      h('div', { class: 'cs-co-p' }, h('small', null, '發行價 '), h('b', null, csMoney(x.price)))));
+  });
   c.appendChild(g);
+  box.appendChild(c);
   return null;
 };
-/** 已經播報過的新聞（新的在上面）：確定事件、盤中快訊、傳聞（還沒開獎的標「傳聞」） */
+/** 已經播報過的新聞（新的在上面）：開獎、確定事件、盤中快訊、傳聞（還沒開獎的標「下次開盤揭曉」） */
 CS.stockFeed = function (host, S, st) {
   var h = host.h, out = [];
   if (!st || !(st.i >= 0)) return out;
+  var item = function (cls, tag, title, say, extra) { return h('div', { class: 'cs-news ' + cls }, h('div', { class: 'cs-news-hd' }, h('span', { class: 'cs-news-tag' }, tag), h('b', null, title)), say ? h('div', { class: 'small' }, say) : null, extra || null); };
   for (var i = st.i; i >= 0; i--) {
     var s = S.steps[i], items = [];
-    s.settle.forEach(function (rid) { var r = S.rumors[rid], o = r && st.out && st.out[rid] !== undefined ? r.outcomes[st.out[rid]] : null; if (o) items.push(h('div', { class: 'cs-news res' }, h('b', null, '【開獎】' + (o.label || '') + (o.x ? '（×' + o.x + '）' : '')), h('div', { class: 'small' }, o.say || ''))); });
-    if (s.event && (s.event.head || s.event.say)) items.push(h('div', { class: 'cs-news ev' }, h('b', null, '【確定】' + (s.event.head || '')), h('div', { class: 'small' }, s.event.say || '')));
-    if (s.kind === 'adj' && (s.head || s.say)) items.push(h('div', { class: 'cs-news adj' }, h('b', null, '【快訊】' + s.head), h('div', { class: 'small' }, s.say)));
-    s.rumors.forEach(function (r) { var done = st.out && st.out[r.id] !== undefined; items.push(h('div', { class: 'cs-news rum' + (done ? ' done' : '') }, h('b', null, '【傳聞】' + (r.title || '')), h('div', { class: 'small' }, r.say || ''), done ? null : h('div', { class: 'small cs-tagw' }, '下次開盤揭曉'))); });
-    if (items.length) out.push(h('div', { class: 'cs-newsgrp' }, h('div', { class: 'small muted' }, s.at + ' ' + s.title), items));
+    s.settle.forEach(function (rid) { var r = S.rumors[rid], o = r && st.out && st.out[rid] !== undefined ? r.outcomes[st.out[rid]] : null; if (o) items.push(item('res' + (Number(o.x) >= 1 ? ' up' : ' down'), '開獎', (o.label || '') + (o.x ? '　×' + o.x : ''), o.say || '')); });
+    if (s.event && (s.event.head || s.event.say)) items.push(item('ev', '確定', s.event.head || '', s.event.say || ''));
+    if (s.kind === 'adj' && (s.head || s.say)) items.push(item('adj', '快訊', s.head, s.say));
+    s.rumors.forEach(function (r) { var done = st.out && st.out[r.id] !== undefined && S.steps.slice(0, st.i + 1).some(function (x) { return x.settle.indexOf(r.id) >= 0; }); items.push(item('rum' + (done ? ' done' : ''), '傳聞', r.title || '', r.say || '', done ? null : h('div', { class: 'small cs-tagw' }, '下次開盤揭曉'))); });
+    if (items.length) out.push(h('div', { class: 'cs-newsgrp' }, h('div', { class: 'cs-news-when' }, h('b', null, s.at), h('span', null, s.title)), items));
   }
   return out;
 };
@@ -226,43 +260,50 @@ CS.stockPanel = function (box, host, D) {
   /* ---- 配股櫃檯 ---- */
   function desk() {
     var st = cur(), can = csStockCanOrder(S, st), A = allocs(), P = st.i >= 0 ? csStockPrices(S, st.i, st.out).p : csStockIssue(S);
+    var nDone = csSquadList(D).filter(function (n) { return (A[String(n)] || []).length; }).length;
     var c = h('div', { class: 'card cs-card' });
     c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, CS.it(host, 'swap', '配股櫃檯')), h('span', { class: 'cs-phase ' + (can.ok ? 'open' : 'closed') }, can.ok ? '開放配股' : can.why)));
-    c.appendChild(h('div', { class: 'small muted' }, '每隊 ' + csMoney(S.cap) + '，以 5% 為單位分配到各公司，合計要剛好 100%。' + (st.i >= 0 ? '開盤後調整＝用現在的市值、照新比例重新分配。' : '')));
-    c.appendChild(h('div', { class: 'cs-lbl' }, '小隊'));
-    c.appendChild(CS.squadPicker(host, D, sq, function (n) { sq = String(n); host.save('ssq', sq); render(true); }));
+    c.appendChild(h('div', { class: 'small muted' }, '每隊本金 ' + csMoney(S.cap) + '，以 5% 為單位分配到各公司，合計要剛好 100%。' + (st.i >= 0 ? '開盤後調整＝用現在的市值、照新比例重新分配。' : '')));
+    c.appendChild(h('div', { class: 'cs-lbl' }, '選小隊（已配股 ' + nDone + ' / ' + D.squads + ' 隊）'));
+    var pk = CS.squadPicker(host, D, sq, function (n) { sq = String(n); host.save('ssq', sq); render(true); });
+    [].forEach.call(pk.children, function (b2, k) { if ((A[String(k + 1)] || []).length) b2.classList.add('has'); });
+    c.appendChild(pk);
     body.appendChild(c);
     if (sq) {
       var list = A[sq] || [], lastA = list.length ? list[list.length - 1] : null, V = csStockValueAt(S, list, st.i, st.out, S.cap);
       if (!draft[sq]) { draft[sq] = {}; S.stocks.forEach(function (x) { draft[sq][x.id] = lastA ? Number(lastA.a[x.id] || 0) : 0; }); }
-      var d = draft[sq], sum = S.stocks.reduce(function (s, x) { return s + (d[x.id] || 0); }, 0);
-      var f = h('div', { class: 'card cs-card' });
-      f.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, csSq(sq) + (lastA ? '　目前市值 ' + csMoney(V) : '　還沒配股')), lastA ? h('span', { class: 'small muted' }, '上次 ' + csHm(lastA.t) + (lastA.who ? '・' + lastA.who : '')) : null));
+      var d = draft[sq], sum = S.stocks.reduce(function (s2, x) { return s2 + (d[x.id] || 0); }, 0), base = lastA && st.i >= 0 ? V : S.cap;
+      var f = h('div', { class: 'card cs-card cs-alcard' });
+      f.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, csSq(sq)), lastA ? h('span', { class: 'cs-pill ok' }, '已配股・上次 ' + csHm(lastA.t) + (lastA.who ? ' ' + lastA.who : '')) : h('span', { class: 'cs-pill' }, '還沒配股')));
+      f.appendChild(h('div', { class: 'cs-al-kpi' }, h('div', null, h('small', null, lastA && st.i >= 0 ? '目前市值' : '可分配'), h('b', null, csMoney(base))), lastA ? h('div', null, h('small', null, '上次配股'), csAllocBar(host, S, lastA.a, 'sm'), h('span', { class: 'small muted' }, allocText(lastA.a))) : null));
       S.stocks.forEach(function (x) {
         var v = d[x.id] || 0, set = function (n) { d[x.id] = Math.max(0, Math.min(100, n)); render(true); };
         var rng = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(v), class: 'cs-al-rng', 'aria-label': x.name + ' 比例', disabled: !can.ok });
         rng.addEventListener('change', function () { set(Number(rng.value)); });
-        rng.addEventListener('input', function () { pc.textContent = rng.value + '%'; });
+        rng.addEventListener('input', function () { pc.textContent = rng.value + '%'; rng.style.setProperty('--v', rng.value + '%'); });
+        rng.style.setProperty('--v', v + '%');
         var pc = h('b', { class: 'cs-al-pc' }, v + '%');
-        f.appendChild(h('div', { class: 'cs-al' + (v ? ' on' : '') },
-          h('div', { class: 'cs-al-n' }, h('b', null, x.name), h('div', { class: 'small muted' }, (st.i >= 0 ? '股價 ' : '發行價 ') + csMoney(P[x.id]))),
-          h('button', { type: 'button', class: 'btn sm cs-al-m', disabled: !can.ok || v <= 0, onclick: function () { set(v - 5); } }, '－'), rng,
-          h('button', { type: 'button', class: 'btn sm cs-al-p', disabled: !can.ok || v >= 100 || sum >= 100, onclick: function () { set(v + 5); } }, '＋'),
-          pc, h('span', { class: 'cs-al-amt small' }, csMoney(Math.round((lastA && st.i >= 0 ? V : S.cap) * v / 100)))));
+        f.appendChild(h('div', { class: 'cs-al' + (v ? ' on' : '') + (x.tbd ? ' tbd' : ''), style: { '--c': csStkCol(S, x.id) } },
+          h('div', { class: 'cs-al-n' }, h('i', { class: 'cs-al-dot' }), h('div', null, h('b', null, x.name), h('div', { class: 'small muted' }, (st.i >= 0 ? '股價 ' : '發行價 ') + csMoney(P[x.id])))),
+          h('button', { type: 'button', class: 'btn sm cs-al-m', 'aria-label': x.name + ' 減 5%', disabled: !can.ok || v <= 0, onclick: function () { set(v - 5); } }, '－'), rng,
+          h('button', { type: 'button', class: 'btn sm cs-al-p', 'aria-label': x.name + ' 加 5%', disabled: !can.ok || v >= 100 || sum >= 100, onclick: function () { set(v + 5); } }, '＋'),
+          pc, h('span', { class: 'cs-al-amt small' }, csMoney(Math.round(base * v / 100)))));
       });
       var ok = sum === 100;
-      f.appendChild(h('div', { class: 'cs-al-sum' + (ok ? ' ok' : sum > 100 ? ' over' : '') }, h('div', { class: 'cs-al-bar' }, h('i', { style: { width: Math.min(100, sum) + '%' } })), h('b', null, '合計 ' + sum + '%'), h('span', { class: 'small' }, ok ? '可以送出' : sum > 100 ? '超過 ' + (sum - 100) + '%' : '還差 ' + (100 - sum) + '%')));
+      f.appendChild(h('div', { class: 'cs-al-sum' + (ok ? ' ok' : sum > 100 ? ' over' : '') }, csAllocBar(host, S, d, 'lg'), h('b', null, '合計 ' + sum + '%'), h('span', { class: 'small' }, ok ? '可以送出' : sum > 100 ? '超過 ' + (sum - 100) + '%' : '還差 ' + (100 - sum) + '%')));
       f.appendChild(h('div', { class: 'cs-row' },
-        h('button', { type: 'button', class: 'btn ghost', disabled: !can.ok, onclick: function () { S.stocks.forEach(function (x) { d[x.id] = 0; }); render(true); } }, '全部清掉'),
+        h('button', { type: 'button', class: 'btn ghost', disabled: !can.ok || !sum, onclick: function () { S.stocks.forEach(function (x) { d[x.id] = 0; }); render(true); } }, '全部清掉'),
+        lastA ? h('button', { type: 'button', class: 'btn ghost', disabled: !can.ok, onclick: function () { S.stocks.forEach(function (x) { d[x.id] = Number(lastA.a[x.id] || 0); }); render(true); } }, '回到上次配股') : null,
         h('span', { class: 'grow' }),
         h('button', { type: 'button', class: 'btn primary', disabled: !can.ok || !ok, onclick: function () { submit(sq, d); } }, lastA ? '送出新的配股' : '送出配股')));
       body.appendChild(f);
     }
     // 各隊狀態
-    var o = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, '各隊配股'));
+    var o = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, '各隊配股'), h('span', { class: 'small muted' }, nDone + ' / ' + D.squads + ' 隊')));
     csSquadList(D).forEach(function (n) {
       var l = A[String(n)] || [], la = l[l.length - 1];
-      o.appendChild(h('div', { class: 'cs-row cs-al-row' + (String(n) === String(sq) ? ' cur' : '') }, h('b', null, csSq(n)), h('span', { class: 'grow small' + (la ? '' : ' muted') }, la ? allocText(la.a) : '還沒配股'), la ? h('b', null, csMoney(csStockValueAt(S, l, st.i, st.out, S.cap))) : null));
+      o.appendChild(h('div', { class: 'cs-al-row' + (String(n) === String(sq) ? ' cur' : '') + (la ? '' : ' nil'), onclick: function () { sq = String(n); host.save('ssq', sq); render(true); } },
+        h('b', null, csSq(n)), la ? csAllocBar(host, S, la.a, 'sm') : h('div', { class: 'cs-mix sm empty' }), h('span', { class: 'cs-al-txt small' + (la ? '' : ' muted') }, la ? allocText(la.a) : '還沒配股'), la ? h('b', { class: 'cs-al-v' }, csMoney(csStockValueAt(S, l, st.i, st.out, S.cap))) : h('span')));
     });
     body.appendChild(o);
   }
@@ -287,6 +328,8 @@ CS.stockPanel = function (box, host, D) {
       var nm = next ? csStockMin(next.at) : null;
       c.appendChild(h('div', { class: 'small' }, '開盤時間 ' + csHm(st.t0) + (next && nm !== null ? '・下一步「' + next.title + '」預定 ' + csHm(st.t0 + nm * 60000) : '')));
     }
+    // 進度條：每一步一格（走過的實心、現在這一步亮金色）
+    c.appendChild(h('div', { class: 'cs-stk-steps', style: { '--n': S.steps.length } }, S.steps.map(function (s2) { return h('div', { class: 'cs-stk-st' + (s2.i < i ? ' done' : '') + (s2.i === i ? ' cur' : '') }, h('i'), h('b', null, s2.at), h('span', null, s2.title)); })));
     var done = csSquadList(D).filter(function (n) { return (A[String(n)] || []).length; }).length;
     c.appendChild(h('div', { class: 'small' + (done < D.squads && i < 0 ? ' cs-err' : '') }, '已配股 ' + done + ' / ' + D.squads + ' 隊' + (done < D.squads ? '（沒配股的隊市值維持 ' + csMoney(S.cap) + '）' : '')));
     var row = h('div', { class: 'cs-row wrap' }), mins = Math.round(S.replay / 6) / 10;
@@ -316,12 +359,17 @@ CS.stockPanel = function (box, host, D) {
     var pc = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, '目前股價'));
     var tb = h('table', { class: 'cs-table' }, h('thead', null, h('tr', null, h('th', null, '股票'), h('th', null, '上一步'), h('th', null, '現在'), h('th', null, '漲跌'))));
     var tbd = h('tbody');
-    S.stocks.forEach(function (x) { var a = csArrow(P[x.id], i > 0 ? P0[x.id] : x.price); tbd.appendChild(h('tr', null, h('td', null, x.name), h('td', null, csMoney(i > 0 ? P0[x.id] : x.price)), h('td', null, h('b', null, csMoney(P[x.id]))), h('td', { class: 'cs-' + a[0] }, a[1]))); });
+    S.stocks.forEach(function (x) { var pv = i > 0 ? P0[x.id] : x.price; tbd.appendChild(h('tr', { class: x.tbd ? 'tbd' : '' }, h('td', null, h('span', { class: 'cs-stk-nm', style: { '--c': csStkCol(S, x.id) } }, x.name)), h('td', null, csMoney(pv)), h('td', null, h('b', null, csMoney(P[x.id]))), h('td', null, csChg(host, P[x.id], pv)))); });
     tb.appendChild(tbd); pc.appendChild(tb); body.appendChild(pc);
     var hc = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, '各隊市值'));
-    csSquadList(D).map(function (n) { return { n: n, v: csStockValueAt(S, A[String(n)], i, st.out, S.cap), l: A[String(n)] || [] }; }).sort(function (a, b) { return b.v - a.v; }).forEach(function (r, k) {
+    var vals = csSquadList(D).map(function (n) { return { n: n, v: csStockValueAt(S, A[String(n)], i, st.out, S.cap), l: A[String(n)] || [] }; }).sort(function (a, b) { return b.v - a.v; });
+    var vmax = Math.max.apply(null, vals.map(function (r) { return r.v; }).concat([S.cap]));
+    vals.forEach(function (r, k) {
       var la = r.l[r.l.length - 1], d = r.v - S.cap;
-      hc.appendChild(h('div', { class: 'cs-row' }, h('b', null, (k + 1) + '. ' + csSq(r.n)), h('span', { class: 'grow small muted' }, la ? allocText(la.a) : '沒配股'), h('b', null, csMoney(r.v)), h('span', { class: 'small cs-' + (d > 0 ? 'up' : d < 0 ? 'down' : 'flat') }, d ? (d > 0 ? '+' : '－') + csMoney(Math.abs(d)) : '')));
+      hc.appendChild(h('div', { class: 'cs-mv-row' + (k < 3 ? ' t' + (k + 1) : '') },
+        h('b', { class: 'cs-mv-rk' }, (k + 1) + '. '), h('b', { class: 'cs-mv-n' }, csSq(r.n)),
+        h('div', { class: 'cs-mv-mid' }, h('span', { class: 'cs-mv-bar' }, h('i', { style: { width: Math.max(2, r.v / vmax * 100) + '%' } })), h('span', { class: 'small muted' }, la ? allocText(la.a) : '沒配股')),
+        h('b', { class: 'cs-mv-v' }, csMoney(r.v)), h('span', { class: 'small cs-mv-d cs-' + (d > 0 ? 'up' : d < 0 ? 'down' : 'flat') }, d ? (d > 0 ? '+' : '－') + csMoney(Math.abs(d)) : '±0')));
     });
     body.appendChild(hc);
     var fl = h('div', { class: 'card cs-card' }, h('div', { class: 'cs-t' }, '流程'));
@@ -449,6 +497,8 @@ CS.stockSfx = function (host) {
 };
 
 /* ---------------- 投影：小隊排名＋走勢圖＋即時股價＋快訊（會動） ----------------
+ *   版面（1080p 一頁，高度用 JS 撐滿視窗）：上方標題列（看板名、進度條、狀態、模擬時鐘、下一個消息倒數）＋跑馬燈；
+ *     下方三欄：左小隊排名、中市值走勢、右快訊；中右兩欄下面一排股價磚（每家公司一格，含小走勢線）。待定（tbd）的公司不上投影。
  *   一次跑完（主控按「開始」，stage.run＝開始時間）：倒數 10 秒 → 時間軸從開盤一路往前走到收盤（csStockPlan），
  *     走勢圖每 1.2 秒留一個點、每個時間點（開盤）留一條刻度；每一步開始時全螢幕插播快訊；跑馬燈即時股價；名次變動有箭頭；收盤揭曉冠軍。
  *   ?replay=1：用打開頁面的時間當開始時間，自己從頭播一次（只播到主控目前的進度）。
@@ -456,39 +506,56 @@ CS.stockSfx = function (host) {
 CS.stockShow = function (el, host, D) {
   var h = host.h, S = csStockCfg(host.data), stage = host.stage('stock', { watch: true }), ch = host.ch('w-stock'), A = {}, alive = true, NS = 'http://www.w3.org/2000/svg';
   var sqs = csSquadList(D), replay = host.param && host.param('replay') === '1', openAt = host.now();
+  var shown = S.stocks.filter(function (x) { return !x.tbd; });   // 投影上的公司（待定的不放）
   // 測試／預覽用：網址加 &drift=秒、&jit=%、&rp=秒 蓋掉設定（正式投影不要加，不然和其他螢幕不同步）
   ['drift', 'jit', 'rp'].forEach(function (k) { var v = host.param && host.param(k); if (v != null && v !== '') S[k === 'rp' ? 'replay' : k] = csNum(v, S[k === 'rp' ? 'replay' : k]); });
-  var head = h('div', { class: 'cs-sx-head' }), rank = h('div', { class: 'cs-sx-rank' }), svg = document.createElementNS(NS, 'svg'), newsBody = h('div', { class: 'cs-sx-nb' }), tiles = h('div', { class: 'cs-sx-tiles' });
+  var mk = function (tag, at) { var e = document.createElementNS(NS, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); }); return e; };
+
+  /* ---- 骨架 ---- */
+  var hd = { pill: h('span', { class: 'cs-sx-pill wait' }, h('i'), h('span', null, '')), clock: h('b', { class: 'cs-sx-clock' }, '--:--'), steps: h('div', { class: 'cs-sx-steps' }), nextN: h('span', { class: 'cs-sx-nextn' }, ''), nextT: h('b', { class: 'cs-sx-nextt' }, '') };
+  var nextBox = h('div', { class: 'cs-sx-next' }, h('small', null, '下一個消息'), hd.nextN, hd.nextT);
+  var head = h('div', { class: 'cs-sx-head' },
+    h('div', { class: 'cs-sx-brand' }, h('small', null, host.icon('chart', 16), '交易所看板'), h('div', { class: 'cs-s-title cs-sx-title' }, S.title)),
+    hd.steps,
+    h('div', { class: 'cs-sx-stat' }, hd.pill, h('div', { class: 'cs-sx-clockw' }, h('small', null, '模擬時間'), hd.clock)), nextBox);
+  var rank = h('div', { class: 'cs-sx-rank' }), svg = document.createElementNS(NS, 'svg'), newsBody = h('div', { class: 'cs-sx-nb' }), tiles = h('div', { class: 'cs-sx-tiles', style: { '--n': Math.max(1, shown.length) } });
   var tape = h('div', { class: 'cs-sx-tape' }), tapeIn = h('div', { class: 'cs-sx-tapein' }), over = h('div', { class: 'cs-sx-over' });
-  var pan = function (cls, title, body, extra) { return h('div', { class: 'cs-sx-pan ' + cls }, h('div', { class: 'cs-sx-lbl' }, title, extra || null), body); };
+  var pan = function (cls, ic, title, body, extra) { return h('div', { class: 'cs-sx-pan ' + cls }, h('div', { class: 'cs-sx-lbl' }, h('span', { class: 'cs-sx-lblt' }, host.icon(ic, 18), title), extra || null), body); };
   el.classList.add('cs-sx');
-  el.appendChild(head); el.appendChild(tape); tape.appendChild(tapeIn);
+  el.appendChild(head); el.appendChild(tape); tape.appendChild(h('span', { class: 'cs-sx-tapel' }, '即時股價')); tape.appendChild(h('div', { class: 'cs-sx-tapew' }, tapeIn));
   svg.setAttribute('class', 'cs-sx-svg'); svg.setAttribute('viewBox', '0 0 1000 520'); svg.setAttribute('preserveAspectRatio', 'none');
-  el.appendChild(h('div', { class: 'cs-sx-grid' }, pan('cs-sx-rankw', '小隊即時排名', rank), pan('cs-sx-chart', '小隊市值走勢', svg, h('span', { class: 'cs-sx-leg' }, h('i', { class: 'cs-sx-capk' }), '本金 ' + csMoney(S.cap))), pan('cs-sx-news', '快訊・發生事件', newsBody), tiles));
+  el.appendChild(h('div', { class: 'cs-sx-grid' }, pan('cs-sx-rankw', 'trophy', '小隊即時排名', rank), pan('cs-sx-chart', 'chart', '小隊市值走勢', svg, h('span', { class: 'cs-sx-leg' }, h('i', { class: 'cs-sx-capk' }), '本金 ' + csMoney(S.cap))), pan('cs-sx-news', 'horn', '快訊・發生事件', newsBody), tiles));
   el.appendChild(over);
+  // 高度撐滿視窗（上面可能有遊戲列、測試模式提示條）
+  var fit = function () { var top = el.getBoundingClientRect().top + window.scrollY; el.style.height = Math.max(560, window.innerHeight - top) + 'px'; };
+  fit(); window.addEventListener('resize', fit); setTimeout(fit, 300);
   var sfx = CS.stockSfx(host), sbtn = h('button', { type: 'button', class: 'cs-sx-snd', onclick: function () { if (!sfx.ready()) { sfx.setMuted(false); } else sfx.setMuted(true); setTimeout(sndLbl, 150); } }, '');
   function sndLbl() { var on = sfx.ready(), tx = sfx.muted() ? '音效：關（點一下打開）' : on ? '音效：開' : '點一下開啟音效'; if (sbtn.textContent !== tx) sbtn.textContent = tx; sbtn.classList.toggle('off', !on); }
   el.appendChild(sbtn); sndLbl();
   var unl = function () { if (!sfx.muted()) { sfx.unlock(); setTimeout(sndLbl, 150); } };
   document.addEventListener('pointerdown', unl); document.addEventListener('keydown', unl);
-  var mk = function (tag, at) { var e = document.createElementNS(NS, tag); Object.keys(at || {}).forEach(function (k) { e.setAttribute(k, at[k]); }); return e; };
   // 排名列（位置用 transform 移，名次變了會滑過去）
-  var rows = {}, RH = 100 / Math.max(8, sqs.length);
+  var rows = {}, RH = 100 / Math.max(1, sqs.length);
   sqs.forEach(function (n, k) {
-    var col = CS_SQ_COL[k % CS_SQ_COL.length], bar = h('i', { class: 'cs-sx-bar', style: { background: col } }), mv = h('span', { class: 'cs-sx-mv' }, '');
-    var r = h('div', { class: 'cs-sx-row', style: { height: RH + '%' } }, h('b', { class: 'cs-sx-rk' }, ''), h('i', { class: 'cs-sx-dot', style: { background: col } }), h('span', { class: 'cs-sx-nm' }, csSq(n), mv), h('span', { class: 'cs-sx-v' }, ''), h('span', { class: 'cs-sx-d' }, ''), h('span', { class: 'cs-sx-bw' }, bar));
-    rank.appendChild(r); rows[n] = { el: r, rk: -1, bar: bar, col: col, mv: mv, mvT: 0 };
+    var col = CS_SQ_COL[k % CS_SQ_COL.length], R = { rk: -1, col: col, mvT: 0 };
+    R.rkEl = h('b', { class: 'cs-sx-rk' }, ''); R.mv = h('span', { class: 'cs-sx-mv' }); R.v = h('span', { class: 'cs-sx-v' }, ''); R.d = h('span', { class: 'cs-sx-d' }, ''); R.bar = h('i', { class: 'cs-sx-bar', style: { background: col } });
+    R.el = h('div', { class: 'cs-sx-row', style: { height: RH + '%', '--c': col } }, R.rkEl, h('span', { class: 'cs-sx-nm' }, h('i', { class: 'cs-sx-dot' }), csSq(n), R.mv), R.v, h('span', { class: 'cs-sx-bw' }, R.bar), R.d);
+    rank.appendChild(R.el); rows[n] = R;
   });
+  // 股價磚：名字、價格、漲跌標籤、小走勢線
   var tl = {}, tk = {};
-  S.stocks.forEach(function (x) {
-    var t = h('div', { class: 'cs-sx-tile' + (x.tbd ? ' tbd' : '') }, h('div', { class: 'cs-sx-tn' }, x.name), h('div', { class: 'cs-sx-tp' }, ''), h('div', { class: 'cs-sx-tc' }, ''));
-    tiles.appendChild(t); tl[x.id] = { el: t, last: null, cls: '', k: null };
+  shown.forEach(function (x) {
+    var sp = mk('svg', { class: 'cs-sx-spark', viewBox: '0 0 100 30', preserveAspectRatio: 'none' }), spL = mk('polyline', { fill: 'none', 'vector-effect': 'non-scaling-stroke' }), spA = mk('polygon', { class: 'a' });
+    sp.appendChild(spA); sp.appendChild(spL);
+    var arw = csArwSvg('flat', 14), tc = h('span', { class: 'cs-sx-tc' }, arw, h('span', null, ''));
+    var t = h('div', { class: 'cs-sx-tile', style: { '--c': csStkCol(S, x.id) } }, h('div', { class: 'cs-sx-tn' }, x.name), h('div', { class: 'cs-sx-tp' }, ''), tc, sp);
+    tiles.appendChild(t); tl[x.id] = { el: t, last: null, cls: '', k: null, tp: t.children[1], tc: tc, arw: arw, spL: spL, spA: spA, spK: '' };
   });
   // 跑馬燈：兩份一樣的內容接起來無限捲
-  [0, 1].forEach(function () { var g = h('div', { class: 'cs-sx-tapeg' }); S.stocks.forEach(function (x) { if (x.tbd) return; var it = h('span', { class: 'cs-sx-ti' }, h('b', null, x.name), h('span', { class: 'p' }, ''), h('span', { class: 'c' }, '')); g.appendChild(it); (tk[x.id] = tk[x.id] || []).push(it); }); tapeIn.appendChild(g); });
+  [0, 1].forEach(function () { var g = h('div', { class: 'cs-sx-tapeg' }); shown.forEach(function (x) { var a2 = csArwSvg('flat', 14), it = h('span', { class: 'cs-sx-ti' }, h('b', null, x.name), h('span', { class: 'p' }, ''), h('span', { class: 'c' }, a2, h('span', null, ''))); it.arw = a2; g.appendChild(it); (tk[x.id] = tk[x.id] || []).push(it); }); tapeIn.appendChild(g); });
 
   var st = { i: -1 }, target = -1, prices = [], lastSig = '', newsAt = null, yLo = 0, yHi = 0, bak = null;
-  var pos = null, STEP = 2200, liveN = null, live = null, liveV = {}, hist = {};
+  var liveN = null, live = null, liveV = {}, hist = {}, stepTrail = {};
   var lastBeat = null, samples = [], runKey = '', brkAt = null, endShown = false, cdShown = null, Sv = S;
   function cur0() { return csStockBak([{ c: 'w', d: { st: stage.get() } }], bak) || { i: -1 }; }
   function runOf(s) { return replay && s.i >= 0 ? openAt + 3000 : s.run || 0; }
@@ -497,10 +564,9 @@ CS.stockShow = function (el, host, D) {
     Sv = replay ? Object.assign({}, S, { steps: S.steps.slice(0, target + 1) }) : S;
     prices = []; for (var k = -1; k <= target; k++) prices.push(k < 0 ? csStockIssue(S) : csStockPrices(S, k, s.out).p);
     hist = {}; sqs.forEach(function (n) { var a = []; for (var k = -1; k <= target; k++) a.push(csStockValueAt(S, A[String(n)], k, s.out, S.cap)); hist[n] = a; });
-    if (pos === null) pos = target; else pos = target;
     var rk = runOf(s) + '|' + JSON.stringify(s.out) + '|' + target + '|' + Object.keys(A).map(function (k) { return k + A[k].length; });
-    if (rk !== runKey) { runKey = rk; samples = []; brkAt = null; endShown = false; newsAt = null; yHi = 0; }
-    liveN = null;
+    if (rk !== runKey) { runKey = rk; samples = []; brkAt = null; endShown = false; newsAt = null; yHi = 0; stepTrail = {}; }
+    liveN = null; buildSteps();
   }
   function loadA() { return host.inbox(ch, 0).then(function (r) { A = csStockAllocs(r.items || [], S); bak = csStockBak(r.items, null); lastSig = ''; }, function () {}); }
   function tick() {
@@ -523,51 +589,68 @@ CS.stockShow = function (el, host, D) {
     drawStep();
   }
   /* ---- 共用：標題、排名、股價磚、跑馬燈、快訊 ---- */
+  function buildSteps() {
+    var key = Sv.steps.map(function (s2) { return s2.at; }).join(',');
+    if (hd.steps.dataset.k === key) return; hd.steps.dataset.k = key; clear(hd.steps);
+    Sv.steps.forEach(function (s2) { hd.steps.appendChild(h('div', { class: 'cs-sx-st' }, h('i'), h('b', null, s2.at), h('span', null, s2.title))); });
+  }
+  /** q＝{ pill: wait｜on｜end, text, clock, k: 現在第幾步（-1＝開盤前）, frac: 這一步走了多少, next, left } */
   function setHead(q) {
-    var hs = q.join('|');
-    if (head.dataset.s === hs) return; head.dataset.s = hs; clear(head);
-    head.appendChild(h('div', { class: 'cs-s-title cs-sx-title' }, q[0]));
-    head.appendChild(h('span', { class: 'cs-sx-pill ' + q[1] }, h('i'), q[2]));
-    if (q[3]) head.appendChild(h('span', { class: 'cs-sx-clock' }, q[3]));
-    head.appendChild(h('span', { class: 'cs-sx-step' }, q[4]));
-    if (q[5]) head.appendChild(h('span', { class: 'cs-sx-next' }, q[5], q[6] ? h('b', null, q[6]) : null));
+    hd.pill.className = 'cs-sx-pill ' + q.pill; if (hd.pill.lastChild.textContent !== q.text) hd.pill.lastChild.textContent = q.text;
+    if (hd.clock.textContent !== (q.clock || '--:--')) hd.clock.textContent = q.clock || '--:--';
+    [].forEach.call(hd.steps.children, function (c, j) { var cls = 'cs-sx-st' + (j < q.k || (j === q.k && q.pill === 'end') ? ' done' : '') + (j === q.k && q.pill !== 'end' ? ' cur' : ''); if (c.className !== cls) c.className = cls; c.style.setProperty('--f', j === q.k ? Math.round((q.frac || 0) * 100) + '%' : j < q.k ? '100%' : '0%'); });
+    nextBox.classList.toggle('off', !q.next);
+    if (hd.nextN.textContent !== (q.next || '')) hd.nextN.textContent = q.next || (q.pill === 'end' ? '已收盤' : '');
+    if (hd.nextT.textContent !== (q.left || '')) hd.nextT.textContent = q.left || '';
+    nextBox.classList.toggle('soon', !!q.soon);
   }
   function setRank(vAt) {
     var vals = sqs.map(function (n) { return { n: n, v: vAt(n) }; }).sort(function (a, b) { return b.v - a.v || a.n - b.n; });
     var vmax = Math.max.apply(null, vals.map(function (r) { return r.v; }).concat([S.cap])), now = Date.now();
     vals.forEach(function (r, k) {
-      var R = rows[r.n], d = r.v - S.cap, c = R.el.children;
+      var R = rows[r.n], d = r.v - S.cap;
       if (R.rk !== k) {
-        if (R.rk >= 0 && k < R.rk) { if (k === 0) sfx.play('leader'); else if (k < 3) sfx.play('rise'); R.mv.textContent = '▲' + (R.rk - k); R.mv.className = 'cs-sx-mv up'; R.mvT = now + 2500; R.el.classList.remove('rise'); void R.el.offsetWidth; R.el.classList.add('rise'); }
-        else if (R.rk >= 0 && k > R.rk) { R.mv.textContent = '▼' + (k - R.rk); R.mv.className = 'cs-sx-mv down'; R.mvT = now + 2500; }
-        R.rk = k; R.el.style.transform = 'translateY(' + (k * 100) + '%)'; c[0].textContent = String(k + 1); R.el.classList.toggle('top', k === 0);
+        if (R.rk >= 0 && k < R.rk) { if (k === 0) sfx.play('leader'); else if (k < 3) sfx.play('rise'); clear(R.mv); R.mv.appendChild(csArwSvg('up', 14)); R.mv.appendChild(document.createTextNode(String(R.rk - k))); R.mv.className = 'cs-sx-mv up'; R.mvT = now + 2500; R.el.classList.remove('rise'); void R.el.offsetWidth; R.el.classList.add('rise'); }
+        else if (R.rk >= 0 && k > R.rk) { clear(R.mv); R.mv.appendChild(csArwSvg('down', 14)); R.mv.appendChild(document.createTextNode(String(k - R.rk))); R.mv.className = 'cs-sx-mv down'; R.mvT = now + 2500; }
+        R.rk = k; R.el.style.transform = 'translateY(' + (k * 100) + '%)'; R.rkEl.textContent = String(k + 1);
+        R.el.classList.toggle('top', k === 0); R.el.classList.toggle('t2', k === 1); R.el.classList.toggle('t3', k === 2);
       }
-      if (R.mvT && now > R.mvT) { R.mvT = 0; R.mv.textContent = ''; R.mv.className = 'cs-sx-mv'; }
-      c[3].textContent = csMoney(Math.round(r.v));
-      c[4].textContent = d ? (d > 0 ? '+' : '−') + Math.abs(Math.round(d / S.cap * 1000) / 10) + '%' : '±0%';
-      c[4].className = 'cs-sx-d ' + (d > 0 ? 'up' : d < 0 ? 'down' : '');
+      if (R.mvT && now > R.mvT) { R.mvT = 0; clear(R.mv); R.mv.className = 'cs-sx-mv'; }
+      R.v.textContent = csMoney(Math.round(r.v));
+      R.d.textContent = d ? (d > 0 ? '+' : '−') + Math.abs(Math.round(d / S.cap * 1000) / 10) + '%' : '±0%';
+      R.d.className = 'cs-sx-d ' + (d > 0 ? 'up' : d < 0 ? 'down' : '');
       R.bar.style.width = Math.max(2, r.v / vmax * 100) + '%';
     });
     return vals;
   }
-  function setTiles(P, ref, kNow) {
-    S.stocks.forEach(function (x) {
+  /** 股價磚＋跑馬燈。trail(id)＝這支股票目前為止的價格（畫小走勢線） */
+  function setTiles(P, ref, kNow, trail, trailKey) {
+    shown.forEach(function (x) {
       var T = tl[x.id], v = Math.round(P[x.id] || 0), prev = ref ? ref[x.id] : x.price, ar = v > prev ? 'up' : v < prev ? 'down' : 'flat';
-      var cls = 'cs-sx-tile ' + ar + (x.tbd ? ' tbd' : '');
+      var cls = 'cs-sx-tile ' + ar;
       if (T.cls !== cls) { T.cls = cls; T.el.className = cls; }
+      if (trail && T.spK !== trailKey) { T.spK = trailKey; spark(T, trail(x.id)); }
       if (T.last === v && T.k === kNow) return;
-      if (T.last !== null && T.last !== v && !x.tbd) { var f = v > T.last ? 'fu' : 'fd'; T.el.classList.remove('fu', 'fd'); void T.el.offsetWidth; T.el.classList.add(f); }
+      if (T.last !== null && T.last !== v) { var f = v > T.last ? 'fu' : 'fd'; T.el.classList.remove('fu', 'fd'); void T.el.offsetWidth; T.el.classList.add(f); }
       T.last = v; T.k = kNow;
-      var pct = prev ? Math.round((v - prev) / prev * 1000) / 10 : 0, chg = v === prev ? '持平' : (v > prev ? '▲ ' : '▼ ') + csMoney(Math.abs(v - prev)) + '　' + (pct > 0 ? '+' : '') + pct + '%';
-      T.el.children[1].textContent = csMoney(v);
-      T.el.children[2].textContent = kNow < 0 ? '發行價' : chg;
-      (tk[x.id] || []).forEach(function (it) { it.className = 'cs-sx-ti ' + ar; it.children[1].textContent = csMoney(v); it.children[2].textContent = kNow < 0 ? '' : v === prev ? '—' : (v > prev ? '▲' : '▼') + Math.abs(pct) + '%'; });
+      var pct = prev ? Math.round((v - prev) / prev * 1000) / 10 : 0;
+      T.tp.textContent = csMoney(v);
+      csArwSet(T.arw, kNow < 0 ? 'flat' : ar);
+      T.tc.lastChild.textContent = kNow < 0 ? '發行價' : v === prev ? '持平' : csMoney(Math.abs(v - prev)) + '　' + (pct > 0 ? '+' : '') + pct + '%';
+      T.tc.classList.toggle('iss', kNow < 0);
+      (tk[x.id] || []).forEach(function (it) { it.className = 'cs-sx-ti ' + (kNow < 0 ? 'flat' : ar); it.children[1].textContent = csMoney(v); csArwSet(it.arw, kNow < 0 ? 'flat' : ar); it.children[2].lastChild.textContent = kNow < 0 ? '發行價' : v === prev ? '持平' : Math.abs(pct) + '%'; });
     });
+  }
+  function spark(T, arr) {
+    if (!arr || arr.length < 2) { T.spL.setAttribute('points', ''); T.spA.setAttribute('points', ''); return; }
+    var lo = Math.min.apply(null, arr), hi = Math.max.apply(null, arr), rg = Math.max(1, hi - lo);
+    var pts = arr.map(function (v, j) { return (j / (arr.length - 1) * 100).toFixed(1) + ',' + (27 - (v - lo) / rg * 24).toFixed(1); });
+    T.spL.setAttribute('points', pts.join(' ')); T.spA.setAttribute('points', '0,30 ' + pts.join(' ') + ' 100,30');
   }
   function setNews(kNow, fresh) {
     if (newsAt === kNow) return; newsAt = kNow; clear(newsBody);
     var f2 = CS.stockFeed(host, S, { i: kNow, out: st.out });
-    if (!f2.length) { newsBody.appendChild(h('div', { class: 'cs-sx-wait' }, target < 0 ? '等待開盤' : '')); return; }
+    if (!f2.length) { newsBody.appendChild(h('div', { class: 'cs-sx-wait' }, h('b', null, target < 0 ? '等待開盤' : '開盤中'), h('span', null, target < 0 ? '主控開始後，消息會出現在這裡' : ''))); return; }
     f2.slice(0, 2).forEach(function (x, w) {
       if (w) x.classList.add('old');
       else if (fresh) [].forEach.call(x.querySelectorAll('.cs-news'), function (n2, j) { n2.style.animationDelay = (0.25 + j * 0.35) + 's'; n2.classList.add('in'); });
@@ -579,9 +662,9 @@ CS.stockShow = function (el, host, D) {
     var s = Sv.steps[k]; if (!s) return;
     var box = h('div', { class: 'cs-sx-brk' }), lines = h('div', { class: 'cs-sx-brkl' });
     box.appendChild(h('div', { class: 'cs-sx-brkh' }, h('span', null, s.kind === 'final' ? '收盤前最後消息' : '重大快訊'), h('em', null, s.at + '　' + s.title)));
-    s.settle.forEach(function (rid) { var r = S.rumors[rid], o = r && st.out && r.outcomes[st.out[rid]]; if (o) lines.appendChild(h('div', { class: 'cs-sx-bl res' + (Number(o.x) >= 1 ? ' up' : ' down') }, h('small', null, '傳聞開獎：' + r.title), h('b', null, o.label + (o.x ? '　×' + o.x : '')))); });
+    s.settle.forEach(function (rid) { var r = S.rumors[rid], o = r && st.out && r.outcomes[st.out[rid]]; if (o) lines.appendChild(h('div', { class: 'cs-sx-bl res' + (Number(o.x) >= 1 ? ' up' : ' down') }, h('small', null, '傳聞開獎・' + r.title), h('b', null, o.label + (o.x ? '　×' + o.x : '')))); });
     if (s.event && s.event.head) lines.appendChild(h('div', { class: 'cs-sx-bl ev' }, h('small', null, '確定事件'), h('b', null, s.event.head)));
-    s.rumors.forEach(function (r) { lines.appendChild(h('div', { class: 'cs-sx-bl rum' }, h('small', null, '新傳聞（下次開盤揭曉）'), h('b', null, r.title || ''))); });
+    s.rumors.forEach(function (r) { lines.appendChild(h('div', { class: 'cs-sx-bl rum' }, h('small', null, '新傳聞・下次開盤揭曉'), h('b', null, r.title || ''))); });
     if (!lines.children.length) lines.appendChild(h('div', { class: 'cs-sx-bl' }, h('b', null, s.title)));
     box.appendChild(lines);
     clear(over); over.appendChild(box); over.className = 'cs-sx-over on brk';
@@ -598,8 +681,8 @@ CS.stockShow = function (el, host, D) {
     if (e < 0) {
       var left = Math.ceil(-e / 1000);
       if (cdShown !== left) { cdShown = left; clear(over); over.className = 'cs-sx-over on cd'; over.appendChild(h('div', { class: 'cs-sx-cd' }, h('small', null, '即將開盤'), h('b', null, String(left)))); sfx.play('cd', left); }
-      setHead([S.title, 'wait', '即將開盤', '', '倒數 ' + left + ' 秒']);
-      setRank(function () { return S.cap; }); setTiles(csStockIssue(S), null, -1); setNews(-1);
+      setHead({ pill: 'wait', text: '即將開盤', clock: Sv.steps[0].at, k: -1, next: Sv.steps[0].title, left: left + ' 秒', soon: true });
+      setRank(function () { return S.cap; }); setTiles(csStockIssue(S), null, -1, function () { return []; }, 'pre'); setNews(-1);
       drawChartRun(plan, run, -1); return;
     }
     if (cdShown !== null) { cdShown = null; if (over.classList.contains('cd')) { over.className = 'cs-sx-over'; clear(over); } if (e < 3000) sfx.play('open'); }
@@ -612,7 +695,7 @@ CS.stockShow = function (el, host, D) {
       var top = sqs.map(function (q) { return { q: q, v: sm.v[q] }; }).sort(function (a, b) { return b.v - a.v; })[0];
       if (top && e - total < 15000) setTimeout(function () {
         clear(over); over.className = 'cs-sx-over on end';
-        over.appendChild(h('div', { class: 'cs-sx-endb' }, h('small', null, '收盤・冠軍'), h('b', null, csSq(top.q)), h('em', null, csMoney(top.v) + '（' + (top.v >= S.cap ? '+' : '−') + Math.abs(Math.round((top.v - S.cap) / S.cap * 1000) / 10) + '%）')));
+        over.appendChild(h('div', { class: 'cs-sx-endb' }, h('span', { class: 'cs-sx-endi' }, host.icon('trophy', 64)), h('small', null, '收盤・冠軍'), h('b', null, csSq(top.q)), h('em', null, csMoney(top.v) + '（' + (top.v >= S.cap ? '+' : '−') + Math.abs(Math.round((top.v - S.cap) / S.cap * 1000) / 10) + '%）')));
         sfx.play('cheer'); host.fx.fireworks && host.fx.fireworks({ n: 6 });
         setTimeout(function () { if (over.classList.contains('end')) { over.className = 'cs-sx-over'; clear(over); } }, 9000);
       }, 1200);
@@ -621,23 +704,24 @@ CS.stockShow = function (el, host, D) {
     var m0 = csStockMin(Sv.steps[k].at) || 0, m1 = Sv.steps[k + 1] ? csStockMin(Sv.steps[k + 1].at) : m0, fr = Math.min(1, (e - seg.t0) / seg.dur), mm = done ? m0 : m0 + (m1 - m0) * fr;
     var clock = ('0' + Math.floor(mm / 60)).slice(-2) + ':' + ('0' + Math.floor(mm % 60)).slice(-2);
     var nx = Sv.steps[k + 1], lft = nx ? Math.max(0, Math.ceil((run + plan.segs[k + 1].t0 - now) / 1000)) : 0;
-    setHead([S.title, done ? 'end' : 'on', done ? '已收盤' : '開盤中', clock, Sv.steps[k].title, nx && !done ? '下一個消息　' + nx.title : '', nx && !done ? lft + ' 秒' : '']);
+    setHead({ pill: done ? 'end' : 'on', text: done ? '已收盤' : '開盤中', clock: clock, k: k, frac: done ? 1 : fr, next: nx && !done ? nx.title : '', left: nx && !done ? lft + ' 秒' : '', soon: nx && !done && lft <= 5 });
     // 每一格（1.2 秒）：背景節奏、股價跳動聲、下一個消息前 5 秒心跳
     if (n !== lastBeat && !done) {
       var fresh2 = lastBeat !== null; lastBeat = n;
       if (fresh2) {
-        var mv = 0; S.stocks.forEach(function (x) { var a0 = (sample(Math.max(0, n - 1), plan, run).p || {})[x.id], b0 = sm.p[x.id]; if (!x.tbd && a0 !== undefined) mv += b0 > a0 ? 1 : b0 < a0 ? -1 : 0; });
+        var mv = 0; shown.forEach(function (x) { var a0 = (sample(Math.max(0, n - 1), plan, run).p || {})[x.id], b0 = sm.p[x.id]; if (a0 !== undefined) mv += b0 > a0 ? 1 : b0 < a0 ? -1 : 0; });
         sfx.play('beat', e / total > 0.75 ? 2 : k >= 1 ? 1 : 0);
         sfx.play('tick', mv);
         if (nx && lft > 0 && lft <= 5) sfx.play('heart', lft);
       }
     }
     setRank(function (q) { return sm.v[q]; });
-    setTiles(sm.p, prices[k], k);
+    var stride = Math.max(1, Math.ceil((n + 1) / 48));
+    setTiles(sm.p, prices[k], k, function (id) { var a = [csStockIssue(S)[id]]; for (var j = 0; j <= n; j += stride) a.push(sample(j, plan, run).p[id]); a.push(sm.p[id]); return a; }, 'r' + n);
     drawChartRun(plan, run, n);
   }
   function drawChartRun(plan, run, n) {
-    var total = plan.total, segs = plan.segs, N = Sv.steps.length;
+    var total = plan.total, segs = plan.segs;
     var X = function (t) { return 74 + t / total * 866; };
     var all = [S.cap], pts = {};
     sqs.forEach(function (q) { pts[q] = []; });
@@ -646,6 +730,7 @@ CS.stockShow = function (el, host, D) {
     if (!yHi) { yLo = lo; yHi = hi; } else { yLo += (lo - yLo) * 0.1; yHi += (hi - yHi) * 0.1; }
     var Y = function (v) { return 478 - (v - yLo) / Math.max(1, yHi - yLo) * 456; };
     while (svg.firstChild) svg.removeChild(svg.firstChild);
+    defs();
     gridY(Y);
     // 每個時間點一條刻度，走過的亮起來
     segs.forEach(function (sg) {
@@ -656,21 +741,30 @@ CS.stockShow = function (el, host, D) {
     svg.appendChild(mk('line', { x1: 74, x2: 940, y1: Y(S.cap), y2: Y(S.cap), class: 'cs-sx-cap' }));
     if (n < 0) return;
     var nowX = X(n * CS_STOCK_TICK);
+    svg.appendChild(mk('rect', { x: 74, y: 18, width: Math.max(0, nowX - 74), height: 464, class: 'cs-sx-past' }));
     svg.appendChild(mk('line', { x1: nowX, x2: nowX, y1: 18, y2: 482, class: 'cs-sx-now' }));
     var ends = [], order = sqs.slice().sort(function (a, b) { return rows[b].rk - rows[a].rk; });
     order.forEach(function (q) {
-      var col = rows[q].col, topq = rows[q].rk === 0, P2 = pts[q].map(function (v, j) { return X(j * CS_STOCK_TICK) + ',' + Y(v); });
+      var col = rows[q].col, topq = rows[q].rk === 0, P2 = pts[q].map(function (v, j2) { return X(j2 * CS_STOCK_TICK) + ',' + Y(v); });
+      if (topq && P2.length > 1) svg.appendChild(mk('polygon', { points: X(0) + ',482 ' + P2.join(' ') + ' ' + nowX + ',482', fill: 'url(#cs-sx-lead)', class: 'cs-sx-area', style: 'color:' + col }));
       if (P2.length > 1) svg.appendChild(mk('polyline', { points: P2.join(' '), fill: 'none', stroke: col, 'stroke-width': topq ? 4 : 2.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', class: 'cs-sx-line' + (topq ? ' top' : '') }));
       // 每個時間點在線上留一個點
-      segs.forEach(function (sg) { var j = Math.round(sg.t0 / CS_STOCK_TICK); if (sg.k > 0 && j <= n) svg.appendChild(mk('circle', { cx: X(j * CS_STOCK_TICK), cy: Y(pts[q][j]), r: 3.5, fill: col, class: 'cs-sx-mark' })); });
+      segs.forEach(function (sg) { var j3 = Math.round(sg.t0 / CS_STOCK_TICK); if (sg.k > 0 && j3 <= n) svg.appendChild(mk('circle', { cx: X(j3 * CS_STOCK_TICK), cy: Y(pts[q][j3]), r: 3.5, fill: col, class: 'cs-sx-mark' })); });
       ends.push({ n: q, x: nowX, y: Y(pts[q][n]), col: col });
     });
     endLabels(ends, true);
+  }
+  /** 領先那條線下面的漸層（顏色跟著線，用 currentColor） */
+  function defs() {
+    var d = mk('defs'), g = mk('linearGradient', { id: 'cs-sx-lead', x1: '0', x2: '0', y1: '0', y2: '1' });
+    g.appendChild(mk('stop', { offset: '0', 'stop-color': 'currentColor', 'stop-opacity': '.28' })); g.appendChild(mk('stop', { offset: '1', 'stop-color': 'currentColor', 'stop-opacity': '0' }));
+    d.appendChild(g); svg.appendChild(d);
   }
   function gridY(Y) {
     var raw = (yHi - yLo) / 5, mag = Math.pow(10, Math.floor(Math.log(Math.max(1, raw)) / Math.LN10)), stp = [1, 2, 2.5, 5, 10].map(function (m2) { return m2 * mag; }).filter(function (s2) { return s2 >= raw; })[0] || 10 * mag;
     for (var gv = Math.ceil(yLo / stp) * stp; gv <= yHi; gv += stp) { var gy = Y(gv); svg.appendChild(mk('line', { x1: 74, x2: 960, y1: gy, y2: gy, class: 'cs-sx-grid-l' })); var tx = mk('text', { x: 64, y: gy + 5, class: 'cs-sx-ax', 'text-anchor': 'end' }); tx.textContent = gv >= 10000 ? Math.round(gv / 100) / 10 + 'k' : String(Math.round(gv)); svg.appendChild(tx); }
   }
+  /** 線頭：圓點＋小隊號碼牌（太近的併成一牌，往下排開不重疊） */
   function endLabels(ends, pulse) {
     ends.forEach(function (e2) { if (pulse) svg.appendChild(mk('circle', { cx: e2.x, cy: e2.y, r: 11, fill: e2.col, class: 'cs-sx-pulse' })); svg.appendChild(mk('circle', { cx: e2.x, cy: e2.y, r: 5, fill: e2.col, class: 'cs-sx-end' })); });
     ends.sort(function (a, b) { return a.y - b.y; });
@@ -691,20 +785,23 @@ CS.stockShow = function (el, host, D) {
     if (k < 0) { live = { p: csStockIssue(S), u: 1 }; liveV = {}; sqs.forEach(function (q) { liveV[q] = S.cap; }); return live; }
     live = csStockLive(S, prices[k], prices[k + 1], st.ts, now, (S.steps[k] || {}).kind === 'final');
     liveV = {}; sqs.forEach(function (q) { liveV[q] = csStockValueAt(S, A[String(q)], k, st.out, S.cap, live.p); });
+    // 小走勢線：每一格記一點（最多 60 點）
+    shown.forEach(function (x) { var a = stepTrail[x.id] || (stepTrail[x.id] = prices.map(function (pp) { return pp[x.id]; })); a.push(live.p[x.id]); if (a.length > 60) a.splice(prices.length, 1); });
     return live;
   }
   function drawStep() {
     var N = S.steps.length, kNow = target, L = liveNow(kNow), p = kNow < 0 ? -1 : kNow - 1 + (1 - Math.pow(1 - L.u, 2)), i = Math.floor(p + 1e-6);
     var vAt = function (n) { return liveV[n] !== undefined ? liveV[n] : S.cap; };
     var cur = S.steps[target], next = S.steps[target + 1];
-    var nm = next && st.t0 ? csStockMin(next.at) : null, left = nm !== null ? Math.max(0, Math.round((st.t0 + nm * 60000 - host.now()) / 1000)) : null;
-    setHead([S.title, target < 0 ? 'wait' : cur.kind === 'final' ? 'end' : 'on', target < 0 ? '即將開盤' : cur.kind === 'final' ? '已收盤' : '開盤中', cur ? cur.at : '', cur ? cur.title : '開盤前', left !== null && cur && cur.kind !== 'final' ? '下一步　' + next.title : '', left !== null && cur && cur.kind !== 'final' ? (left > 0 ? Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) : '即將開始') : '']);
+    var nm = next && st.t0 ? csStockMin(next.at) : null, left = nm !== null ? Math.max(0, Math.round((st.t0 + nm * 60000 - host.now()) / 1000)) : null, fin = cur && cur.kind === 'final';
+    setHead({ pill: target < 0 ? 'wait' : fin ? 'end' : 'on', text: target < 0 ? '即將開盤' : fin ? '已收盤' : '開盤中', clock: cur ? cur.at : '', k: target, frac: L.u, next: left !== null && cur && !fin ? next.title : '', left: left !== null && cur && !fin ? (left > 0 ? Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) : '即將開始') : '', soon: left !== null && left <= 10 });
     setRank(vAt);
     var all = [], upto = Math.ceil(p - 1e-6) + 1; sqs.forEach(function (n) { (hist[n] || []).slice(0, Math.min(upto, target + 1)).forEach(function (v) { all.push(v); }); all.push(vAt(n)); }); all.push(S.cap);
     var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), pad = Math.max(S.cap * 0.05, (hi - lo) * 0.12); lo = Math.max(0, lo - pad); hi = hi + pad;
     if (!yHi) { yLo = lo; yHi = hi; } else { yLo += (lo - yLo) * 0.08; yHi += (hi - yHi) * 0.08; }
     var X = function (k) { return 74 + (k + 1) / Math.max(1, N) * 846; }, Y = function (v) { return 478 - (v - yLo) / Math.max(1, yHi - yLo) * 456; };
     while (svg.firstChild) svg.removeChild(svg.firstChild);
+    defs();
     gridY(Y);
     svg.appendChild(mk('line', { x1: 74, x2: 960, y1: Y(S.cap), y2: Y(S.cap), class: 'cs-sx-cap' }));
     for (var k = -1; k < N; k++) { var lx = mk('text', { x: X(k), y: 508, class: 'cs-sx-ax' + (k <= Math.ceil(p - 1e-6) ? ' on' : ''), 'text-anchor': 'middle' }); lx.textContent = k < 0 ? '開盤前' : S.steps[k].at; svg.appendChild(lx); }
@@ -713,15 +810,16 @@ CS.stockShow = function (el, host, D) {
       var arr = hist[n] || [S.cap], pts = [], col = rows[n].col, topq = rows[n].rk === 0;
       for (var k2 = -1; k2 <= i && k2 + 1 < arr.length; k2++) pts.push(X(k2) + ',' + Y(arr[k2 + 1]));
       var ex = X(p), ey = Y(vAt(n)); pts.push(ex + ',' + ey);
+      if (topq && pts.length > 1) svg.appendChild(mk('polygon', { points: X(-1) + ',482 ' + pts.join(' ') + ' ' + ex + ',482', fill: 'url(#cs-sx-lead)', class: 'cs-sx-area', style: 'color:' + col }));
       if (pts.length > 1) svg.appendChild(mk('polyline', { points: pts.join(' '), fill: 'none', stroke: col, 'stroke-width': topq ? 5 : 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', class: 'cs-sx-line' + (topq ? ' top' : '') }));
       ends.push({ n: n, x: ex, y: ey, col: col });
     });
     endLabels(ends, false);
-    setTiles(L.p, kNow >= 0 ? prices[kNow] : null, kNow);
+    setTiles(L.p, kNow >= 0 ? prices[kNow] : null, kNow, function (id) { return stepTrail[id] || prices.map(function (pp) { return pp[id]; }); }, liveN);
     setNews(kNow, false);
   }
   loadA().then(tick);
   var s1 = host.every(300, tick), s2 = host.every(10000, loadA);
   requestAnimationFrame(frame);
-  return function () { alive = false; s1(); s2(); stage.stop(); document.removeEventListener('pointerdown', unl); document.removeEventListener('keydown', unl); sfx.close(); };
+  return function () { alive = false; s1(); s2(); stage.stop(); window.removeEventListener('resize', fit); document.removeEventListener('pointerdown', unl); document.removeEventListener('keydown', unl); sfx.close(); };
 };

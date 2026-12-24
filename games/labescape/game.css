@@ -42,7 +42,7 @@
 .le-ring span { position: absolute; bottom: -16px; font-size: 10px; color: #8fb3aa; white-space: nowrap; }
 /* 關卡鏈 */
 .le-nodes { display: flex; gap: 6px; overflow-x: auto; padding: 14px 2px 4px; }
-.le-node { flex: 1 0 64px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #6f8f88; text-align: center; }
+.le-node { flex: 1 1 0; min-width: 38px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #6f8f88; text-align: center; }
 .le-node b { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1.5px dashed #3c5b55; color: #6f8f88; }
 .le-node.ok b { border: 0; background: #2fae74; color: #fff; box-shadow: 0 0 12px rgba(47,174,116,.6); animation: le-pop .5s cubic-bezier(.2,1.6,.4,1); }
 .le-node.ok { color: #bfe9d6; }
@@ -85,3 +85,5 @@
 .le-bsq { width: 64px; flex: none; }
 .le-dots { display: flex; gap: 3px; } .le-dots i { width: 13px; height: 13px; border-radius: 4px; background: #e2e2e2; } .le-dots i.on { background: #2fae74; }
 @media (prefers-reduced-motion: reduce) { .le-root *, .le-root::after { animation: none !important; } }
+.le-node b .ico { display: block; margin: auto; }
+.le-node span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* 七關一排放得下（手機 360px），名字太長用 … */

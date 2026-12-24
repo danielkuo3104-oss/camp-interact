@@ -228,6 +228,7 @@ CS.lottoPlayer = function (box, host, D) {
 };
 
 /* ---------------- 主持人／兌獎處 ---------------- */
+CS._ltPaying = CS._ltPaying || {};
 CS.lottoPanel = function (box, host, D) {
   var h = host.h, L = csLottoCfg(host.data), chT = host.ch('in-lotto'), chP = host.ch('w-lotto-pay'), stage = host.stage('lotto'), items = [], pays = [], last = '';
   var ctrl = h('div', { class: 'card cs-card' }), paper = h('div', { class: 'card cs-card' }), res = h('div', { class: 'card cs-card' });
@@ -306,10 +307,16 @@ CS.lottoPanel = function (box, host, D) {
       clear(list);
       var s = q.value.trim().toUpperCase();
       T.win.filter(function (t) { return !s || String(t.name).toUpperCase().indexOf(s) >= 0 || t.code.indexOf(s) >= 0; }).forEach(function (t) {
-        var pd = paid[t.key];
+        var pd = paid[t.key] || CS._ltPaying[t.key];
         list.appendChild(h('div', { class: 'cs-tx' + (pd ? ' done' : '') }, h('div', { class: 'grow' }, h('b', null, t.name), t.squad ? '（' + csSq(t.squad) + '）' : '', t.paper ? '（紙本）' : '', h('div', { class: 'small muted' }, t.prize.name + ' ' + csMoney(t.prize.amt) + '・' + t.n.map(csPad).join(' ') + (t.z ? '＋' + csPad(t.z) : '') + '・兌獎碼 ' + t.code)),
-          pd ? h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { host.submit(chP, { k: 'void', ref: pd.d.id }).then(load); } }, '✓ 已兌（取消）')
-            : h('button', { class: 'btn sm primary', type: 'button', onclick: function () { host.submit(chP, { k: 'paid', id: csId('lp'), key: t.key, amt: t.prize.amt }).then(load); host.toast(t.name + ' 已兌獎 ' + csMoney(t.prize.amt)); } }, '兌獎')));
+          pd && !pd.d ? h('span', { class: 'small muted' }, '記錄中…')
+            : pd ? h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CS.confirm(host, '取消兌獎紀錄？', t.name + ' 的 ' + t.prize.name + ' ' + csMoney(t.prize.amt) + ' 改回「未兌」。只在按錯、或獎金退回時用。', '取消兌獎', function () { host.submit(chP, { k: 'void', ref: pd.d.id }).then(load); }); } }, '已兌（取消）')
+            : h('button', { class: 'btn sm primary', type: 'button', onclick: function () {
+              // 先在畫面標「記錄中」，避免伺服器回來前又按一次、重複發獎金
+              CS._ltPaying[t.key] = { at: host.now() }; drawList();
+              host.submit(chP, { k: 'paid', id: csId('lp'), key: t.key, amt: t.prize.amt }).then(function () { delete CS._ltPaying[t.key]; return load(); }, function () { host.toast('網路不穩：已存在手機，連上自動送出'); });
+              host.toast(t.name + ' 已兌獎 ' + csMoney(t.prize.amt));
+            } }, '兌獎')));
       });
     };
     q.addEventListener('input', drawList);
