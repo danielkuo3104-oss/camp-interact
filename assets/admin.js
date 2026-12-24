@@ -483,9 +483,10 @@ A.views.log = function (m) {
   m.appendChild(box);
   load();
 };
-/** 系統終端：最近的錯誤代碼（使用者看到「系統發生錯誤（代碼 E…）」時，用代碼在這裡查實際的錯誤；保留 6 小時、最多 40 筆，所有營隊一起） */
+/** 系統終端：最近的錯誤代碼（使用者看到「系統發生錯誤（代碼 E…）」時，用代碼在這裡查實際的錯誤；保留 6 小時、最多 40 筆，所有營隊一起）
+ *  F 開頭的是畫面上的程式錯誤（core.js 自動回報，「呼叫」欄是哪一頁、哪個營隊），另外最多 40 筆 */
 function errCard() {
-  var box = h('div', { class: 'small muted' }, '載入中…'), find = inp('', { placeholder: '輸入代碼，例如 E09AB8E' });
+  var box = h('div', { class: 'small muted' }, '載入中…'), find = inp('', { placeholder: '輸入代碼，例如 E09AB8E（F 開頭是畫面錯誤）' });
   var rows = [];
   var draw = function () {
     var k = find.value.trim().toUpperCase(), list = rows.filter(function (x) { return !k || x.code.indexOf(k) >= 0; });

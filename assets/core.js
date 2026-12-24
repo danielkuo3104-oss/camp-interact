@@ -38,19 +38,26 @@ function netState_() {
   if (API_Q_.busy - API_Q_.quiet > 0) API_Q_.t = setTimeout(function () { el.classList.add('on'); }, 250);   // 很快就回來的不閃
   else el.classList.remove('on', 'retry');
 }
-function apiOnce_(url, body) {
-  var t0 = Date.now();
-  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow' }).then(function (r) {
+/**
+ * 請求最多等多久：手機換網路（Wi-Fi ↔ 行動網路）時，請求可能永遠不回來，還一直佔著同時 3 個的名額，後面全部卡住。
+ * 一般讀取 60 秒、操作（op，後端有 op_id 去重，重送安全）170 秒；上傳檔案不限。超過就當作連線失敗，照常重試。
+ */
+var API_TIMEOUT_ = { dflt: 60000, op: 170000, pkgUpload: 0 };
+function apiOnce_(url, body, ms) {
+  var t0 = Date.now(), ac = ms && typeof AbortController === 'function' ? new AbortController() : null, timer = 0, late = false;
+  if (ac) timer = setTimeout(function () { late = true; ac.abort(); }, ms);
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, redirect: 'follow', signal: ac ? ac.signal : undefined }).then(function (r) {
     if (!r.ok) throw Object.assign(new Error('連線失敗（HTTP ' + r.status + '）'), { code: 'NET', retry: r.status === 404 || r.status === 429 || r.status >= 500 });
-    return r.json().catch(function () { throw Object.assign(new Error('伺服器回應看不懂，請稍後再試'), { code: 'NET', retry: true }); });
+    return r.json().catch(function () { throw Object.assign(new Error(late ? '伺服器太久沒有回應，請稍後再試' : '伺服器回應看不懂，請稍後再試'), { code: 'NET', retry: true }); });
   }, function () {
-    throw Object.assign(new Error('無法連線到伺服器，請檢查網路'), { code: 'NET', retry: true });
+    throw Object.assign(new Error(late ? '伺服器太久沒有回應，請稍後再試' : '無法連線到伺服器，請檢查網路'), { code: 'NET', retry: true });
   }).then(function (j) {
+    clearTimeout(timer);
     if (j && j.ok && !('result' in j)) throw Object.assign(new Error('伺服器暫時沒有正確回應，請稍後再試'), { code: 'NET', retry: true });
     if (j && !j.ok && BUSY_RE_.test(String(j.error || ''))) throw Object.assign(new Error('現在使用的人很多，請稍後再試'), { code: 'NET', retry: true, busy: true });
     if (j && j.now) clockSync_(t0, Date.now(), Number(j.now));
     return j;
-  });
+  }, function (e) { clearTimeout(timer); throw e; });
 }
 function api(name) {
   var args = Array.prototype.slice.call(arguments, 1);
@@ -59,7 +66,7 @@ function api(name) {
   if (!url || /請填入/.test(url)) return Promise.reject(Object.assign(new Error('尚未設定後端網址：請編輯 assets/config.js 的 API_URL'), { code: 'SETUP' }));
   var body = JSON.stringify({ fn: name, args: args }), tries = 0;
   function go() {
-    return apiOnce_(url, body).catch(function (e) {
+    return apiOnce_(url, body, name in API_TIMEOUT_ ? API_TIMEOUT_[name] : API_TIMEOUT_.dflt).catch(function (e) {
       if (!e.retry || tries >= (e.busy ? 4 : 3)) throw e;
       tries++;
       var off = navigator.onLine === false;
@@ -221,6 +228,52 @@ function toast(msg, bad) {
   setTimeout(function () { t.remove(); }, bad ? 5200 : 2600);
 }
 function fail(e) { toast(e && e.message ? e.message : String(e), true); }
+
+/**
+ * 沒接住的錯誤（按鈕的程式出錯、某個 api 呼叫忘了 .catch）：以前畫面上什麼都不會發生，看起來像「按了沒反應」。
+ *   - 後端回的說明（中文訊息、LOCK／CONFLICT）：直接用提示條顯示，讓人知道為什麼沒成功。
+ *   - 網路問題（NET）：不另外提示，右下角的「連線中／重試」與遊戲的連線提示已經在顯示。
+ *   - 程式錯誤：提示「畫面出了點問題…」，同一個錯誤 1 分鐘內只提示一次；並自動回報後端（一頁最多 3 筆），
+ *     系統終端在管理端「操作紀錄 → 最近的系統錯誤」看得到（代碼 F 開頭）。
+ *   - 最近 20 筆也存在這台裝置（localStorage ia_errs），現場可以用 IA.errors() 查。
+ * 不管：瀏覽器外掛、跨網域的「Script error.」、ResizeObserver 警告、圖片／程式檔載入失敗（各自有處理）。
+ */
+var ERR_ = { seen: {}, sent: 0 };
+IA.errors = function () { return jget('ia_errs', []); };
+function errBenign_(msg, file) {
+  return !msg || /^Script error\.?$/i.test(msg) || /ResizeObserver loop|AbortError|The operation was aborted|NotAllowedError|play\(\) request was interrupted/i.test(msg) ||
+    (!!file && String(file).replace(/^blob:/, '').indexOf(location.origin) !== 0);   // 外掛、別的網站的程式（遊戲資源包是同網域或 blob:同網域）
+}
+function errNote_(msg, stack, isBug) {
+  msg = String(msg || '').slice(0, 500);
+  try { console.warn('[ia-err] ' + msg + (stack ? '\n' + String(stack).slice(0, 400) : '')); } catch (e) {}
+  var page = location.pathname.split('/').pop() || 'index.html';
+  try { var log = jget('ia_errs', []); log.unshift({ at: new Date().toISOString(), page: page, msg: msg, stack: String(stack || '').slice(0, 1200) }); jset('ia_errs', log.slice(0, 20)); } catch (e) {}
+  var now = Date.now(), k = msg.slice(0, 120);
+  if (ERR_.seen[k] && now - ERR_.seen[k] < 60000) return;
+  ERR_.seen[k] = now;
+  if (document.visibilityState !== 'hidden' && document.body) toast(isBug ? '畫面出了點問題；如果按了沒有反應，請重新整理再試一次' : msg, true);
+  if (!isBug || ERR_.sent >= 3) return;
+  ERR_.sent++;
+  var url = window.INTERACT_CONFIG && INTERACT_CONFIG.API_URL, q = new URLSearchParams(location.search);
+  if (!url || /請填入/.test(url)) return;
+  // 直接送（不排隊、不重試、不轉圈）：回報失敗就算了，不能再引發別的錯誤
+  try { apiOnce_(url, JSON.stringify({ fn: 'clientError', args: [IA.token, { page: page + (q.get('s') ? '?s=' + q.get('s') : '') + (q.get('g') ? ' 遊戲 ' + q.get('g') : ''), camp: q.get('c') || '', msg: msg, stack: String(stack || '').slice(0, 1200) }] }), 15000).catch(function () {}); } catch (e) {}
+}
+window.addEventListener('error', function (e) {
+  if (!e || !e.message || errBenign_(e.message, e.filename)) return;   // 圖片、程式檔載入失敗沒有 message
+  var st = e.error && e.error.stack ? e.error.stack : (e.filename || '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0);
+  errNote_(e.message, st, true);
+});
+window.addEventListener('unhandledrejection', function (e) {
+  var r = e && e.reason;
+  if (!r) return;
+  var msg = r && r.message ? String(r.message) : String(r);
+  if (r.code === 'NET' || r.code === 'AUTH' || errBenign_(msg)) return;
+  // 後端回的說明（不是程式錯誤）：有代碼（LOCK／CONFLICT／SETUP）、或是一般 Error 而且是中文
+  var told = !!r.code || (r.name === 'Error' && /[\u3400-\u9fff]/.test(msg));
+  errNote_(msg, r.stack, !told);
+});
 
 /**
  * 彈窗：modal({title, body, wide, actions:[{text, cls, onClick(close) → 回傳 false 不關閉，或 Promise}], onClose})
