@@ -352,7 +352,7 @@ CS.horsePanel = function (box, host, D) {
       stt.textContent = '這張不算：' + s.void;
     } else if (!s.paid) {
       stt.textContent = '未付款：收 ' + csMoney(csHorseTotal(s));
-      if (ph === 'open') btns.appendChild(h('button', { class: 'btn primary big', type: 'button', onclick: function () { put({ k: 'pay', code: code }); host.toast(code + ' 已收款 ' + csMoney(csHorseTotal(s))); } }, '已收 ' + csMoney(csHorseTotal(s)) + '，確認'));
+      if (ph === 'open') btns.appendChild(h('button', { class: 'btn primary big', type: 'button', onclick: function (e) { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; e.currentTarget.textContent = '記錄中…'; put({ k: 'pay', code: code }); host.toast(code + ' 已收款 ' + csMoney(csHorseTotal(s))); } }, '已收 ' + csMoney(csHorseTotal(s)) + '，確認'));
       else stt.textContent = '第 ' + s.race + ' 場已截止，這張沒付款，不能收';
     } else if (H.free && (!res || !res.length)) {
       stt.textContent = '活動贈送（免費），等比賽';
@@ -365,7 +365,7 @@ CS.horsePanel = function (box, host, D) {
     } else {
       var amt = settle(s.race).pay[code] || 0;
       if (s.cashed !== undefined) stt.textContent = '✔ 已派彩 ' + csMoney(s.cashed) + '（' + (s.cashBy || '') + '）';
-      else if (amt > 0) { var d3 = s.type === 'top3' ? csHorseTop3(s, res) : null; stt.textContent = '中獎！' + (d3 ? '猜中 ' + d3.hit + ' 匹、名次對 ' + d3.exact + ' 個・' : '') + '派彩 ' + csMoney(amt); btns.appendChild(h('button', { class: 'btn primary big', type: 'button', onclick: function () { put({ k: 'cash', code: code, amt: amt }); host.fx.sound('ok'); host.toast(code + ' 已派彩 ' + csMoney(amt)); } }, '已付 ' + csMoney(amt) + '，確認')); }
+      else if (amt > 0) { var d3 = s.type === 'top3' ? csHorseTop3(s, res) : null; stt.textContent = '中獎！' + (d3 ? '猜中 ' + d3.hit + ' 匹、名次對 ' + d3.exact + ' 個・' : '') + '派彩 ' + csMoney(amt); btns.appendChild(h('button', { class: 'btn primary big', type: 'button', onclick: function (e) { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; e.currentTarget.textContent = '記錄中…'; put({ k: 'cash', code: code, amt: amt }); host.fx.sound('ok'); host.toast(code + ' 已派彩 ' + csMoney(amt)); } }, '已付 ' + csMoney(amt) + '，確認')); }
       else stt.textContent = '沒中（名次 ' + res.slice(0, 3).join('－') + '）';
     }
     c.appendChild(stt);

@@ -85,3 +85,4 @@
 .le-bsq { width: 64px; flex: none; }
 .le-dots { display: flex; gap: 3px; } .le-dots i { width: 13px; height: 13px; border-radius: 4px; background: #e2e2e2; } .le-dots i.on { background: #2fae74; }
 @media (prefers-reduced-motion: reduce) { .le-root *, .le-root::after { animation: none !important; } }
+.le-node b .ico { display: block; margin: auto; }

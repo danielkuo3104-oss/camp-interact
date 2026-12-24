@@ -59,6 +59,7 @@
 .cs-in { font-size: 18px; font-variant-numeric: tabular-nums; }
 .cs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .cs-info { color: #0f5d3c; min-height: 1.2em; }
+.cs-info.warn { color: #9a5b00; font-weight: 700; }
 .cs-bill { display: grid; grid-template-columns: 1fr auto 90px auto auto; gap: 6px; align-items: center; }
 .cs-bill.void .cs-bill-n { text-decoration: line-through; color: #999; }
 .cs-sum { font-weight: 800; padding: 8px 10px; border-radius: 10px; background: #fff8e1; }

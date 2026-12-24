@@ -14,7 +14,7 @@ CampGame.register({
   mount: function (el, host) {
     var D = host.data, stages = (Array.isArray(D.stages) ? D.stages : []).filter(function (s) { return s && s.id; });
     var byId = {};
-    stages.forEach(function (s, i) { s.no = i + 1; byId[s.id] = s; });
+    stages.forEach(function (s, i) { s.no = i + 1; s.id = String(s.id); byId[s.id] = s; });
     if (!stages.length) { el.appendChild(host.h('div', { class: 'card' }, '這個活動還沒有設定關卡')); return; }
     if (host.mode === 'player') player(el, host, D, stages, byId); else master(el, host, D, stages, byId);
 
@@ -135,7 +135,7 @@ function player(el, host, D, stages, byId) {
     clear(nodes);
     stages.forEach(function (s) {
       var g = st.got[s.id];
-      nodes.appendChild(h('div', { class: 'le-node' + (g ? ' ok' : s === c ? ' cur' : ''), title: s.name }, h('b', null, g ? '✓' : String(s.no)), h('span', null, g ? s.name : s === c ? s.name : '？？？')));
+      nodes.appendChild(h('div', { class: 'le-node' + (g ? ' ok' : s === c ? ' cur' : ''), title: s.name }, h('b', null, g ? host.icon('check', 14) : String(s.no)), h('span', null, g ? s.name : s === c ? s.name : '？？？')));
     });
     clear(task);
     if (c) {
@@ -160,7 +160,7 @@ function player(el, host, D, stages, byId) {
     });
     if (lastSolved >= 0 && n > lastSolved) {
       host.fx.flash(n === stages.length ? '#7fffd4' : '#b9f6ca'); host.fx.buzz(120);
-      if (n === stages.length) { escaped(); } else host.fx.banner('✓ 修復 ' + pct + '%');
+      if (n === stages.length) { escaped(); } else host.fx.banner('AI 修復到 ' + pct + '%');
     }
     lastSolved = n;
     if (newest) lastMsgKey = newest.at;
@@ -197,7 +197,7 @@ function player(el, host, D, stages, byId) {
     var raw = String(v || ''), m = raw.match(/[?&]k=([^&#]+)/);
     if (m) { try { raw = decodeURIComponent(m[1]); } catch (e) { raw = m[1]; } }
     var x = norm(raw);
-    if (!x) return;
+    if (!x) { host.toast('請先輸入密碼、關主密鑰或喚醒碼'); code.focus(); return; }
     code.value = '';
     var mw = x.match(/^W(\d{1,2})([A-Z2-9]{6})$/);
     if (mw) {
@@ -209,9 +209,9 @@ function player(el, host, D, stages, byId) {
       host.submit(ch, { wake: n, key: mw[2], on: c0.id, at: st.wakes[n].at }).catch(function () {});
       render(); return;
     }
-    var mk = x.match(/^([A-Z0-9]+?)([A-Z2-9]{8})$/);
-    if (mk && byId[mk[1]]) {
-      var s = byId[mk[1]];
+    var mk = x.match(/^([A-Z0-9]+?)([A-Z2-9]{8})$/), mks = mk ? stages.filter(function (y) { return norm(y.id) === mk[1]; })[0] : null;
+    if (mks) {
+      var s = mks;
       if (mk[2] !== stageKey(host, D, s.id, sq) && mk[2] !== stageKey(host, D, s.id, '*')) return wrong('這個密鑰不對（或不是你們小隊的）');
       return unlock(s, { key: mk[2] });
     }
@@ -256,7 +256,7 @@ function master(el, host, D, stages, byId) {
   var sqBox = h('div', { class: 'le-sqs' }), stBox = h('div', { class: 'le-sts' }), keyBox = h('div', { class: 'le-keyout' }), script = h('div', { class: 'le-script' });
   var pts = h('input', { class: 'input', type: 'number', inputmode: 'numeric', value: String(Number(D.pointsPerStage) || 100), style: { width: '90px' } });
   var msg = h('div', { class: 'small le-dim' });
-  var pass = h('button', { class: 'btn primary' }, host.activity ? '✓ 過關（記錄＋上傳分數）' : '✓ 記錄過關');
+  var pass = h('button', { class: 'btn primary' }, host.icon('check', 16), host.activity ? ' 過關（記錄＋上傳分數）' : ' 記錄過關');
   var board = h('div', { class: 'le-board' }), wakeBox = h('div', { class: 'le-wakes' });
   el.appendChild(h('div', { class: 'card le-mcard' }, h('div', { class: 'le-mtitle' }, (D.title || '級聯封鎖') + '・關主'), h('div', { class: 'small le-dim' }, host.me.name + (T.practice ? '　（練習計時）' : '　封鎖完成 ' + hm(T.end))),
     h('div', { class: 'le-sec' }, '關卡'), stBox, h('div', { class: 'le-sec' }, '小隊'), sqBox, keyBox,
@@ -284,13 +284,22 @@ function master(el, host, D, stages, byId) {
   }
   pass.onclick = function () {
     var s = byId[stSel], team = sqSel, n = Number(pts.value);
-    if (host.activity && !isFinite(n)) return host.toast('請填分數', true);
+    if (host.activity && (pts.value === '' || !isFinite(n) || n < 0)) return host.toast('請填分數（0 以上）', true);
+    // 防呆：這一隊這一關已經過了 → 先確認，避免分數重複上傳
+    var had = data[team] && data[team].got[s.id];
+    if (had && !pass.dataset.again) {
+      pass.dataset.again = '1';
+      msg.textContent = '第 ' + team + ' 隊「' + s.name + '」' + hm(had.at) + ' 已經過關了。真的要再記一次（分數會再加一次）就再按一次。';
+      setTimeout(function () { delete pass.dataset.again; }, 6000);
+      return;
+    }
+    delete pass.dataset.again;
     pass.disabled = true;
     host.submit(host.ch('sq' + team + '-esc'), { stage: s.id, key: stageKey(host, D, s.id, team), master: 1, at: host.now() }).catch(function () {});
     (host.activity ? host.scoreSafe({ stage: s.id, stageName: s.name, team: Number(team), score: n }) : Promise.resolve({ queued: 0 })).then(function (r) {
-      msg.textContent = '✓ 第 ' + team + ' 隊「' + s.name + '」過關' + (host.activity ? (r.queued ? '（沒網路，分數連上後自動上傳）' : '，' + n + ' 分已上傳') : '');
-      host.toast(msg.textContent.slice(2)); pass.disabled = false; setTimeout(load, 1500);
-    });
+      msg.textContent = '第 ' + team + ' 隊「' + s.name + '」過關' + (host.activity ? (r.queued ? '（沒網路，分數連上後自動上傳）' : '，' + n + ' 分已上傳') : '');
+      host.toast(msg.textContent); pass.disabled = false; setTimeout(load, 1500);
+    }, function (e) { msg.textContent = '上傳分數失敗：' + ((e && e.message) || '請再按一次'); pass.disabled = false; });
   };
   /** 每隊進度（讀每個小隊頻道） */
   var data = {};
@@ -311,7 +320,16 @@ function master(el, host, D, stages, byId) {
         h('span', { class: 'le-dots' }, stages.map(function (x) { return h('i', { class: s.got[x.id] ? 'on' : '', title: x.name + (s.got[x.id] ? ' ' + hm(s.got[x.id].at) : '') }); })),
         h('span', { class: 'small le-dim grow' }, fin ? hm(fin) + ' 逃出（剩 ' + left + ' 分）' : k + '/' + stages.length + (Object.keys(s.wakes).length ? '・喚醒 ' + Object.keys(s.wakes).length : '')));
       if (fin && host.activity && Number(D.timeBonusPerMin)) (function (team, bonus) {
-        row.appendChild(h('button', { class: 'btn sm', onclick: function (e) { e.target.disabled = true; host.scoreSafe({ stage: 'ESC', stageName: '逃出剩餘時間', team: team, score: bonus }).then(function (r) { host.toast('第 ' + team + ' 隊逃出加分 ' + bonus + (r.queued ? '（連上後上傳）' : ' 已上傳')); }); } }, '上傳逃出加分 ' + bonus));
+        // 這台送過就不再顯示按鈕（每 30 秒重畫時不會又冒出來，避免加分上傳兩次）
+        var sent = host.load('bonusSent', {}) || {};
+        if (sent[team]) { row.appendChild(h('span', { class: 'small le-dim' }, '逃出加分 ' + sent[team] + ' 已送出')); return; }
+        row.appendChild(h('button', { class: 'btn sm', onclick: function (e) {
+          var b = e.currentTarget; if (b.disabled) return; b.disabled = true;
+          host.scoreSafe({ stage: 'ESC', stageName: '逃出剩餘時間', team: team, score: bonus }).then(function (r) {
+            var m = host.load('bonusSent', {}) || {}; m[team] = bonus; host.save('bonusSent', m);
+            host.toast('第 ' + team + ' 隊逃出加分 ' + bonus + (r.queued ? '（連上後上傳）' : ' 已上傳')); drawBoard();
+          }, function () { b.disabled = false; host.toast('上傳失敗，請再按一次', true); });
+        } }, '上傳逃出加分 ' + bonus));
       })(n, left * Number(D.timeBonusPerMin));
       board.appendChild(row);
     }

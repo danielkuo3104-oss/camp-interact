@@ -87,6 +87,13 @@ function csBankTally(items, D, B, stock) {
   tot.flow = tot.out - tot.in;
   return { sq: sq, st: st, tot: tot, set: set, ranked: ranked };
 }
+/** 金額檢查：回傳 [錯誤（擋下來）, 提醒（只顯示）]。紙鈔最小 100 元，不是 100 的倍數多半是打錯；一筆超過 1,000 萬一定是打錯 */
+var CS_BANK_MAX = 10000000;
+function csAmtCheck(a) {
+  if (!(a > 0)) return ['請填金額', ''];
+  if (a > CS_BANK_MAX) return ['金額太大（一筆最多 ' + csMoney(CS_BANK_MAX) + '），請檢查是不是多打了 0', ''];
+  return ['', (a % 100 ? '注意：不是 100 的倍數（紙鈔最小 100 元）' : '') + (a >= 100000 ? (a % 100 ? '；' : '注意：') + '金額很大（' + csMoney(a) + '），請再確認' : '')];
+}
 function csTxText(d) {
   if (d.k === 'count') return '清點 ' + csMoney(csBillsValue(d.bills, false));
   if (d.k === 'set') return '設定';
@@ -241,7 +248,9 @@ CS.bankPanel = function (box, host, D) {
       if (kind === 'repay' && r) t = csSq(target) + ' 未還 ' + csMoney(r.owe) + (a > r.owe ? '　注意：比未還的多' : '');
       if (kind === 'exch') t = '收 ' + (Number(oldN.value) || 0) + ' 張舊版 100（' + csMoney((Number(oldN.value) || 0) * 100) + '），給 ' + csMoney(a) + ' 新鈔';
       if (kind === 'issue' && all8) t = '共 ' + csMoney(a * D.squads);
-      info.textContent = t;
+      var w = a > 0 ? csAmtCheck(a) : ['', ''];
+      if (w[0] || w[1]) t = (t ? t + '　' : '') + (w[0] || w[1]);
+      info.textContent = t; info.classList.toggle('warn', !!(w[0] || w[1]));
     };
     [amt, rate, oldN].forEach(function (x) { x.addEventListener('input', upd); });
     drawTgt();
@@ -258,8 +267,8 @@ CS.bankPanel = function (box, host, D) {
     body.appendChild(h('div', { class: 'cs-lbl' }, '備註')); body.appendChild(note);
     body.appendChild(info); upd();
     host.modal({ title: K.t, body: body, actions: [{ text: '取消' }, { text: '記下來', cls: 'primary', onClick: function () {
-      var a = Math.round(Number(amt.value) || 0);
-      if (!(a > 0)) { host.toast('請填金額', true); return false; }
+      var a = Math.round(Number(amt.value) || 0), ck = csAmtCheck(a);
+      if (ck[0]) { host.toast(ck[0], true); amt.focus(); return false; }
       if (K.sq && !target && !all8) { host.toast('請選小隊', true); return false; }
       if (!K.sq && !target) { host.toast('請選攤位', true); return false; }
       if (kind === 'loan' && !wbox.inp.value.trim()) { host.toast('借錢要填是哪位小隊員', true); wbox.inp.focus(); return false; }
@@ -303,11 +312,13 @@ CS.bankPanel = function (box, host, D) {
       else if (Q.kind === 'exch') s = '收 ' + (Number(oldN.value) || 0) + ' 張舊版 100，給 ' + csMoney(a) + ' 新鈔';
       else if (t === '*') s = '共 ' + csMoney(a * D.squads);
       else if (r) s = csSq(t) + '：淨資產 ' + (r.net === null ? '未清點' : csMoney(r.net)) + '・未還 ' + csMoney(r.owe);
-      info.textContent = s;
+      var w = a > 0 ? csAmtCheck(a) : ['', ''];
+      if (w[0] || w[1]) s = (s ? s + '　' : '') + (w[0] || w[1]);
+      info.textContent = s; info.classList.toggle('warn', !!(w[0] || w[1]));
     };
     var go = function () {
-      var a = Math.round(Number(amt.value) || 0), t = ts.value;
-      if (!(a > 0)) { host.toast('請填金額', true); amt.focus(); return; }
+      var a = Math.round(Number(amt.value) || 0), t = ts.value, ck = csAmtCheck(a);
+      if (ck[0]) { host.toast(ck[0], true); amt.focus(); return; }
       if (!t) { host.toast(K.sq ? '請選小隊' : '請選攤位', true); ts.focus(); return; }
       if (Q.kind === 'loan' && !qw.inp.value.trim()) { host.toast('借錢要填是哪位小隊員', true); qw.inp.focus(); return; }
       Q.to = t === '*' ? '' : t; Q.all = t === '*';
