@@ -905,9 +905,13 @@ A.views.settings = function (m) {
     api('getBackups', A.camp).then(function (r) {
       clear(bk).appendChild(h('h2', null, '備份與復原'));
       var freq = sel([{ value: 'off', label: '不自動備份' }, { value: 'daily', label: '每天' }, { value: 'weekly', label: '每週' }], r.settings.freq), keep = inp(r.settings.keep, { type: 'number', min: 1, max: 30 });
-      var hourly = h('input', { type: 'checkbox' }); hourly.checked = r.settings.hourly !== false;
+      var hourly = h('input', { type: 'checkbox', onchange: function () {
+        var on = hourly.checked; hourly.disabled = true;
+        A.op('backup.hourly', { data: { on: on } }).then(function () { toast(on ? '已打開營期每小時備份' : '已關掉營期每小時備份'); }, function (e) { hourly.checked = !on; fail(e); }).then(function () { hourly.disabled = false; });
+      } });
+      hourly.checked = r.settings.hourly !== false;
       bk.appendChild(h('div', { class: 'row wrap', style: { alignItems: 'flex-end' } }, h('div', { style: { width: '160px' } }, field('自動整庫備份', freq)), h('div', { style: { width: '120px' } }, field('保留份數', keep)),
-        h('button', { class: 'btn', onclick: function (e) { busy(e.target, function () { return A.op('camp.settings', { data: { backup: { freq: freq.value, keep: Number(keep.value), hourly: hourly.checked } } }); }).then(function () { toast('已儲存'); }, function () {}); } }, '儲存備份設定'),
+        h('button', { class: 'btn', onclick: function (e) { busy(e.target, function () { return A.op('camp.settings', { data: { backup: { freq: freq.value, keep: Number(keep.value) } } }); }).then(function () { toast('已儲存'); }, function () {}); } }, '儲存備份設定'),
         h('span', { class: 'grow' }),
         h('button', { class: 'btn', title: '整份營隊資料庫存成 Excel 檔，下載到這台電腦', onclick: function (e) { busy(e.target, exportXlsx).then(null, function () {}); } }, iconText('download', '下載整份資料（Excel）')),
         h('button', { class: 'btn primary', onclick: function (e) { busy(e.target, function () { return A.op('backup.create', { data: { note: '手動備份' } }); }).then(function () { toast('已建立備份'); loadBk(); }, function () {}); } }, '立即備份')));
@@ -928,7 +932,7 @@ A.views.settings = function (m) {
   };
   /** 一鍵匯出：後端把營隊資料庫轉成 xlsx（base64），在這裡存成檔案 */
   var exportXlsx = function () {
-    return api('campExport', A.camp).then(function (x) {
+    return api('getBackups', A.camp, { export: true }).then(function (x) {
       var bin = atob(x.b64), u8 = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       saveBlob(new Blob([u8], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.name);

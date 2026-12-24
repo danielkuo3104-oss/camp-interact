@@ -132,7 +132,7 @@ var OPK = {
   'pkg.install': ['package', 'create'], 'pkg.config': ['package', 'update'], 'pkg.data': ['data', 'update'],
   'pkg.update.prepare': ['package', 'create'], 'pkg.update.test': ['package', 'run'], 'pkg.update.apply': ['package', 'replace'],
   'pkg.migration.resume': ['package', 'run'], 'pkg.copy.delete': ['package', 'delete'], 'pkg.maintenance.enter': ['package', 'update'], 'pkg.maintenance.release': ['package', 'update'],
-  'backup.create': ['backup', 'create'], 'backup.delete': ['backup', 'delete'], 'backup.restore': ['backup', 'restore'],
+  'backup.create': ['backup', 'create'], 'backup.delete': ['backup', 'delete'], 'backup.restore': ['backup', 'restore'], 'backup.hourly': ['backup', 'update'],
   'front.action': ['front', 'create'],
   'egg.found': ['front', 'create'], 'egg.settings': ['camp', 'update'],
   'puzzle.knock': ['front', 'create'], 'puzzle.view': ['front', 'create'], 'puzzle.typo': ['front', 'create'], 'puzzle.star': ['front', 'create'], 'puzzle.gate': ['front', 'create'], 'puzzle.seek': ['front', 'create'], 'puzzle.wheel': ['front', 'create'], 'puzzle.later': ['front', 'create'], 'puzzle.code': ['front', 'create'], 'puzzle.ring': ['front', 'create'], 'puzzle.assemble': ['front', 'create'], 'puzzle.dial': ['front', 'create'], 'puzzle.chip': ['front', 'create'], 'puzzle.tech': ['front', 'create'], 'puzzle.seam': ['front', 'create'],
