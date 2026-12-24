@@ -1126,6 +1126,10 @@ var Front = (function () {
       worker: function (d, b, env) { return emergencyView(d, env, true); },
       form: function (d, b, env) { return selfAssess(d, env); },
       formWorker: function (d, b, env) { return selfAssessStaff(d, env); }
+    },
+    feedback: {
+      form: function (d, b, env) { return feedbackView(d, env); },
+      formWorker: function (d, b, env) { return feedbackView(d, env); }
     }
   };
 
@@ -1260,6 +1264,123 @@ var Front = (function () {
     });
     box.appendChild(h('div', { class: 'row' }, btn, msg));
     return card('自我評估切結書', box);
+  }
+
+  /* ---------------- 營後回饋問卷（學員端／工作人員端） ----------------
+   * 填到一半的內容存在這台裝置（localStorage ia_fb_<問卷>），畫面重畫或重新整理都還在；送出成功才清掉。 */
+  function fbDraftGet(id) { try { return JSON.parse(localStorage.getItem('ia_fb_' + id) || 'null'); } catch (e) { return null; } }
+  function fbDraftSet(id, v) { try { if (v) localStorage.setItem('ia_fb_' + id, JSON.stringify(v)); else localStorage.removeItem('ia_fb_' + id); } catch (e) {} }
+  function fbTime(v) { var m = String(v || '').match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)/); return m ? Number(m[2]) + '/' + Number(m[3]) + ' ' + m[4] : ''; }
+  function feedbackView(d, env) {
+    var forms = d.forms || [], soon = d.soon || [];
+    if (!forms.length && !soon.length) return env.preview ? card('回饋問卷', h('div', { class: 'muted small' }, '目前沒有開放的問卷（在管理端「營後回饋與成果」打開問卷後才會出現；學員端沒有問卷時這個區塊不顯示）')) : null;
+    var box = h('div', { class: 'col' });
+    soon.forEach(function (s) { box.appendChild(card(s.title, h('div', { class: 'muted small' }, s.openAt ? fbTime(s.openAt) + ' 開放填寫' : '即將開放'))); });
+    forms.forEach(function (f) { box.appendChild(fbForm(f, env)); });
+    return box.children.length === 1 ? box.firstChild : box;
+  }
+  function fbForm(f, env) {
+    var wrap = h('div', { class: 'fb fbk-fill' });
+    var editing = !f.mine;
+    var draw = function () {
+      clear(wrap);
+      wrap.appendChild(h('h2', null, f.title));
+      if (f.state === 'closed') {
+        wrap.appendChild(h('div', { class: 'muted small' }, f.mine ? '問卷已截止。你在 ' + fmt(f.mine.at) + ' 填過了，謝謝你！' : '問卷已截止。'));
+        return;
+      }
+      if (!editing) {
+        wrap.appendChild(h('div', { class: 'fbk-done' }, h('div', { class: 'fbk-done-t' }, icon('check', 18), h('b', null, '已送出')), h('div', { class: 'small' }, f.thanks || '謝謝你的回饋！'), h('div', { class: 'small muted' }, '送出時間 ' + fmt(f.mine.at) + (f.closeAt ? '，' + fbTime(f.closeAt) + ' 前都可以修改' : '，問卷開放期間都可以修改'))));
+        wrap.appendChild(h('div', null, h('button', { class: 'btn', type: 'button', onclick: function () { editing = true; draw(); } }, '修改回答')));
+        return;
+      }
+      if (f.intro) wrap.appendChild(h('div', { class: 'small fbk-intro' }, f.intro));
+      if (f.anon) wrap.appendChild(h('div', { class: 'small muted' }, '這份問卷是匿名的，工作人員看不到你的名字。'));
+      var ans = Object.assign({}, (f.mine && f.mine.answers) || {}, fbDraftGet(f.id) || {});
+      // 「其他」：存成 '其他：xxx' 的拆回選項＋文字
+      f.questions.forEach(function (q) {
+        if (q.type === 'single' && typeof ans[q.id] === 'string' && /^其他：/.test(ans[q.id])) { ans[q.id + '_o'] = ans[q.id].slice(3); ans[q.id] = '__other'; }
+        if (q.type === 'multi' && Array.isArray(ans[q.id])) { var o = ans[q.id].filter(function (x) { return /^其他：/.test(x); })[0]; if (o) { ans[q.id + '_o'] = o.slice(3); ans[q.id] = ans[q.id].filter(function (x) { return x !== o; }); } }
+      });
+      var save = function () { fbDraftSet(f.id, ans); };
+      var scaleRow = function (q, get, set) {
+        var row = h('div', { class: 'fbk-scale' + (q.max === 10 ? ' ten' : '') }), btns = [];
+        for (var i = 1; i <= q.max; i++) (function (v) {
+          var b = h('button', { type: 'button', class: 'fbk-sc' + (get() === v ? ' on' : ''), 'aria-pressed': get() === v ? 'true' : 'false', onclick: function () { set(get() === v ? 0 : v); btns.forEach(function (x, j) { x.classList.toggle('on', get() === j + 1); x.setAttribute('aria-pressed', get() === j + 1 ? 'true' : 'false'); }); save(); } }, String(v));
+          btns.push(b); row.appendChild(b);
+        })(i);
+        return row;
+      };
+      var qs = h('div', { class: 'col fbk-qs' });
+      f.questions.forEach(function (q, qi) {
+        var el = h('div', { class: 'fbk-qf', 'data-q': q.id });
+        el.appendChild(h('div', { class: 'fbk-ql' }, h('span', null, (qi + 1) + '. ' + q.label), q.required ? h('span', { class: 'fbk-req' }, '必填') : null));
+        if (q.help) el.appendChild(h('div', { class: 'small muted' }, q.help));
+        if (q.type === 'scale') {
+          el.appendChild(scaleRow(q, function () { return Number(ans[q.id]) || 0; }, function (v) { if (v) ans[q.id] = v; else delete ans[q.id]; }));
+          if (q.low || q.high) el.appendChild(h('div', { class: 'fbk-ends small muted' }, h('span', null, '1 ' + (q.low || '')), h('span', null, q.max + ' ' + (q.high || ''))));
+        } else if (q.type === 'grid') {
+          if (q.low || q.high) el.appendChild(h('div', { class: 'small muted' }, '1 ' + (q.low || '最低') + '，' + q.max + ' ' + (q.high || '最高')));
+          q.options.forEach(function (o, i) {
+            el.appendChild(h('div', { class: 'fbk-grow' }, h('div', { class: 'fbk-gn' }, o), scaleRow(q, function () { return Number((ans[q.id] || {})[i]) || 0; }, function (v) { var g = Object.assign({}, ans[q.id] || {}); if (v) g[i] = v; else delete g[i]; ans[q.id] = g; })));
+          });
+        } else if (q.type === 'single' || q.type === 'multi') {
+          var multi = q.type === 'multi', name = 'fbk_' + f.id + '_' + q.id;
+          var oth = q.other ? inp(ans[q.id + '_o'] || '', { placeholder: '請說明', maxlength: 200 }) : null;
+          var opts = q.options.concat(q.other ? ['__other'] : []);
+          opts.forEach(function (o) {
+            var checked = multi ? (ans[q.id] || []).indexOf(o) >= 0 || (o === '__other' && !!ans[q.id + '_o']) : ans[q.id] === o;
+            var c = h('input', { type: multi ? 'checkbox' : 'radio', name: name, value: o, checked: checked });
+            c.addEventListener('change', function () {
+              if (multi) { var arr = (ans[q.id] || []).filter(function (x) { return x !== o; }); if (c.checked && o !== '__other') arr.push(o); ans[q.id] = arr; if (o === '__other' && !c.checked) { delete ans[q.id + '_o']; if (oth) oth.value = ''; } }
+              else ans[q.id] = o;
+              if (o === '__other' && c.checked && oth) oth.focus();
+              save();
+            });
+            el.appendChild(h('label', { class: 'fbk-opt' }, c, h('span', null, o === '__other' ? '其他' : o), o === '__other' ? oth : null));
+          });
+          if (oth) oth.addEventListener('input', function () { ans[q.id + '_o'] = oth.value; if (!multi && oth.value) { ans[q.id] = '__other'; var r = el.querySelector('input[value="__other"]'); if (r) r.checked = true; } if (multi) { var cb = el.querySelector('input[value="__other"]'); if (cb) cb.checked = !!oth.value; } save(); });
+        } else {
+          var t = q.type === 'long' ? area(ans[q.id] || '', { rows: 4, maxlength: 2000 }) : inp(ans[q.id] || '', { maxlength: 200 });
+          t.addEventListener('input', function () { ans[q.id] = t.value; save(); });
+          el.appendChild(t);
+        }
+        qs.appendChild(el);
+      });
+      wrap.appendChild(qs);
+      var msg = h('div', { class: 'small', style: { color: 'var(--bad)' } });
+      var btn = h('button', { class: 'btn primary', type: 'button' }, f.mine ? '更新回答' : '送出');
+      btn.addEventListener('click', function () {
+        msg.textContent = '';
+        $all('.fbk-qf.miss', wrap).forEach(function (x) { x.classList.remove('miss'); });
+        var miss = f.questions.filter(function (q) {
+          if (!q.required) return false;
+          var v = ans[q.id];
+          if (q.type === 'grid') return q.options.some(function (o, i) { return !(v || {})[i]; });
+          if (q.type === 'multi') return !((v || []).length || ans[q.id + '_o']);
+          if (q.type === 'single') return !v || (v === '__other' && !String(ans[q.id + '_o'] || '').trim());
+          return v === undefined || v === '' || v === 0 || String(v).trim() === '';
+        });
+        if (miss.length) {
+          miss.forEach(function (q) { var x = wrap.querySelector('[data-q="' + q.id + '"]'); if (x) x.classList.add('miss'); });
+          msg.textContent = '還有 ' + miss.length + ' 題必填沒填（紅框）';
+          var first = wrap.querySelector('.fbk-qf.miss'); if (first && first.scrollIntoView) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return;
+        }
+        if (env.preview) { toast('預覽中不會真的送出'); return; }
+        var out = {};
+        Object.keys(ans).forEach(function (k) { out[k] = ans[k]; });
+        busy(btn, function () { return env.action('feedback', 'submit', { form: f.id, answers: out }); }).then(function (r) {
+          fbDraftSet(f.id, null);
+          f.mine = { at: (r && r.at) || new Date().toISOString(), answers: out };
+          editing = false; draw();
+          toast(r && r.edit ? '已更新回答' : '已送出，謝謝你！');
+        }, function (e) { msg.textContent = (e && e.message) || '送出失敗，請再試一次'; });
+      });
+      wrap.appendChild(h('div', { class: 'row wrap', style: { alignItems: 'center' } }, btn, f.mine ? h('button', { class: 'btn ghost', type: 'button', onclick: function () { fbDraftSet(f.id, null); editing = false; draw(); } }, '取消修改') : null, msg));
+    };
+    draw();
+    return wrap;
   }
 
   /** 畫出一頁：區塊 ＋ 底下的子頁面清單 */
