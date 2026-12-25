@@ -310,12 +310,18 @@ CS.lottoPanel = function (box, host, D) {
         var pd = paid[t.key] || CS._ltPaying[t.key];
         list.appendChild(h('div', { class: 'cs-tx' + (pd ? ' done' : '') }, h('div', { class: 'grow' }, h('b', null, t.name), t.squad ? '（' + csSq(t.squad) + '）' : '', t.paper ? '（紙本）' : '', h('div', { class: 'small muted' }, t.prize.name + ' ' + csMoney(t.prize.amt) + '・' + t.n.map(csPad).join(' ') + (t.z ? '＋' + csPad(t.z) : '') + '・兌獎碼 ' + t.code)),
           pd && !pd.d ? h('span', { class: 'small muted' }, '記錄中…')
+            : pd && pd.t ? h('span', { class: 'cs-paidby small muted' }, csHm(pd.t) + (pd.name ? ' ' + pd.name : '')) : null,
+          pd && !pd.d ? null
             : pd ? h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { CS.confirm(host, '取消兌獎紀錄？', t.name + ' 的 ' + t.prize.name + ' ' + csMoney(t.prize.amt) + ' 改回「未兌」。只在按錯、或獎金退回時用。', '取消兌獎', function () { host.submit(chP, { k: 'void', ref: pd.d.id }).then(load); }); } }, '已兌（取消）')
             : h('button', { class: 'btn sm primary', type: 'button', onclick: function () {
               // 先在畫面標「記錄中」，避免伺服器回來前又按一次、重複發獎金
               CS._ltPaying[t.key] = { at: host.now() }; drawList();
-              host.submit(chP, { k: 'paid', id: csId('lp'), key: t.key, amt: t.prize.amt }).then(function () { delete CS._ltPaying[t.key]; return load(); }, function () { host.toast('網路不穩：已存在手機，連上自動送出'); });
-              host.toast(t.name + ' 已兌獎 ' + csMoney(t.prize.amt));
+              // 另一個兌獎處可能剛兌過（這台畫面最多 20 秒才更新）：送出前再讀一次；讀不到（沒網路）就照記
+              host.inbox(chP, 0).then(function (r) { pays = csLive(csStaffItems(r.items || [])); return paidMap()[t.key]; }, function () { return null; }).then(function (had) {
+                if (had) { delete CS._ltPaying[t.key]; host.toast(t.name + ' 這張 ' + csHm(had.t) + ' 已經在' + (had.name ? '「' + had.name + '」' : '別的兌獎處') + '兌過了，不要再發', true); render(true); return; }
+                host.submit(chP, { k: 'paid', id: csId('lp'), key: t.key, amt: t.prize.amt }).then(function () { delete CS._ltPaying[t.key]; return load(); }, function () { host.toast('網路不穩：已存在手機，連上自動送出'); });
+                host.toast(t.name + ' 已兌獎 ' + csMoney(t.prize.amt));
+              });
             } }, '兌獎')));
       });
     };
