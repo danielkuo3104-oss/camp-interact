@@ -338,6 +338,15 @@ var CampGame = (function () {
     var saved = jget(MEK, null);
     var p = api('gameMe', camp, actId || '', ticket).then(function (r) { jset(MEK, r); return r; });
     if (!saved) return p;
+    // 玩家再打開同一個遊戲：不等伺服器，用上次的身分與設定馬上進遊戲；伺服器回來發現設定變了（或不能玩了）就重新打開一次（12/24）
+    var QK = 'ia_gq_' + MEK, again = false;
+    try { again = !!sessionStorage.getItem(QK); sessionStorage.removeItem(QK); } catch (e) {}
+    if (!again && !trial && !bench && navigator.onLine !== false && !(saved.activity && saved.activity.master)) {
+      var same = function (a, b) { var k = function (x) { return JSON.stringify(Object.assign({}, x, { now: null })); }; return k(a) === k(b); };
+      var redo = function () { try { sessionStorage.setItem(QK, '1'); } catch (e) {} location.reload(); };
+      p.then(function (r) { if (!same(saved, r)) redo(); }, function (e) { if (e.code !== 'NET') redo(); });
+      return Promise.resolve(saved);
+    }
     return new Promise(function (ok, bad) {
       var t = setTimeout(function () { ok(saved); }, navigator.onLine === false ? 0 : 5000);
       p.then(function (r) { clearTimeout(t); ok(r); }, function (e) { clearTimeout(t); if (e.code === 'NET') ok(saved); else bad(e); });

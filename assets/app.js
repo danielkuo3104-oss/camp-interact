@@ -81,7 +81,7 @@
       history.replaceState(null, '', location.pathname + location.search);
       waitScreen('正在驗證身分…', '從報名系統帶你進來，請稍等一下');
       api('studentEnter', decodeURIComponent(m[1])).then(function (r) {
-        store(TK, r.token, true);
+        store(TK, r.token, true); S.justIn = true;
         try { sessionStorage.removeItem(VK); } catch (e) {}
         boot();
       }, function (e) {
@@ -120,7 +120,7 @@
       // 格式不對也送後端檢查（後端回一樣的提示）
       busy(btn, function () { return api('studentLogin', camp, name.value, idk.value); }).then(function (r) {
         loggedIn(btn, [name, idk]);
-        store(TK, r.token, true);
+        store(TK, r.token, true); S.justIn = true;
         try { sessionStorage.removeItem(VK); } catch (e) {}
         if (r.nameNotice) toast(r.nameNotice);
         boot();
@@ -226,7 +226,7 @@
       if (!dept.value.trim() && !pass.value.trim()) { passF.classList.remove('hidden'); err.textContent = '請選擇股別'; return; }   // 股別不選要填通行碼（後端判斷；不是隱藏帳號一樣回「請選擇股別」）
       busy(btn, function () { return api('workerLogin', camp, name.value, dept.value, pass.value); }).then(function (r) {
         loggedIn(btn, [name, dept, pass]);
-        store(TK, r.token, true);
+        store(TK, r.token, true); S.justIn = true;
         boot();
       }, function (e) { err.textContent = e.message; });
     };
@@ -284,7 +284,17 @@
     // 手機有網路只是伺服器慢（久沒用，Apps Script 要冷啟動）：寫「正在連線」，不要寫「離線」
     var saved = !preview && !S.boot && jget(BK, null);
     clearTimeout(S.early); S.early = null;
-    if (saved) S.early = setTimeout(function () {
+    // 有網路：上次的內容馬上先畫出來（不寫「離線」、不另外發請求），伺服器回來再無聲換成最新的；5 秒還沒回來才加「正在連線」提示（12/24）
+    if (pzState(saved)) pzLoad();   // 上次有解謎：一打開就開始下載，伺服器回來前多半已經好了
+    var justIn = S.justIn; S.justIn = false;   // 剛登入（可能換了一個人）：不先畫上次的內容
+    if (saved && saved.snapshot && store(TK) && !justIn && navigator.onLine !== false) {
+      S.offline = true; S.offWhy = 'quick'; S.quick = saved; show(saved);
+      S.early = setTimeout(function () {
+        S.early = null;
+        if (!S.offline || S.offWhy !== 'quick' || !body) return;
+        S.offWhy = 'slow'; body.insertBefore(offBanner(), body.firstChild);
+      }, 5000);
+    } else if (saved) S.early = setTimeout(function () {
       S.early = null;
       if (S.boot || !store(TK)) return;   // 已經載好、或登入失效回到登入畫面了：不要蓋掉
       S.offline = true; S.offWhy = navigator.onLine === false ? 'net' : 'slow'; show(saved);
@@ -303,10 +313,20 @@
         if (!preview) jset(LK, S.live);
       }
       if (!preview) { try { sessionStorage.setItem(VK, b.snapshot.ver); } catch (e) {} jset(BK, Object.assign({}, b, { live: null })); }
+      var q = S.quick; S.quick = null;
+      if (q && S.boot === q && body && sameBoot(q, b)) {   // 和先畫出來的一樣：不重畫（不跳頁、不洗掉正在填的），只換有變的區塊資料
+        S.boot = b; S.env.me = b.me;
+        var bn = body.querySelector('.off-banner'); if (bn) bn.remove();
+        applyLive({ ver: b.snapshot.ver, live: b.live || {} });
+        loadLive();
+        return;
+      }
+      if (q && S.boot === q) S.keepY = { page: S.cur, y: window.scrollY || 0 };   // 內容有變：重畫，但留在同一頁、同一個位置
       show(b);
     }, function (e) {
       clearTimeout(S.early); S.early = null;
       if (S.verToast) { S.verToast = false; S.keepY = null; S.verTried = ''; }   // 自動換新版沒成功：下次更新再試
+      S.quick = null;
       var cached = !preview && jget(BK, null);
       if (e.code === 'NET' && cached) {
         // 網路回來時自動拿最新的
@@ -354,9 +374,7 @@
     // 第一位報名的隱藏彩蛋（系統終端的彩蛋管理頁可以用 egg=first 預覽）
     S.first = side === 'student' && !!((b.ext && b.ext.people && b.ext.people.first) || (preview && param('egg') === 'first' && eggOn('first')));
     root.classList.toggle('egg-first', S.first);
-    // 隱藏解謎（Puzzle.gs）：有開、或系統終端預覽才有 state
-    if (window.Puzzle) Puzzle.init({ camp: camp, side: side, preview: !!preview, state: (b.ext && b.ext.people && b.ext.people.puzzle) || null, changed: function () { render(); },
-      home: function () { var hm = roots()[0]; if (!hm) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (S.cur !== hm.id) { S.cur = hm.id; render(); } } });   // 浮上地面：在短片後面先回到首頁
+    pzInit(b);
     var em = b.ext && b.ext.emergency;
     S.nightCfg = em || null;
     S.night = em && em.nightStart ? nightNow() : !!(em && em.night);
@@ -374,6 +392,28 @@
     var loop = function () { tick(); S.timer = setTimeout(loop, 50000 + Math.random() * 20000); };
     S.timer = setTimeout(loop, 50000 + Math.random() * 20000);
     S.loop = loop;
+  }
+  // 隱藏解謎（Puzzle.gs）：有開、或系統終端預覽才有 state
+  function pzState(b) { return (b && b.ext && b.ext.people && b.ext.people.puzzle) || null; }
+  function pzInit(b) {
+    if (!window.Puzzle) { if (pzState(b)) pzLoad(); return; }
+    Puzzle.init({ camp: camp, side: side, preview: !!preview, state: pzState(b), changed: function () { render(); },
+      home: function () { var hm = roots()[0]; if (!hm) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (S.cur !== hm.id) { S.cur = hm.id; render(); } } });   // 浮上地面：在短片後面先回到首頁
+  }
+  /** puzzle.js＋rift.js（約 430KB，學員端程式的一半多）只有這個營隊開了解謎才下載（12/24）；載好就補畫一次 */
+  var pzP = null;
+  function pzLoad() {
+    if (window.Puzzle) return Promise.resolve();
+    if (!pzP) pzP = Promise.all(['assets/puzzle.js', 'assets/rift.js'].map(function (src) {
+      return new Promise(function (ok) { var sc = document.createElement('script'); sc.src = src; sc.async = false; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+    })).then(function () {
+      if (!window.Puzzle || !S.boot || !S.env) return;
+      pzInit(S.boot);
+      var a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;   // 正在打字：不要重畫，等下一次畫面更新
+      if (body) { S.keepY = { page: S.cur, y: window.scrollY || 0 }; render(); }
+    });
+    return pzP;
   }
   /** 剛剛已經更新過（例如換場）：下一輪從現在重新算 50～70 秒，不要沒多久又問一次 */
   function pushBack() { if (!S.loop) return; clearTimeout(S.timer); S.timer = setTimeout(S.loop, 50000 + Math.random() * 20000); }
@@ -543,6 +583,14 @@
     } }, '營');
     return P ? P.decorate(m) : m;
   }
+  function offBanner() {
+    return h('div', { class: 'recall-banner off-banner' }, S.offWhy === 'slow' ? '正在連線，先顯示上次載入的內容…' : S.offWhy === 'server' ? '暫時連不上伺服器，先顯示上次載入的內容，稍後自動重試。' : '目前離線，顯示上次載入的內容。');
+  }
+  /** 先畫出來的（上次存的）和伺服器剛回來的是不是同一份內容（不算伺服器時間、區塊資料） */
+  function sameBoot(a, b) {
+    var k = function (x) { return JSON.stringify(Object.assign({}, x, { live: null, serverTime: null })); };
+    try { return k(a) === k(b); } catch (e) { return false; }
+  }
   var body;
   function render() {
     var b = S.boot, rs = roots();
@@ -566,7 +614,7 @@
         h('div', { class: 'fh-d' }, '營隊結束了，它的結尾現在對所有人打開。滑到最下面，點一下版權 ©。'),
         h('div', { class: 'fh-n' }, '附註：用電腦或平板看，畫面會更好。'),
         h('button', { type: 'button', class: 'fh-go', onclick: function () { var f = document.querySelector('.app-copy'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, '帶我去 ↓')));
-    if (S.offline) banners.push(h('div', { class: 'recall-banner' }, S.offWhy === 'slow' ? '正在連線，先顯示上次載入的內容…' : S.offWhy === 'server' ? '暫時連不上伺服器，先顯示上次載入的內容，稍後自動重試。' : '目前離線，顯示上次載入的內容。'));
+    if (S.offline && S.offWhy !== 'quick') banners.push(offBanner());
     if (!preview && rs[0] && S.cur === rs[0].id && canInstall() && !store(IK)) banners.push(installBanner());
     if (S.night && side === 'worker') banners.push(h('div', { class: 'night-banner' }, icon('moon'), '夜間時段：學員端已切換為夜間模式'));
     body = h('div', { class: 'app-body' }, banners);
