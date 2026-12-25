@@ -310,8 +310,14 @@ CS.stockPanel = function (box, host, D) {
   function submit(n, d) {
     var a = {}; S.stocks.forEach(function (x) { if (d[x.id]) a[x.id] = d[x.id]; });
     var err = csStockAllocOk(a, S); if (err) { host.toast(err, true); return; }
-    var st = cur();
-    CS.confirm(host, csSq(n) + ' 配股', h('div', { class: 'cs-form' }, S.stocks.filter(function (x) { return a[x.id]; }).map(function (x) { return h('div', { class: 'cs-row' }, h('span', { class: 'grow' }, x.name), h('b', null, a[x.id] + '%')); })), '確認送出', function () {
+    // 兩位隊輔可能同時替同一隊登記（後送到的算數）：送出前再讀一次，別人剛登記過就在確認視窗提醒
+    if (submit.busy) return; submit.busy = true;
+    host.inbox(chW, 0).then(function (r) { items = r.items || []; }, function () {}).then(function () { submit.busy = false; ask(n, a); });
+  }
+  function ask(n, a) {
+    var st = cur(), l = allocs()[String(n)] || [], la = l[l.length - 1], me = host.me.name || '';
+    var warn = la && la.who && la.who !== me && host.now() - la.t < 180000 ? h('div', { class: 'cs-note' }, '注意：' + csHm(la.t) + '「' + la.who + '」剛幫' + csSq(n) + '登記過（' + allocText(la.a) + '）。送出後以你這一份為準。') : null;
+    CS.confirm(host, csSq(n) + ' 配股', h('div', { class: 'cs-form' }, warn, S.stocks.filter(function (x) { return a[x.id]; }).map(function (x) { return h('div', { class: 'cs-row' }, h('span', { class: 'grow' }, x.name), h('b', null, a[x.id] + '%')); })), '確認送出', function () {
       var rec = { k: 'alloc', id: csId('a'), sq: String(n), a: a, j: st.i >= 0 ? st.i : -1, who: host.me.name || undefined };
       pend.push({ t: host.now(), c: 'w-me', name: host.me.name || '我', d: rec });
       delete draft[n]; render(true);
