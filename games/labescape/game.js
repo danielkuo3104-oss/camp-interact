@@ -285,11 +285,11 @@ function master(el, host, D, stages, byId) {
   pass.onclick = function () {
     var s = byId[stSel], team = sqSel, n = Number(pts.value);
     if (host.activity && (pts.value === '' || !isFinite(n) || n < 0)) return host.toast('請填分數（0 以上）', true);
-    // 防呆：這一隊這一關已經過了 → 先確認，避免分數重複上傳
+    // 防呆：這一隊這一關已經過了 → 先確認（團隊計分同一隊同一關只留最後一次，不會加兩次）
     var had = data[team] && data[team].got[s.id];
     if (had && !pass.dataset.again) {
       pass.dataset.again = '1';
-      msg.textContent = '第 ' + team + ' 隊「' + s.name + '」' + hm(had.at) + ' 已經過關了。真的要再記一次（分數會再加一次）就再按一次。';
+      msg.textContent = '第 ' + team + ' 隊「' + s.name + '」' + hm(had.at) + ' 已經過關了。真的要再記一次就再按一次（分數以這次為準，不會加兩次）。';
       setTimeout(function () { delete pass.dataset.again; }, 6000);
       return;
     }
