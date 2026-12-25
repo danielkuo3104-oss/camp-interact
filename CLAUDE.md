@@ -29,7 +29,8 @@
 
 ## 前端 → 後端呼叫
 
-- `core.js api(fn, ...args)`：POST `text/plain` 到 `INTERACT_CONFIG.API_URL`，body `{fn, args}`，回 `{ok, result|error}`。「系統忙碌中」自動重試 4 次。
+- `core.js api(fn, ...args)`：POST `text/plain` 到 `INTERACT_CONFIG.API_URL`，body `{fn, args}`，回 `{ok, result|error}`。「系統忙碌中」自動重試 4 次。請求逾時 `API_TIMEOUT_`（讀取 60 秒、op 170 秒、上傳不限），逾時當 NET 錯誤重試。
+- 錯誤：後端程式錯誤回「代碼 E…」（`WebApp.gs publicError_`）；前端沒接住的錯誤由 `core.js` 的 `error`／`unhandledrejection` 處理：後端說明直接提示、NET 不提示、程式錯誤提示「畫面出了點問題」＋存 `ia_errs`（`IA.errors()`）＋回報 `clientError`（代碼 F…，一頁最多 3 筆）。兩種都在管理端「操作紀錄 → 最近的系統錯誤」（只有系統終端）。
 - `WebApp.gs api_()` 是**白名單**；新增後端 API 一定要加進去。讀取各有函式；**所有寫入只走 `op`**（`core.js op(kind, o)` → `Ops.gs`：operation_id 去重、階段代碼 `OP_STAGES`、版本檢查、權限在後端）。
 - 唯讀 API（`READ_FNS_`：frontBoot、frontLive、campPublicInfo、workerDepts）走 `Util.gs` 快取（CacheService 存原始表格 60 秒，任何寫入換世代）。唯讀中要寫入會丟 RETRY 改一般模式重跑。
 - 前台打開：`frontBoot(..., {live:true})` 一次拿發布快照＋所有動態區塊；之後 `frontLive` 50–70 秒更新。
@@ -102,6 +103,7 @@
 ## 測試（在 `/mnt/project-files/camp-interact/` 下跑）
 
 ```
+node test/all.js /home/user/camp-interact         # 一鍵：前端檢查＋run.js＋瀏覽器冒煙（browser、36、25、60、63），複製到暫存資料夾跑，不動共用的 frontend/；--quick 不開瀏覽器
 node test/run.js                                  # 後端情境測試（數百項，分段）
 node test/preview-server.js 8791 > /tmp/p.log &   # 本機預覽：leader@example.com / leader1234、工作人員通行碼 camp2026、學員 /demo-student
 node test/browserN.js 8791 /tmp /tmp/p.log        # 瀏覽器實測（Playwright），每支前重開預覽
@@ -109,6 +111,7 @@ REG_DIR=../camp-system node test/e2e-bridge.js    # 跨系統
 node test/loadtest.js <exec> <營隊ID> <Email>     # 正式環境壓測
 ```
 
-- browserN 主題：13 展延／驗收、14 六點修正、18–24 遊戲（18 寫死埠 8799；20 要獨立的預覽伺服器）、22 掃描、23 捷徑交接、24 工作人員遊戲入口、25 離線打開（sw.js）、31 計分自動連動＋密室、32 RPG、33 賭馬、34 投影工具列＋遊戲裡的分數榜＋編輯者開遊戲、36 CSP、37 共編接手、38 問答／搶答鈴／投票＋連線提示、39 遊戲測試台、42–44 隱藏解謎（田園、中世紀）、45 隱藏解謎工業前半（三環、轉盤、水晶摩斯）、60 手機端更快（先畫上次內容、解謎按需載入、遊戲再打開不等伺服器、網路慢用存的網頁）、62 管理端編輯舒適度（編輯鎖自動放開／接手、中文選字 Enter、視窗 Esc）。
+- browserN 主題：13 展延／驗收、14 六點修正、18–24 遊戲（18 寫死埠 8799；20 要獨立的預覽伺服器）、22 掃描、23 捷徑交接、24 工作人員遊戲入口、25 離線打開（sw.js）、31 計分自動連動＋密室、32 RPG、33 賭馬、34 投影工具列＋遊戲裡的分數榜＋編輯者開遊戲、36 CSP、37 共編接手、38 問答／搶答鈴／投票＋連線提示、39 遊戲測試台、42–44 隱藏解謎（田園、中世紀）、45 隱藏解謎工業前半（三環、轉盤、水晶摩斯）、60 手機端更快（先畫上次內容、解謎按需載入、遊戲再打開不等伺服器、網路慢用存的網頁）、62 管理端編輯舒適度（編輯鎖自動放開／接手、中文選字 Enter、視窗 Esc）、63 錯誤處理＋全站點一遍沒有程式錯誤。
+- **前端自動檢查** `.github/check.js`（repo 裡，GitHub Actions `前端檢查` 每個 PR 跑；本機 `node .github/check.js origin/main`）：JS 語法、JSON、HTML 的 CSP／頁內程式／引用檔案、sw.js SHELL、config.js 是正式網址、資源包 id／版本一致；和 main 比：改了資源包沒加版本、SHELL 改了沒換 CACHE 都會擋。
 - 瀏覽器測試受實際時間影響：深夜跑 browser5/9/11/13 可能失敗，屬已知現象。
 - 改完要跑相關 browserN ＋ `run.js`，並在 HANDOFF.md 加一段（日期、改了什麼、測試數、這次改的 .gs）。

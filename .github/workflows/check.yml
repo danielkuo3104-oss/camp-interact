@@ -1,0 +1,28 @@
+# 前端自動檢查：每個 PR、每次合併到 main 都跑 .github/check.js（不用安裝套件，約 10 秒）
+name: 前端檢查
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 檢查程式語法、CSP、離線清單、遊戲資源包版本
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node .github/check.js "origin/${{ github.base_ref }}"
+          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            node .github/check.js "${{ github.event.before }}"
+          else
+            node .github/check.js
+          fi
