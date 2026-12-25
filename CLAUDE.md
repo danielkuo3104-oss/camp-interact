@@ -11,7 +11,8 @@
 | 這個 repo（GitHub Pages 根目錄） | **只有前端**：`*.html`、`assets/`、`games/`、`sw.js`、`manifest.webmanifest`、圖示。改前端走 PR。 |
 | `/mnt/project-files/camp-interact/backend/*.gs` | 後端 Apps Script。**不在 repo**，Daniel 手動貼到 Apps Script 再「管理部署作業 → 新版本」。回覆要列「這次改了哪些 .gs」。 |
 | `/mnt/project-files/camp-interact/test/` | 測試與本機預覽。`mock.js` 載入 `../backend`，`preview-server.js` 讀 `../frontend`。 |
-| `/mnt/project-files/camp-interact/HANDOFF.md`、`README.md` | 逐日交接紀錄（每次改動、測試數）與部署說明。 |
+| `/mnt/project-files/camp-interact/docs/開發者/` | 開發者文件（12/24 整理）：架構、部署流程、後端／前端模組、遊戲資源包、隱藏解謎（含答案，只放專案資料夾）、測試、慣例。從 `00-從這裡開始.md` 讀起。 |
+| `/mnt/project-files/camp-interact/HANDOFF.md`、`README.md` | 交接紀錄（精簡版：目前狀態、待辦、時間線、最近幾段原文）與部署說明。10/22～12/24 完整原文在 `archive/HANDOFF-完整-1022至1224.md`。 |
 | `/mnt/project-files/camp-interact/frontend/` | 前端的工作副本；**以 repo 為準**（repo 多了 `manifest.webmanifest`，`config.js` 已填正式網址）。在專案資料夾跑測試前先把 repo 的前端同步過去。 |
 | `/mnt/project-files/camp-interact/registration-patch/` | 10/22 舊的報名系統修改，已合進 camp-system。**不要用**，以 camp-system／更新包為準。 |
 
