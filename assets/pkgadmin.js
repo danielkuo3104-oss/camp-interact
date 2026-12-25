@@ -12,7 +12,7 @@ var PkgAdmin = (function () {
   var SEQ = 0;   // 每次開畫面／重新載入加一：舊的回應（例如網路慢、換了頁才回來）直接丟掉，不會蓋掉現在這頁
   function open(m, pkg, tab, q) {
     M = m; TAB = tab; Q = q || {};
-    if (LK.pkg !== pkg) { lockRelease(); clearInterval(LK.timer); LK = { pkg: pkg, mine: false, other: false, timer: setInterval(ping, 60000), last: 0, hash: '' }; R = null; }
+    if (LK.pkg !== pkg) { lockRelease(); clearInterval(LK.timer); LK = { pkg: pkg, mine: false, other: false, timer: setInterval(tick, 15000), last: 0, hash: '', pinged: 0 }; R = null; }
     LK.hash = location.hash;
     A.leaving = leaving;
     m.appendChild(h('div', { class: 'empty loading' }, '載入中…'));
@@ -34,8 +34,27 @@ var PkgAdmin = (function () {
   function reload() { return load(R.pkg); }
 
   /* ---------------- 編輯鎖（每個 Package 一把，第一次改動時自動取得） ---------------- */
-  document.addEventListener('input', function () { LK.last = Date.now(); }, true);
-  document.addEventListener('click', function () { LK.last = Date.now(); }, true);
+  ['input', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { LK.last = Date.now(); }, true); });
+  /* 不要讓鎖「卡著」（12/25）：
+   *   - 我拿著鎖、全部都存好了、2 分鐘沒動作（或切到別的分頁 1 分鐘）→ 自動還回去，別人馬上可以改；我再改一個字就會自動再拿到
+   *   - 別人拿著：每 20 秒看一次，對方一放開就換我能改；對方 5 分鐘沒動作或分頁斷線 3 分鐘，任何有編輯權限的人都能按「接手編輯」 */
+  var IDLE_FREE_MS = 120000, HIDDEN_FREE_MS = 60000;
+  function idleFree() {
+    if (!LK.mine || dirtyAny() || UPLOADING_ || MP_OPEN || document.querySelector('.modal-bg')) return false;
+    var idle = Date.now() - LK.last;
+    return idle >= IDLE_FREE_MS || (document.hidden && LK.hiddenAt && Date.now() - LK.hiddenAt >= HIDDEN_FREE_MS && idle >= HIDDEN_FREE_MS);
+  }
+  function tick() {
+    if (!LK.pkg || !R) return;
+    if (idleFree()) { lockRelease(); lockBar(); return; }
+    var gap = LK.other ? 20000 : 60000;
+    if (Date.now() - (LK.pinged || 0) >= gap - 1000) ping();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { LK.hiddenAt = Date.now(); return; }
+    LK.hiddenAt = 0;
+    if (LK.other && LK.pkg && R) ping();   // 切回來馬上看一下對方放開了沒
+  });
   function lockState(r) {
     if (!R || !r) return;
     var was = LK.other;
@@ -44,15 +63,15 @@ var PkgAdmin = (function () {
     R.lock = r.lock;
     if (was === LK.other) { lockBar(); return; }
     // 狀態真的變了才重畫（不重新抓資料）；有沒存的改動就只換提示列，不蓋掉正在改的內容
-    if (!LK.other) toast('對方已結束編輯，現在可以編輯了');
+    if (!LK.other && was) toast('對方已結束編輯，現在可以編輯了');
     if (dirtyAny()) { R.canEdit = R.canEditReal && !LK.other; lockBar(); }
-    else render();
+    else { var y = window.scrollY; render(); window.scrollTo(0, y); }   // 換成可以編輯：畫面留在原本的位置
   }
   var PINGING = false;
   function ping() {
     if (!LK.pkg || !R || document.hidden || PINGING || navigator.onLine === false) return;
     if (!LK.mine && !LK.other) return;   // 沒有人在編輯：不用每分鐘問；有人開始改，自己取得鎖時就會知道
-    PINGING = true;
+    PINGING = true; LK.pinged = Date.now();
     op('pkglock.ping', { camp: A.camp, data: { pkg: LK.pkg, tab: pageTab(), active: Date.now() - LK.last < 60000 } }).then(function (r) { PINGING = false; lockState(r); }, function () { PINGING = false; });
   }
   /** 開始改動：取得鎖；別人搶先了就回到唯讀 */
@@ -99,19 +118,30 @@ var PkgAdmin = (function () {
         LK.auto = R.pkg;
         A.op('pkglock.take', { data: { pkg: R.pkg, tab: pageTab() } }).then(function (r) { LK.mine = true; LK.other = false; R.lock = r.lock; reload(); }, function () {});
       }
-      el.appendChild(h('span', { class: 'grow' }, icon('lock', 16), ' ', self ? '你在另一個分頁正在編輯這份資料，這個分頁先只能查看。' : L.name + ' 正在編輯這份資料（' + fmt(L.active) + ' 有動作）。你現在只能查看；對方離開這個畫面或閒置 30 分鐘後就能編輯。'));
-      if (R.canEditReal && (self || R.isAdmin)) el.appendChild(h('button', { class: 'btn sm', onclick: function (e) {
-        var go = function () { busy(e.target, function () { return A.op('pkglock.take', { data: { pkg: R.pkg, tab: pageTab() } }); }).then(function (r) { LK.mine = true; LK.other = false; R.lock = r.lock; toast('已改由你編輯'); reload(); }, function () {}); };
-        if (self) go(); else confirmBox('強制接手', L.name + ' 還沒儲存的內容會留在對方畫面上，對方之後要重新整理再改。確定要接手嗎？', '接手').then(function (ok) { if (ok) go(); });
-      } }, self ? '改在這個分頁編輯' : '強制接手'));
+      var why = !self && L.takeable;   // 對方人不在：'idle' 開著沒動作、'offline' 分頁斷線
+      el.appendChild(h('span', { class: 'grow' }, icon('lock', 16), ' ', self ? '你在另一個分頁正在編輯這份資料，這個分頁先只能查看。'
+        : why ? L.name + (why === 'offline' ? ' 的分頁已經沒有連線（可能關掉了）' : ' 已經 ' + (L.idleMin || 5) + ' 分鐘沒有動作') + '，你可以直接接手編輯。'
+        : L.name + ' 正在編輯這份資料（' + fmt(L.active) + ' 有動作）。你現在只能查看；對方存好後 2 分鐘沒動作就會自動放開，這裡會自動換成可以編輯。'));
+      if (R.canEditReal && (self || why || R.isAdmin)) el.appendChild(h('button', { class: 'btn sm' + (self || why ? ' primary' : ''), onclick: function (e) {
+        var go = function () { busy(e.target, function () { return A.op('pkglock.take', { data: { pkg: R.pkg, tab: pageTab() } }); }).then(function (r) { LK.mine = true; LK.other = false; LK.last = Date.now(); R.lock = r.lock; toast('已改由你編輯'); reload(); }, function () {}); };
+        if (self || why) go(); else confirmBox('強制接手', L.name + ' 還沒儲存的內容會留在對方畫面上，對方之後要重新整理再改。確定要接手嗎？', '接手').then(function (ok) { if (ok) go(); });
+      } }, self ? '改在這個分頁編輯' : why ? '接手編輯' : '強制接手'));
     } else if (LK.mine) {
-      el.appendChild(h('span', { class: 'grow' }, icon('pencil', 16), ' 你正在編輯這份資料，其他人這段時間只能查看。'));
+      el.appendChild(h('span', { class: 'grow' }, icon('pencil', 16), ' 你正在編輯這份資料，其他人這段時間只能查看（都存好後 2 分鐘沒動作會自動放開）。'));
       el.appendChild(h('button', { class: 'btn sm', onclick: function () {
         if (dirtyAny()) { toast('還有沒儲存的改動（橘色框），先儲存再結束', true); return; }
         lockRelease(); lockBar(); toast('已結束編輯，其他人現在可以編輯');
       } }, '結束編輯'));
     }
   }
+  // Ctrl／⌘＋S：按這一頁有改動的「儲存」按鈕（表格裡已經自己處理的就不重複）
+  document.addEventListener('keydown', function (e) {
+    if (!R || !LK.pkg || !(e.ctrlKey || e.metaKey) || (e.key !== 's' && e.key !== 'S') || e.defaultPrevented || MODALS_.length) return;
+    if (!M || !M.isConnected) return;
+    e.preventDefault();
+    var t = DIRTY_.filter(function (x) { return x.btn && x.btn.isConnected && !x.btn.disabled && x.isDirty(); })[0];
+    if (t) t.btn.click(); else toast(dirtyAny() ? '這裡的改動要按卡片上的「儲存」' : '沒有要儲存的改動');
+  });
   /** 未儲存提示＋第一次改動時取得鎖 */
   function track(el, get, btn) { return dirtyTrack(el, get, { btn: btn, onDirty: takeLock }); }
 
@@ -244,6 +274,7 @@ var PkgAdmin = (function () {
     studentflow: [['items', '學員行程'], ['pending', '待處理變更'], ['config', '設定']],
     emergency: [['config', '聯絡與夜間設定'], ['flow', '處理流程圖'], ['watch', '守夜人員'], ['submissions', '自我評估切結書'], ['form', '表單格式']],
     courses: [['list', '課程'], ['config', '設定']],
+    feedback: [['forms', '問卷'], ['results', '結果'], ['report', '成果整理'], ['config', '設定']],
     scoreboard: [['board', '排行榜'], ['results', 'Game 結果'], ['adjust', '加／扣分'], ['games', 'Game 清單'], ['config', '設定']]
   };
 
@@ -391,6 +422,7 @@ var PkgAdmin = (function () {
     input.addEventListener('change', addTyped);
     input.addEventListener('input', function () { if (pop.classList.contains('hidden')) me.open(); else drawPop(); });
     input.addEventListener('keydown', function (e) {
+      if (imeBusy(e)) return;   // 中文選字中：Enter／Esc 是給輸入法的
       if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); addTyped(); }
       else if (e.key === 'Escape' || e.key === 'Tab') me.close();
       else if (e.key === 'Backspace' && !input.value && sel_.length) { sel_.pop(); draw(); drawPop(); fire(); }
@@ -645,7 +677,7 @@ var PkgAdmin = (function () {
     table.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); busy(save, G.save).catch(function () {}); return; }
       // ↑ ↓ 換列（有下拉建議的格子除外）
-      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && e.target.tagName === 'INPUT' && !e.target.getAttribute('list') && !e.target.classList.contains('pp-in') && e.target.type !== 'number') {
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !imeBusy(e) && e.target.tagName === 'INPUT' && !e.target.getAttribute('list') && !e.target.classList.contains('pp-in') && e.target.type !== 'number') {
         var td0 = e.target.closest('td'), tr0 = td0 && td0.parentNode;
         if (!td0 || !td0.dataset.ci) return;
         var sib = e.key === 'ArrowUp' ? 'previousSibling' : 'nextSibling', nx0 = tr0[sib];
@@ -654,7 +686,7 @@ var PkgAdmin = (function () {
         if (t0) { e.preventDefault(); t0.focus(); if (t0.select) try { t0.select(); } catch (er) {} }
         return;
       }
-      if (e.key !== 'Enter' || e.target.classList.contains('pp-in') || e.isComposing) return;
+      if (e.key !== 'Enter' || e.target.classList.contains('pp-in') || imeBusy(e)) return;
       if (e.shiftKey && e.target.tagName === 'TEXTAREA') return;   // Shift+Enter：格子裡換行
       var td = e.target.closest('td'), tr = td && td.parentNode;
       if (!td || !td.dataset.ci) return;
@@ -2435,6 +2467,10 @@ var PkgAdmin = (function () {
       var later = rows.map(function (x) { return x.at ? Date.parse(x.at + ':00+08:00') : NaN; }).filter(isFinite);
       var simLast = later.length ? new Date(Math.max.apply(null, later.concat(simAt ? [Date.parse(simAt)] : [])) + 60000).toISOString() : simAt;
       var pv = function (iso) { return 'app.html?c=' + encodeURIComponent(A.camp) + '&s=student&preview=pub' + (iso ? '&sim=' + encodeURIComponent(iso) : ''); };
+      // 營後回饋問卷、成果整理在「營後回饋與成果」；舊的營隊要先安裝
+      var hasFb = A.pool.some(function (p) { return p.pkg === 'feedback'; });
+      box.appendChild(h('div', { class: 'recall-banner row wrap', style: { marginBottom: '10px' } }, h('span', { class: 'grow' }, hasFb ? '營後回饋問卷和營隊成果整理在「營後回饋與成果」。' : '營後回饋問卷、營隊成果整理（人數、計分、遊戲紀錄、問卷摘要）在「營後回饋與成果」，這個營隊還沒安裝。'),
+        hasFb ? h('a', { class: 'btn sm', href: '#data/feedback/forms' }, '到營後回饋與成果') : A.isAdmin() ? h('button', { class: 'btn sm primary', onclick: function (e) { busy(e.target, function () { return A.op('pkg.install', { data: { pkg: 'feedback' } }); }).then(function () { toast('已安裝營後回饋與成果'); return A.reload(); }).then(function () { A.navBuild(); A.route(); }, function () {}); } }, '安裝營後回饋與成果') : null));
       box.appendChild(h('div', { class: 'hint', style: { marginBottom: '10px' } }, '營隊結束後，學員首頁原本的「現在主題」會換成回顧卡，放回顧影片、照片或雲端資料夾的連結。影片和照片整理進度不同時，每個連結可以各自設出現時間；還沒到時間的只會顯示「幾點開放」，學員拿不到網址。'));
       box.appendChild(h('div', { class: 'card col', style: { gap: '18px', padding: '20px 22px', maxWidth: '760px' } },
         h('div', { class: 'row wrap', style: { gap: '12px', alignItems: 'center' } },
@@ -2992,6 +3028,212 @@ var PkgAdmin = (function () {
       });
     }
   };
+
+  /* ---------------- 營後回饋與成果 ---------------- */
+  var FB_STATE = { off: ['關閉', ''], soon: ['即將開放', 'info'], open: ['開放中', 'ok'], closed: ['已截止', 'warn'] };
+  function fbAt(v) { return v ? String(v).replace('T', ' ').replace(/-/g, '/') : ''; }
+  function fbStateTag(f) {
+    var s = FB_STATE[f.state] || FB_STATE.off;
+    return h('span', { class: 'tag ' + s[1] }, s[0] + (f.state === 'soon' && f.data.openAt ? '（' + fbAt(f.data.openAt) + '）' : f.state === 'open' && f.data.closeAt ? '（到 ' + fbAt(f.data.closeAt) + '）' : ''));
+  }
+  /** 一條長條：n／max，右邊寫數字 */
+  function fbBar(label, n, max, text, tone) {
+    var pct = max ? Math.round(n / max * 100) : 0;
+    return h('div', { class: 'fbk-bar' }, h('span', { class: 'fbk-bl' }, label), h('span', { class: 'fbk-bt' }, h('span', { class: 'fbk-bf' + (tone ? ' ' + tone : ''), style: { width: Math.max(pct, n ? 2 : 0) + '%' } })), h('span', { class: 'fbk-bn' }, text === undefined ? String(n) : text));
+  }
+  /** 問卷編輯：基本設定＋題目（可上下移、刪除；單選／複選／活動評分表一行一個選項） */
+  function fbEdit(f, D) {
+    f = f || { id: '', data: { side: 'student', on: false, questions: [{ type: 'scale', label: '整體來說，你對這次營隊的滿意度', low: '很不滿意', high: '非常滿意', max: 5, required: true }] } };
+    var d = f.data, qs = (d.questions || []).map(function (q) { return JSON.parse(JSON.stringify(q)); });
+    var title = inp(d.title, { placeholder: '例如：營後回饋問卷', maxlength: 60 }), side = sel(Object.keys(D.sides).map(function (k) { return { value: k, label: D.sides[k] }; }), d.side);
+    var on = h('input', { type: 'checkbox', checked: !!d.on }), anon = h('input', { type: 'checkbox', checked: !!d.anon });
+    var oa = inp(d.openAt, { type: 'datetime-local' }), ca = inp(d.closeAt, { type: 'datetime-local' });
+    var intro = area(d.intro, { rows: 2, maxlength: 1000, placeholder: '問卷開頭的一段話（選填）' }), thanks = inp(d.thanks, { maxlength: 300, placeholder: '送出後顯示（選填），例如：謝謝你的回饋！' });
+    var list = h('div', { class: 'col', style: { gap: '10px' } });
+    var TYPES = Object.keys(D.types).map(function (k) { return { value: k, label: D.types[k] }; });
+    var draw = function () {
+      clear(list);
+      qs.forEach(function (q, i) {
+        var ty = sel(TYPES, q.type), lb = inp(q.label, { placeholder: '題目', maxlength: 200 }), hp = inp(q.help, { placeholder: '說明（選填）', maxlength: 300 });
+        var req = h('input', { type: 'checkbox', checked: !!q.required });
+        ty.onchange = function () { q.type = ty.value; if ((q.type === 'scale' || q.type === 'grid') && !q.max) q.max = 5; draw(); };
+        lb.oninput = function () { q.label = lb.value; }; hp.oninput = function () { q.help = hp.value; }; req.onchange = function () { q.required = req.checked; };
+        var extra = h('div', { class: 'col', style: { gap: '8px' } });
+        if (q.type === 'single' || q.type === 'multi' || q.type === 'grid') {
+          var op = area((q.options || []).join('\n'), { rows: Math.min(8, Math.max(3, (q.options || []).length + 1)), placeholder: q.type === 'grid' ? '一行一個活動' : '一行一個選項' });
+          op.oninput = function () { q.options = op.value.split('\n').map(function (x) { return x.trim(); }).filter(String); };
+          extra.appendChild(field(q.type === 'grid' ? '要評分的活動（一行一個）' : '選項（一行一個）', op));
+          if (q.type === 'grid' && (D.acts || []).length) extra.appendChild(h('div', null, h('button', { class: 'btn sm', type: 'button', onclick: function () { q.options = D.acts.slice(0, 40); draw(); } }, '從活動清單帶入（' + D.acts.length + ' 個）')));
+          if (q.type !== 'grid') { var ot = h('input', { type: 'checkbox', checked: !!q.other }); ot.onchange = function () { q.other = ot.checked; }; extra.appendChild(h('label', { class: 'check' }, ot, h('span', null, '加一個「其他：＿＿」'))); }
+        }
+        if (q.type === 'scale' || q.type === 'grid') {
+          var mx = sel([{ value: '5', label: '1～5 分' }, { value: '10', label: '1～10 分' }], String(q.max || 5)), lo = inp(q.low, { placeholder: '例如：很不滿意', maxlength: 20 }), hi = inp(q.high, { placeholder: '例如：非常滿意', maxlength: 20 });
+          mx.onchange = function () { q.max = Number(mx.value); }; lo.oninput = function () { q.low = lo.value; }; hi.oninput = function () { q.high = hi.value; };
+          extra.appendChild(h('div', { class: 'fbk-g3' }, field('分數', mx), field('最低分的意思', lo), field('最高分的意思', hi)));
+        }
+        list.appendChild(h('div', { class: 'fbk-q' },
+          h('div', { class: 'row', style: { alignItems: 'center' } }, h('b', { class: 'small' }, '第 ' + (i + 1) + ' 題'), h('span', { class: 'grow' }),
+            h('button', { class: 'btn sm ghost', type: 'button', disabled: i === 0, title: '往上', onclick: function () { qs.splice(i - 1, 0, qs.splice(i, 1)[0]); draw(); } }, '上移'),
+            h('button', { class: 'btn sm ghost', type: 'button', disabled: i === qs.length - 1, title: '往下', onclick: function () { qs.splice(i + 1, 0, qs.splice(i, 1)[0]); draw(); } }, '下移'),
+            h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { qs.splice(i, 1); draw(); } }, '刪除')),
+          h('div', { class: 'grid2' }, field('題型', ty), field('題目', lb)), field('說明', hp), extra, h('label', { class: 'check' }, req, h('span', null, '必填'))));
+      });
+      list.appendChild(h('div', null, h('button', { class: 'btn', type: 'button', onclick: function () { if (qs.length >= 40) { toast('最多 40 題', true); return; } qs.push({ type: 'long', label: '', required: false }); draw(); } }, '＋ 加一題')));
+    };
+    draw();
+    form(f.id ? '編輯問卷' : '新增問卷', [
+      h('div', { class: 'grid2' }, field('問卷名稱', title), field('填寫對象', side)),
+      h('div', { class: 'row wrap', style: { gap: '18px' } }, h('label', { class: 'check' }, on, h('span', null, '開放填寫')), h('label', { class: 'check' }, anon, h('span', null, '匿名（後台看不到名字，只看得到小隊／股別）'))),
+      h('div', { class: 'grid2' }, field('開始時間（空白＝打開就開放）', oa), field('截止時間（空白＝不截止）', ca)),
+      field('開頭說明', intro), field('送出後的感謝詞', thanks),
+      h('div', { style: { borderTop: '1px solid var(--line)', paddingTop: '12px' } }, h('b', null, '題目')), list],
+      function () { return run('form.save', { id: f.id, title: title.value, side: side.value, on: on.checked, anon: anon.checked, openAt: oa.value, closeAt: ca.value, intro: intro.value, thanks: thanks.value, questions: qs }, { action: f.id ? 'update' : 'create', ver: f.id ? f.version : undefined, msg: '問卷已儲存' }); }, true);
+  }
+  /** 回答下載成 CSV（Excel 打得開：加 BOM） */
+  function fbCsv(f) {
+    var qs = f.data.questions, head = ['送出時間'].concat(f.data.anon ? [] : ['姓名'], [f.data.side === 'student' ? '小隊' : '股別']);
+    qs.forEach(function (q) { if (q.type === 'grid') q.options.forEach(function (o) { head.push(q.label + '：' + o); }); else head.push(q.label); });
+    var rows = [head];
+    f.responses.forEach(function (r) {
+      var a = r.answers || {}, row = [fmt(r.at)].concat(f.data.anon ? [] : [r.name], [r.group || '']);
+      qs.forEach(function (q) {
+        var v = a[q.id];
+        if (q.type === 'grid') q.options.forEach(function (o, i) { row.push(v && v[i] ? v[i] : ''); });
+        else row.push(Array.isArray(v) ? v.join('、') : v === undefined ? '' : v);
+      });
+      rows.push(row);
+    });
+    var csv = rows.map(function (r) { return r.map(function (c) { c = String(c === null || c === undefined ? '' : c); return /[",\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n');
+    var a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })), download: f.data.title + '.csv' });
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  /** 一題的統計 */
+  function fbStatCard(s) {
+    var body = h('div', { class: 'col', style: { gap: '6px' } });
+    if (s.type === 'scale') {
+      var mx = Math.max.apply(null, s.dist.concat([1]));
+      body.appendChild(h('div', { class: 'row', style: { alignItems: 'baseline', gap: '8px' } }, h('span', { class: 'fbk-big' }, s.avg === null ? '—' : String(s.avg)), h('span', { class: 'muted small' }, '／' + s.max + ' 分平均' + (s.low || s.high ? '（1＝' + (s.low || '最低') + '，' + s.max + '＝' + (s.high || '最高') + '）' : ''))));
+      s.dist.forEach(function (n, i) { body.appendChild(fbBar((i + 1) + ' 分', n, mx)); });
+    } else if (s.type === 'grid') {
+      s.rows.slice().sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); }).forEach(function (r) { body.appendChild(fbBar(r.name, r.avg || 0, s.max, r.avg === null ? '沒人評' : r.avg + '（' + r.n + ' 人）')); });
+    } else if (s.counts) {
+      var top = Math.max.apply(null, s.counts.map(function (c) { return c.n; }).concat([1]));
+      s.counts.forEach(function (c) { body.appendChild(fbBar(c.name, c.n, top)); });
+      if ((s.others || []).length) body.appendChild(h('details', null, h('summary', { class: 'small', style: { cursor: 'pointer' } }, '其他（' + s.others.length + '）'), h('ul', { class: 'small fbk-texts' }, s.others.map(function (t) { return h('li', null, t); }))));
+    } else {
+      var texts = s.texts || [];
+      if (!texts.length) body.appendChild(h('div', { class: 'muted small' }, '還沒有人回答'));
+      var ul = h('ul', { class: 'fbk-texts' }, texts.slice(0, 20).map(function (t) { return h('li', null, t); }));
+      body.appendChild(ul);
+      if (texts.length > 20) body.appendChild(h('button', { class: 'btn sm ghost', type: 'button', onclick: function (e) { texts.slice(20).forEach(function (t) { ul.appendChild(h('li', null, t)); }); e.target.remove(); } }, '看全部 ' + texts.length + ' 則'));
+    }
+    return h('div', { class: 'card col fbk-stat' }, h('div', { class: 'row' }, h('b', { class: 'grow' }, s.label), h('span', { class: 'small muted' }, (R.data.types[s.type] || '') + '・' + s.n + ' 人回答')), body);
+  }
+  /** 列印成果整理：把報告複製到 body 底下單獨印，印完拿掉 */
+  function fbPrint(node) {
+    var root = h('div', { class: 'fbk-print-root' }, node.cloneNode(true));
+    document.body.appendChild(root); document.body.classList.add('fbk-printing');
+    var done = function () { document.body.classList.remove('fbk-printing'); root.remove(); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    setTimeout(function () { window.print(); setTimeout(done, 500); }, 50);
+  }
+  VIEWS.feedback = {
+    forms: function (box, D) {
+      if (D.ended) box.appendChild(h('div', { class: 'fb-notice', style: { marginBottom: '12px' } }, '營隊已經結束（回憶模式），學員和工作人員不能再送出問卷。需要再收問卷請授權者先重新開啟營隊。'));
+      box.appendChild(h('div', { class: 'hint', style: { marginBottom: '10px' } }, '營隊結束前後讓學員、工作人員填回饋。做好問卷後：在編輯器的學員端（或工作人員端）頁面放「回饋問卷」區塊並發布，再把問卷「打開」。營隊按「結束」（回憶模式）後就不能再填，請先收完再結束營隊。'));
+      box.appendChild(bar(
+        R.canEdit ? h('button', { class: 'btn primary', onclick: function (e) { busy(e.target, function () { return run('form.template', { kind: 'student' }, { action: 'create', msg: '已建立學員營後回饋（先是關閉的，檢查題目後再打開）' }); }).catch(function () {}); } }, '用範本建立：學員營後回饋') : null,
+        R.canEdit ? h('button', { class: 'btn', onclick: function (e) { busy(e.target, function () { return run('form.template', { kind: 'worker' }, { action: 'create', msg: '已建立工作人員檢討（先是關閉的）' }); }).catch(function () {}); } }, '用範本建立：工作人員檢討') : null,
+        addBtn('新增空白問卷', function () { fbEdit(null, D); })));
+      if (!D.forms.length) { box.appendChild(h('div', { class: 'card empty' }, '還沒有問卷。可以先用範本建立，再改題目。')); return; }
+      D.forms.forEach(function (f) {
+        var d = f.data;
+        box.appendChild(hl(h('div', { class: 'card col fbk-form', style: { marginBottom: '10px' } },
+          h('div', { class: 'row wrap', style: { alignItems: 'center', gap: '8px' } }, h('b', { style: { fontSize: '16px' } }, d.title), h('span', { class: 'tag info' }, D.sides[d.side]), fbStateTag(f), d.anon ? h('span', { class: 'tag' }, '匿名') : null, h('span', { class: 'grow' }),
+            h('span', { class: 'small muted' }, d.questions.length + ' 題・已收到 ' + f.n + ' 份')),
+          d.intro ? h('div', { class: 'small muted' }, d.intro) : null,
+          h('div', { class: 'row wrap', style: { gap: '6px' } },
+            R.canEdit ? h('button', { class: 'btn sm' + (d.on ? '' : ' primary'), onclick: function (e) { busy(e.target, function () { return run('form.toggle', { id: f.id, on: !d.on }, { msg: d.on ? '已關閉問卷' : '已打開問卷' }); }).catch(function () {}); } }, d.on ? '關閉填寫' : '打開填寫') : null,
+            R.canEdit ? h('button', { class: 'btn sm', onclick: function () { fbEdit(f, D); } }, '編輯') : null,
+            h('a', { class: 'btn sm', href: '#data/feedback/results?id=' + encodeURIComponent(f.id) }, '看結果'),
+            R.canEdit ? h('button', { class: 'btn sm ghost', onclick: function () {
+              confirmBox('刪除問卷', '確定要刪除「' + d.title + '」嗎？' + (f.n ? '已經收到的 ' + f.n + ' 份回答也會一起刪掉（建議先下載 CSV）。' : ''), '刪除', true).then(function (ok) { if (ok) run('form.delete', { id: f.id }, { action: 'delete', msg: '已刪除' }).catch(fail); });
+            } }, '刪除') : null)), f.id));
+      });
+    },
+    results: function (box, D) {
+      if (!D.forms.length) { box.appendChild(h('div', { class: 'card empty' }, '還沒有問卷')); return; }
+      var cur = D.forms.filter(function (f) { return f.id === Q.id; })[0] || D.forms[0];
+      box.appendChild(h('div', { class: 'chips', style: { marginBottom: '12px' } }, D.forms.map(function (f) {
+        return h('a', { class: 'chip' + (f.id === cur.id ? ' on' : ''), href: '#data/feedback/results?id=' + encodeURIComponent(f.id), style: { textDecoration: 'none' } }, f.data.title + '（' + f.n + '）');
+      })));
+      var tg = cur.target || { total: 0, groups: [] }, rate = tg.total ? Math.round(cur.n / tg.total * 100) : 0;
+      box.appendChild(h('div', { class: 'card col', style: { marginBottom: '12px' } },
+        h('div', { class: 'row wrap', style: { alignItems: 'baseline', gap: '10px' } }, h('span', { class: 'fbk-big' }, String(cur.n)), h('span', { class: 'muted' }, tg.total ? '／' + tg.total + ' 位' + D.sides[cur.data.side] + '（' + rate + '%）' : '份'), fbStateTag(cur), cur.data.anon ? h('span', { class: 'tag' }, '匿名') : null, h('span', { class: 'grow' }),
+          cur.n ? h('button', { class: 'btn sm', onclick: function () { fbCsv(cur); } }, iconText('file', '下載 CSV')) : null,
+          R.canEdit && cur.n ? h('button', { class: 'btn sm ghost', onclick: function () {
+            confirmBox('清除回答', '會刪掉「' + cur.data.title + '」已收到的 ' + cur.n + ' 份回答（例如試填的）。確定嗎？', '清除', true).then(function (ok) { if (ok) run('form.clear', { id: cur.id }, { action: 'run', msg: '已清除' }).catch(fail); });
+          } }, '清除回答') : null),
+        tg.groups.length ? h('div', { class: 'col', style: { gap: '4px' } }, h('div', { class: 'small muted' }, cur.data.side === 'student' ? '各小隊填寫' : '各股填寫'), tg.groups.map(function (g) { return fbBar(g.name, g.done, g.total || 1, g.done + '／' + g.total); })) : null));
+      if (!cur.n) { box.appendChild(h('div', { class: 'card empty' }, cur.state === 'open' ? '還沒有人填。' : '還沒有人填。問卷打開、前台放了「回饋問卷」區塊後就能填。')); return; }
+      box.appendChild(h('div', { class: 'fbk-stats' }, cur.stats.map(fbStatCard)));
+      box.appendChild(h('details', { class: 'card', style: { marginTop: '12px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, '每一份回答（' + cur.responses.length + '）'),
+        table(['時間', cur.data.anon ? '' : '姓名', cur.data.side === 'student' ? '小隊' : '股別', '', ''], cur.responses.slice().reverse().map(function (r) {
+          return h('tr', null, h('td', { class: 'small', style: { whiteSpace: 'nowrap' } }, fmt(r.at)), h('td', null, r.name || (cur.data.anon ? '' : '—')), h('td', null, r.group || '—'),
+            h('td', null, h('details', null, h('summary', { class: 'small', style: { cursor: 'pointer' } }, '看回答'), h('div', { class: 'small col', style: { gap: '4px', paddingTop: '6px' } }, cur.data.questions.map(function (q) {
+              var v = (r.answers || {})[q.id];
+              if (v === undefined) return null;
+              var t = q.type === 'grid' ? q.options.map(function (o, i) { return v[i] ? o + ' ' + v[i] : ''; }).filter(String).join('、') : Array.isArray(v) ? v.join('、') : String(v);
+              return h('div', null, h('span', { class: 'muted' }, q.label + '：'), t);
+            })))),
+            R.canEdit ? h('td', null, h('button', { class: 'btn sm ghost', onclick: function () { del('resp.delete', { id: r.id }, '這一份回答'); } }, '刪除')) : h('td'));
+        }))));
+    },
+    report: function (box, D) {
+      var wait = h('div', { class: 'card empty loading' }, '整理中…');
+      box.appendChild(wait);
+      api('feedbackReport', A.camp).then(function (P) { wait.remove(); fbReportDraw(box, D, P); }, function (e) { wait.textContent = '整理失敗：' + e.message; });
+    }
+  };
+  /** 成果整理：一頁報告（可以列印／存成 PDF） */
+  function fbReportDraw(box, D, P) {
+    var rep = h('div', { class: 'fbk-report col', id: 'fbkReport' });
+    var sec = function (t, kids) { return h('section', { class: 'fbk-sec' }, h('h2', null, t), kids); };
+    var tile = function (n, l) { return h('div', { class: 'fbk-tile' }, h('b', null, String(n)), h('span', null, l)); };
+    rep.appendChild(h('header', { class: 'fbk-rh' }, h('div', { class: 'small muted' }, '營隊成果整理'), h('h1', null, P.camp.name || ''), h('div', { class: 'small muted' }, (P.camp.start ? P.camp.start + (P.camp.end && P.camp.end !== P.camp.start ? ' ～ ' + P.camp.end : '') + '　' : '') + '整理時間 ' + fmt(P.at))));
+    if (P.highlights.length) rep.appendChild(sec('重點', h('ul', { class: 'fbk-hl' }, P.highlights.map(function (t) { return h('li', null, t); }))));
+    rep.appendChild(sec('數字', h('div', { class: 'fbk-tiles' }, tile(P.people.students, '學員'), tile(P.people.squads.length, '小隊'), tile(P.people.workers, '工作人員'), tile(P.acts.total, '活動'), tile(P.acts.games, '手機遊戲活動'), tile(P.courses, '課程'))));
+    if (P.people.squads.length || P.people.depts.length) rep.appendChild(sec('人員', h('div', { class: 'grid2' },
+      P.people.squads.length ? h('div', null, h('div', { class: 'small muted' }, '各小隊學員'), P.people.squads.map(function (q) { return fbBar(q.name, q.n, Math.max.apply(null, P.people.squads.map(function (x) { return x.n; }).concat([1]))); })) : h('span'),
+      P.people.depts.length ? h('div', null, h('div', { class: 'small muted' }, '各股工作人員'), P.people.depts.map(function (q) { return fbBar(q.name, q.n, P.people.depts[0].n || 1); })) : h('span'))));
+    if (P.board && P.board.rows.length) rep.appendChild(sec('團隊計分' + (P.board.provisional ? '（暫定：還有成績沒公布）' : ''), table(['名次', '小隊', '總分', '計分項目'], P.board.rows.map(function (r) {
+      return h('tr', null, h('td', null, '第 ' + r.rank + ' 名'), h('td', null, h('b', null, r.name)), h('td', null, String(r.score)), h('td', { class: 'small muted' }, r.games + ' 個'));
+    }))));
+    if (P.games.length) rep.appendChild(sec('遊戲紀錄', h('div', null, h('div', { class: 'small muted', style: { marginBottom: '6px' } }, '手機遊戲送出的紀錄（集章、交答案、下注…），不算驗收、測試模式和遊戲測試台。'), table(['活動', '參與人數', '小隊', '紀錄筆數'], P.games.map(function (g) {
+      return h('tr', null, h('td', null, h('b', null, g.name), g.pack ? h('span', { class: 'small muted' }, '　' + g.pack) : null), h('td', null, String(g.players)), h('td', null, String(g.squads || '—')), h('td', null, String(g.subs)));
+    })))));
+    P.feedback.forEach(function (f) {
+      var kids = h('div', { class: 'col', style: { gap: '10px' } });
+      kids.appendChild(h('div', null, '收到 ', h('b', null, String(f.n)), f.total ? ' ／ ' + f.total + ' 份（' + Math.round(f.n / f.total * 100) + '%）' : ' 份'));
+      f.scales.forEach(function (s) { kids.appendChild(fbBar(s.label, s.avg || 0, s.max, s.avg + '／' + s.max)); });
+      f.grids.forEach(function (g) { if (g.rows.length) kids.appendChild(h('div', null, h('div', { class: 'small muted' }, g.label + '（平均分數）'), g.rows.map(function (r) { return fbBar(r.name, r.avg, g.max, String(r.avg)); }))); });
+      f.choices.forEach(function (c) { kids.appendChild(h('div', null, h('div', { class: 'small muted' }, c.label + '（' + c.n + ' 人）'), c.counts.slice(0, 6).map(function (x) { return fbBar(x.name, x.n, c.n); }))); });
+      f.quotes.forEach(function (q) {
+        kids.appendChild(h('div', null, h('div', { class: 'small muted' }, q.label + '（' + q.n + ' 則，列出前 ' + Math.min(8, q.texts.length) + ' 則）'), h('ul', { class: 'fbk-texts fbk-quote' }, q.texts.slice(0, 8).map(function (t) { return h('li', null, t); }))));
+      });
+      rep.appendChild(sec(D.sides[f.side] + '回饋：' + f.title, kids));
+    });
+    if (P.recap) rep.appendChild(sec(P.recap.title, h('ul', null, P.recap.links.map(function (l) { return h('li', null, h('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.label || l.url), h('span', { class: 'small muted' }, '　' + l.url)); }))));
+    var text = function () {
+      var out = [P.camp.name + ' 成果整理', ''];
+      P.highlights.forEach(function (t) { out.push('・' + t); });
+      return out.join('\n');
+    };
+    box.appendChild(bar(h('button', { class: 'btn primary', onclick: function () { fbPrint(rep); } }, iconText('print', '列印／存成 PDF')),
+      h('button', { class: 'btn', onclick: function () { navigator.clipboard.writeText(text()).then(function () { toast('已複製重點'); }, function () { toast('複製失敗', true); }); } }, iconText('list', '複製重點文字')),
+      h('span', { class: 'hint' }, '每次打開這一頁會重新整理；遊戲紀錄來自「遊戲收件」，計分來自團隊計分，問卷來自這裡的問卷。')));
+    box.appendChild(rep);
+  }
 
   // 團隊計分：改／刪一筆結果或加減分
   function sbEditResult(r, D) {

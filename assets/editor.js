@@ -34,9 +34,18 @@ var Editor = (function () {
     E.timers.push(setInterval(function () { if (E && !E.mine && waiting()) { var n = $('#hoLeft'); if (n) n.textContent = leftText(); if (autoLeft() <= 0) autoStart(); } }, 1000));
     A.leaving = leave;
     window.addEventListener('beforeunload', beacon);
+    E.lastInput = Date.now();
     // 活動 Package 的頁面可以連到「活動」：先讀活動清單
     if (A.pool.some(function (p) { return p.pkg === 'schedule'; })) apiCached('getPkgAdmin', [A.camp, 'schedule', pageTab()], function (r) { if (E && E.m === m) E.acts = r.data.activities || []; }).then(null, function () {});
   }
+
+  // Ctrl／⌘＋S：存檔（不會跳出瀏覽器的「另存網頁」）
+  document.addEventListener('keydown', function (e) {
+    if (!E || !(e.ctrlKey || e.metaKey) || (e.key !== 's' && e.key !== 'S') || e.defaultPrevented || MODALS_.length) return;
+    if (!E.m.isConnected) return;
+    e.preventDefault();
+    if (E.mine) save(null); else toast('你目前是唯讀，先按「開始編輯」', true);
+  });
 
   function stop() {
     if (!E) return;
@@ -215,8 +224,19 @@ var Editor = (function () {
     try { navigator.sendBeacon(INTERACT_CONFIG.API_URL, new Blob([JSON.stringify({ fn: 'op', args: [IA.token, req] })], { type: 'text/plain;charset=utf-8' })); } catch (e) {}
   }
 
+  // 切到別的分頁（或電腦休眠）3 分鐘、內容都存好了：自動結束編輯，別人不用等（回來按「開始編輯」就好）
+  document.addEventListener('visibilitychange', function () { if (E) E.hiddenAt = document.hidden ? Date.now() : 0; if (E && !document.hidden && E.autoFreed) { E.autoFreed = false; toast('你離開這個分頁一陣子，已自動結束編輯（內容都已存好）。要繼續請按「開始編輯」'); } });
   function ping() {
     if (!E || !E.mine) return;
+    if (document.hidden && E.hiddenAt && Date.now() - E.hiddenAt >= 180000 && !hasDirty() && !E.saving) {
+      var cur = E;
+      op('lock.release', { camp: A.camp, data: { side: cur.side, tab: cur.tab, changes: { pages: [], blocks: [] } } }).then(function () {
+        if (E !== cur) return;
+        E.autoFreed = true;
+        return load().then(render);
+      }, function () {});
+      return;
+    }
     var active = Date.now() - E.lastInput < 60000;
     op('lock.ping', { camp: A.camp, data: { side: E.side, tab: E.tab, active: active } }).then(function (r) {
       if (!E) return;
@@ -272,7 +292,8 @@ var Editor = (function () {
     tree();
     blocks();
     preview();
-    m.addEventListener('input', function () { if (E) E.lastInput = Date.now(); });
+    // 點選頁面、移動區塊、打字都算「有在編輯」（以前只算打字，點來點去整理的時候別人會以為你不在）
+    if (!m.dataset.act) { m.dataset.act = 1; ['input', 'click', 'keydown'].forEach(function (ev) { m.addEventListener(ev, function () { if (E && E.m === m) E.lastInput = Date.now(); }, true); }); }
   }
 
   function status(msg) {
