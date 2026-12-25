@@ -6,7 +6,7 @@
  * 不管：後端 API（Apps Script，跨網域 POST）、games/（game.js 自己存資源包）。
  * 第一次要在有網路時打開過一次，之後才能離線打開。
  */
-var CACHE = 'ia-shell-v23';
+var CACHE = 'ia-shell-v24';
 var SLOW_MS = 3000;   // 網路超過這麼久沒回來、手機裡有存：先用存的
 var slowUntil = 0;    // 網路慢的時候：這個時間以前直接用存的（背景照樣拿新的）
 var SHELL = ['./', 'index.html', 'app.html', 'game.html', 'camps.html', 'admin.html', 'bench.html',
