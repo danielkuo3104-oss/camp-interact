@@ -12,7 +12,7 @@ var PkgAdmin = (function () {
   var SEQ = 0;   // 每次開畫面／重新載入加一：舊的回應（例如網路慢、換了頁才回來）直接丟掉，不會蓋掉現在這頁
   function open(m, pkg, tab, q) {
     M = m; TAB = tab; Q = q || {};
-    if (LK.pkg !== pkg) { lockRelease(); clearInterval(LK.timer); LK = { pkg: pkg, mine: false, other: false, timer: setInterval(ping, 60000), last: 0, hash: '' }; R = null; }
+    if (LK.pkg !== pkg) { lockRelease(); clearInterval(LK.timer); LK = { pkg: pkg, mine: false, other: false, timer: setInterval(tick, 15000), last: 0, hash: '', pinged: 0 }; R = null; }
     LK.hash = location.hash;
     A.leaving = leaving;
     m.appendChild(h('div', { class: 'empty loading' }, '載入中…'));
@@ -34,8 +34,27 @@ var PkgAdmin = (function () {
   function reload() { return load(R.pkg); }
 
   /* ---------------- 編輯鎖（每個 Package 一把，第一次改動時自動取得） ---------------- */
-  document.addEventListener('input', function () { LK.last = Date.now(); }, true);
-  document.addEventListener('click', function () { LK.last = Date.now(); }, true);
+  ['input', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { LK.last = Date.now(); }, true); });
+  /* 不要讓鎖「卡著」（12/25）：
+   *   - 我拿著鎖、全部都存好了、2 分鐘沒動作（或切到別的分頁 1 分鐘）→ 自動還回去，別人馬上可以改；我再改一個字就會自動再拿到
+   *   - 別人拿著：每 20 秒看一次，對方一放開就換我能改；對方 5 分鐘沒動作或分頁斷線 3 分鐘，任何有編輯權限的人都能按「接手編輯」 */
+  var IDLE_FREE_MS = 120000, HIDDEN_FREE_MS = 60000;
+  function idleFree() {
+    if (!LK.mine || dirtyAny() || UPLOADING_ || MP_OPEN || document.querySelector('.modal-bg')) return false;
+    var idle = Date.now() - LK.last;
+    return idle >= IDLE_FREE_MS || (document.hidden && LK.hiddenAt && Date.now() - LK.hiddenAt >= HIDDEN_FREE_MS && idle >= HIDDEN_FREE_MS);
+  }
+  function tick() {
+    if (!LK.pkg || !R) return;
+    if (idleFree()) { lockRelease(); lockBar(); return; }
+    var gap = LK.other ? 20000 : 60000;
+    if (Date.now() - (LK.pinged || 0) >= gap - 1000) ping();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { LK.hiddenAt = Date.now(); return; }
+    LK.hiddenAt = 0;
+    if (LK.other && LK.pkg && R) ping();   // 切回來馬上看一下對方放開了沒
+  });
   function lockState(r) {
     if (!R || !r) return;
     var was = LK.other;
@@ -44,15 +63,15 @@ var PkgAdmin = (function () {
     R.lock = r.lock;
     if (was === LK.other) { lockBar(); return; }
     // 狀態真的變了才重畫（不重新抓資料）；有沒存的改動就只換提示列，不蓋掉正在改的內容
-    if (!LK.other) toast('對方已結束編輯，現在可以編輯了');
+    if (!LK.other && was) toast('對方已結束編輯，現在可以編輯了');
     if (dirtyAny()) { R.canEdit = R.canEditReal && !LK.other; lockBar(); }
-    else render();
+    else { var y = window.scrollY; render(); window.scrollTo(0, y); }   // 換成可以編輯：畫面留在原本的位置
   }
   var PINGING = false;
   function ping() {
     if (!LK.pkg || !R || document.hidden || PINGING || navigator.onLine === false) return;
     if (!LK.mine && !LK.other) return;   // 沒有人在編輯：不用每分鐘問；有人開始改，自己取得鎖時就會知道
-    PINGING = true;
+    PINGING = true; LK.pinged = Date.now();
     op('pkglock.ping', { camp: A.camp, data: { pkg: LK.pkg, tab: pageTab(), active: Date.now() - LK.last < 60000 } }).then(function (r) { PINGING = false; lockState(r); }, function () { PINGING = false; });
   }
   /** 開始改動：取得鎖；別人搶先了就回到唯讀 */
@@ -99,19 +118,30 @@ var PkgAdmin = (function () {
         LK.auto = R.pkg;
         A.op('pkglock.take', { data: { pkg: R.pkg, tab: pageTab() } }).then(function (r) { LK.mine = true; LK.other = false; R.lock = r.lock; reload(); }, function () {});
       }
-      el.appendChild(h('span', { class: 'grow' }, icon('lock', 16), ' ', self ? '你在另一個分頁正在編輯這份資料，這個分頁先只能查看。' : L.name + ' 正在編輯這份資料（' + fmt(L.active) + ' 有動作）。你現在只能查看；對方離開這個畫面或閒置 30 分鐘後就能編輯。'));
-      if (R.canEditReal && (self || R.isAdmin)) el.appendChild(h('button', { class: 'btn sm', onclick: function (e) {
-        var go = function () { busy(e.target, function () { return A.op('pkglock.take', { data: { pkg: R.pkg, tab: pageTab() } }); }).then(function (r) { LK.mine = true; LK.other = false; R.lock = r.lock; toast('已改由你編輯'); reload(); }, function () {}); };
-        if (self) go(); else confirmBox('強制接手', L.name + ' 還沒儲存的內容會留在對方畫面上，對方之後要重新整理再改。確定要接手嗎？', '接手').then(function (ok) { if (ok) go(); });
-      } }, self ? '改在這個分頁編輯' : '強制接手'));
+      var why = !self && L.takeable;   // 對方人不在：'idle' 開著沒動作、'offline' 分頁斷線
+      el.appendChild(h('span', { class: 'grow' }, icon('lock', 16), ' ', self ? '你在另一個分頁正在編輯這份資料，這個分頁先只能查看。'
+        : why ? L.name + (why === 'offline' ? ' 的分頁已經沒有連線（可能關掉了）' : ' 已經 ' + (L.idleMin || 5) + ' 分鐘沒有動作') + '，你可以直接接手編輯。'
+        : L.name + ' 正在編輯這份資料（' + fmt(L.active) + ' 有動作）。你現在只能查看；對方存好後 2 分鐘沒動作就會自動放開，這裡會自動換成可以編輯。'));
+      if (R.canEditReal && (self || why || R.isAdmin)) el.appendChild(h('button', { class: 'btn sm' + (self || why ? ' primary' : ''), onclick: function (e) {
+        var go = function () { busy(e.target, function () { return A.op('pkglock.take', { data: { pkg: R.pkg, tab: pageTab() } }); }).then(function (r) { LK.mine = true; LK.other = false; LK.last = Date.now(); R.lock = r.lock; toast('已改由你編輯'); reload(); }, function () {}); };
+        if (self || why) go(); else confirmBox('強制接手', L.name + ' 還沒儲存的內容會留在對方畫面上，對方之後要重新整理再改。確定要接手嗎？', '接手').then(function (ok) { if (ok) go(); });
+      } }, self ? '改在這個分頁編輯' : why ? '接手編輯' : '強制接手'));
     } else if (LK.mine) {
-      el.appendChild(h('span', { class: 'grow' }, icon('pencil', 16), ' 你正在編輯這份資料，其他人這段時間只能查看。'));
+      el.appendChild(h('span', { class: 'grow' }, icon('pencil', 16), ' 你正在編輯這份資料，其他人這段時間只能查看（都存好後 2 分鐘沒動作會自動放開）。'));
       el.appendChild(h('button', { class: 'btn sm', onclick: function () {
         if (dirtyAny()) { toast('還有沒儲存的改動（橘色框），先儲存再結束', true); return; }
         lockRelease(); lockBar(); toast('已結束編輯，其他人現在可以編輯');
       } }, '結束編輯'));
     }
   }
+  // Ctrl／⌘＋S：按這一頁有改動的「儲存」按鈕（表格裡已經自己處理的就不重複）
+  document.addEventListener('keydown', function (e) {
+    if (!R || !LK.pkg || !(e.ctrlKey || e.metaKey) || (e.key !== 's' && e.key !== 'S') || e.defaultPrevented || MODALS_.length) return;
+    if (!M || !M.isConnected) return;
+    e.preventDefault();
+    var t = DIRTY_.filter(function (x) { return x.btn && x.btn.isConnected && !x.btn.disabled && x.isDirty(); })[0];
+    if (t) t.btn.click(); else toast(dirtyAny() ? '這裡的改動要按卡片上的「儲存」' : '沒有要儲存的改動');
+  });
   /** 未儲存提示＋第一次改動時取得鎖 */
   function track(el, get, btn) { return dirtyTrack(el, get, { btn: btn, onDirty: takeLock }); }
 
@@ -391,6 +421,7 @@ var PkgAdmin = (function () {
     input.addEventListener('change', addTyped);
     input.addEventListener('input', function () { if (pop.classList.contains('hidden')) me.open(); else drawPop(); });
     input.addEventListener('keydown', function (e) {
+      if (imeBusy(e)) return;   // 中文選字中：Enter／Esc 是給輸入法的
       if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); addTyped(); }
       else if (e.key === 'Escape' || e.key === 'Tab') me.close();
       else if (e.key === 'Backspace' && !input.value && sel_.length) { sel_.pop(); draw(); drawPop(); fire(); }
@@ -645,7 +676,7 @@ var PkgAdmin = (function () {
     table.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); busy(save, G.save).catch(function () {}); return; }
       // ↑ ↓ 換列（有下拉建議的格子除外）
-      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.isComposing && e.target.tagName === 'INPUT' && !e.target.getAttribute('list') && !e.target.classList.contains('pp-in') && e.target.type !== 'number') {
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !imeBusy(e) && e.target.tagName === 'INPUT' && !e.target.getAttribute('list') && !e.target.classList.contains('pp-in') && e.target.type !== 'number') {
         var td0 = e.target.closest('td'), tr0 = td0 && td0.parentNode;
         if (!td0 || !td0.dataset.ci) return;
         var sib = e.key === 'ArrowUp' ? 'previousSibling' : 'nextSibling', nx0 = tr0[sib];
@@ -654,7 +685,7 @@ var PkgAdmin = (function () {
         if (t0) { e.preventDefault(); t0.focus(); if (t0.select) try { t0.select(); } catch (er) {} }
         return;
       }
-      if (e.key !== 'Enter' || e.target.classList.contains('pp-in') || e.isComposing) return;
+      if (e.key !== 'Enter' || e.target.classList.contains('pp-in') || imeBusy(e)) return;
       if (e.shiftKey && e.target.tagName === 'TEXTAREA') return;   // Shift+Enter：格子裡換行
       var td = e.target.closest('td'), tr = td && td.parentNode;
       if (!td || !td.dataset.ci) return;

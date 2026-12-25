@@ -225,19 +225,53 @@ function fail(e) { toast(e && e.message ? e.message : String(e), true); }
 /**
  * 彈窗：modal({title, body, wide, actions:[{text, cls, onClick(close) → 回傳 false 不關閉，或 Promise}], onClose})
  */
+/** 中文輸入法正在選字（Safari 按 Enter 選字時 isComposing 是 false、keyCode 229）：這時的 Enter／Esc／方向鍵是給輸入法的 */
+function imeBusy(e) { return !!(e && (e.isComposing || e.keyCode === 229)); }
+
+/** 開著的視窗（最上面的在最後）：Esc 只關最上面那一個 */
+var MODALS_ = [];
+/** 視窗裡所有可以填的欄位目前的值（用來判斷有沒有改過） */
+function modalSnap_(el) {
+  return $all('input, select, textarea, [contenteditable="true"]', el).map(function (x) {
+    if (x.isContentEditable) return x.innerHTML;
+    return x.type === 'checkbox' || x.type === 'radio' ? (x.checked ? 1 : 0) : x.value;
+  }).join('\u0001') + '|' + $all('.pp-chip, .chip.on', el).length;
+}
 function modal(o) {
   var bg = h('div', { class: 'modal-bg' });
   var box = h('div', { class: 'modal' + (o.wide ? ' wide' : '') + (o.full ? ' full' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || '' });
-  var close = function () { bg.remove(); document.removeEventListener('keydown', onKey); if (o.onClose) o.onClose(); };
-  var onKey = function (e) { if (e.key === 'Escape' && !o.sticky) close(); };
+  var me = {}, closed = false, snap0 = null;
+  var close = function () {
+    if (closed) return; closed = true;
+    bg.remove(); MODALS_ = MODALS_.filter(function (x) { return x !== me; });
+    document.removeEventListener('keydown', onKey); if (o.onClose) o.onClose();
+  };
+  /** 按 Esc、點外面、按 ✕：有改過還沒儲存的就先問一下，免得一不小心整個表單不見 */
+  var tryClose = function () {
+    if (closed) return;
+    if (o.guard === false || !o.actions || o.actions.length < 2 || snap0 === null || modalSnap_(body) === snap0) { close(); return; }
+    if (me.asking) return;
+    me.asking = true;
+    confirmBox('還沒儲存', '這個視窗裡改的內容還沒儲存，關掉就不見了。', '不儲存，關掉', true).then(function (ok) { me.asking = false; if (ok) close(); });
+  };
+  var onKey = function (e) {
+    if (MODALS_[MODALS_.length - 1] !== me) return;   // 上面還有別的視窗（例如確認框）：交給它
+    if (imeBusy(e)) return;
+    if (e.key === 'Escape' && !o.sticky) { e.preventDefault(); tryClose(); return; }
+    // Ctrl／⌘＋Enter 或 Ctrl／⌘＋S：按下主要按鈕（儲存、確定）
+    if ((e.key === 'Enter' || e.key === 's' || e.key === 'S') && (e.ctrlKey || e.metaKey)) { var pb = foot && (foot.querySelector('.btn.primary:not([disabled])') || foot.querySelector('.btn.danger:not([disabled])')); if (pb) { e.preventDefault(); pb.click(); } }
+  };
   document.addEventListener('keydown', onKey);
-  box.appendChild(h('div', { class: 'modal-head' }, h('h2', null, o.title || ''), o.sticky ? null : h('button', { class: 'btn ghost sm', onclick: close, 'aria-label': '關閉' }, '✕')));
+  MODALS_.push(me);
+  box.appendChild(h('div', { class: 'modal-head' }, h('h2', null, o.title || ''), o.sticky ? null : h('button', { class: 'btn ghost sm', onclick: tryClose, 'aria-label': '關閉' }, '✕')));
   var body = h('div', { class: 'modal-body' }, o.body);
   box.appendChild(body);
+  var foot = null;
   if (o.actions && o.actions.length) {
-    var foot = h('div', { class: 'modal-foot' });
+    foot = h('div', { class: 'modal-foot' });
     o.actions.forEach(function (a) {
       var b = h('button', { class: 'btn ' + (a.cls || '') }, a.text);
+      if (a.cls === 'primary' && o.actions.length > 1) b.title = '快速鍵：Ctrl／⌘＋Enter';
       b.addEventListener('click', function () {
         if (!a.onClick) { close(); return; }
         var r = a.onClick(close, b);
@@ -251,11 +285,18 @@ function modal(o) {
     box.appendChild(foot);
   }
   bg.appendChild(box);
-  if (!o.sticky) bg.addEventListener('mousedown', function (e) { if (e.target === bg) close(); });
+  // 在外面按下「而且」在外面放開才算點外面（在欄位裡選文字拖到外面放開，不會整個關掉）
+  if (!o.sticky) {
+    var downBg = false;
+    bg.addEventListener('mousedown', function (e) { downBg = e.target === bg; });
+    bg.addEventListener('click', function (e) { if (downBg && e.target === bg) tryClose(); downBg = false; });
+  }
   document.body.appendChild(bg);
-  var first = box.querySelector('.modal-body input, .modal-body select, .modal-body textarea');
-  if (first) setTimeout(function () { first.focus(); }, 30);
-  return { close: close, el: box, body: body };
+  var first = box.querySelector('.modal-body input:not([type=checkbox]):not([type=radio]):not([disabled]), .modal-body select:not([disabled]), .modal-body textarea:not([disabled])');
+  if (first) setTimeout(function () { if (!box.contains(document.activeElement)) first.focus(); }, 30);
+  setTimeout(function () { if (!closed) snap0 = modalSnap_(body); }, 60);   // 有些內容是畫完才補上的
+  me.close = close; me.el = box; me.body = body;
+  return me;
 }
 
 function confirmBox(title, text, okText, danger) {
@@ -273,7 +314,7 @@ function askText(title, label, dflt, opt) {
     var m = modal({ title: title, body: h('label', { class: 'field' }, h('span', null, label), inp, opt.hint ? h('span', { class: 'hint' }, opt.hint) : null),
       onClose: function () { if (!done) ok(null); },
       actions: [{ text: '取消' }, { text: opt.okText || '確定', cls: 'primary', onClick: function () { done = true; ok(inp.value); } }] });
-    if (!opt.multi) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { done = true; ok(inp.value); m.close(); } });
+    if (!opt.multi) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !imeBusy(e)) { e.preventDefault(); done = true; ok(inp.value); m.close(); } });
   });
 }
 
@@ -331,8 +372,8 @@ function dirtyTrack(el, get, o) {
       el.classList.toggle('dirty', d);
       if (d) el.classList.remove('saved');
       if (o.btn) o.btn.classList.toggle('primary', DIRTY_.some(function (x) { return x.btn === o.btn && x.isDirty(); }));
-      if (d && !was && o.onDirty) o.onDirty();
-      was = was || d;
+      if (d && !was && o.onDirty) o.onDirty();   // 每次從「沒改」變成「有改」都通知（存好後鎖自動放開，再改要再拿一次）
+      was = d;
       return d;
     },
     /** 先當作已存（背景上傳中）；上傳失敗時用 restore 把原本的基準放回去，又會變成沒存 */

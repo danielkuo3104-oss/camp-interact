@@ -200,8 +200,8 @@ var RT = (function () {
       }
       insP.classList.add('hidden');
     };
-    iA.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
-    iB.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    iA.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !imeBusy(e)) { e.preventDefault(); ok(); } });
+    iB.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !imeBusy(e)) { e.preventDefault(); ok(); } });
     bar.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); });   // 不讓按鈕搶走選取範圍
     bar.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
