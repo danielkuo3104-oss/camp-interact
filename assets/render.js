@@ -24,8 +24,10 @@ var Front = (function () {
   }
 
   /** 一般區塊 */
+  var MY_SQ = { side: '', no: '' };   // 工作人員帶的小隊：完整細流的小隊按鈕標「我帶的」
   function block(b, env) {
     var d = b.data || {};
+    if (env) MY_SQ = { side: env.side || '', no: env.me && env.me.squad ? Number(env.me.squad) : '' };
     switch (b.type) {
       case 'heading': return h(d.level === 3 ? 'h3' : 'h2', { style: { margin: '6px 4px 0' } }, d.text || '');
       case 'text': return h('div', { class: 'fb' }, h('div', { class: 'rich', html: md(d.md) }));
@@ -741,7 +743,8 @@ var Front = (function () {
       if (typeof markNow === 'function') markNow(view);
     };
     chips.appendChild(h('button', { type: 'button', class: 'chip on', onclick: function () { pick(-1); } }, '全部小隊'));
-    sq.forEach(function (row, i) { chips.appendChild(h('button', { type: 'button', class: 'chip', onclick: function () { pick(i); } }, row.squad)); });
+    var myI = -1;
+    sq.forEach(function (row, i) { if (MY_SQ.side === 'worker' && MY_SQ.no && Number(row.no) === MY_SQ.no) myI = i; chips.appendChild(h('button', { type: 'button', class: 'chip', onclick: function () { pick(i); } }, row.squad + (myI === i ? '（我帶的）' : ''))); });
     view.appendChild(all);
     return h('div', { class: 'col rt-box', style: { gap: '8px' } }, h('div', { class: 'small muted' }, '每一格是那一隊在這個時段去的關卡；點小隊只看那一隊的順序。'), chips, view);
   }
@@ -1102,9 +1105,11 @@ var Front = (function () {
         }), d.unassigned ? h('div', { class: 'small muted' }, '還有 ' + d.unassigned + ' 位學員沒有分房') : null) : h('div', { class: 'muted small' }, '還沒有分房資料（在報名後台分房後，按「從報名後台同步」）'));
       },
       squads: function (d) {
-        var list = d.squads || [];
+        // 自己帶的小隊排最前面、先展開
+        var mine = (d.mine || []).map(Number), isMine = function (s) { return mine.indexOf(Number(s.no)) >= 0; };
+        var list = (d.squads || []).slice().sort(function (a, b) { return (isMine(a) ? 0 : 1) - (isMine(b) ? 0 : 1); });
         return card('小隊資料', list.length ? h('div', { class: 'col' }, list.map(function (s) {
-          return h('details', { class: 'fb', style: { boxShadow: 'none', padding: '10px 12px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, s.name + '（' + s.students.length + ' 人）'),
+          return h('details', { class: 'fb', open: isMine(s) || null, style: { boxShadow: 'none', padding: '10px 12px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, s.name + '（' + s.students.length + ' 人）', isMine(s) ? h('span', { class: 'tag info', style: { marginLeft: '6px' } }, '我帶的') : null),
             h('div', { class: 'small muted', style: { marginTop: '6px' } }, '專輔、隨輔'), s.leaders.length ? s.leaders.map(function (l) { return contactRow(l.name, l.dept, l.phone); }) : h('div', { class: 'small' }, '尚未安排'),
             h('div', { class: 'small muted', style: { marginTop: '6px' } }, '學員'), h('div', { class: 'small' }, s.students.join('、') || '—'),
             okUrl(s.line) ? h('a', { class: 'small', href: s.line, target: '_blank', rel: 'noopener' }, '小隊群組') : null);
