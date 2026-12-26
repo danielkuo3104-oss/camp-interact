@@ -438,6 +438,11 @@ var PkgAdmin = (function () {
     var ws = (workers || []).slice().sort(function (a, b) { return String(a.data.dept || '').localeCompare(String(b.data.dept || '')); });
     return multiPicker(ws.map(function (w) { return { value: w.id, label: w.data.name + (w.data.dept ? '（' + w.data.dept + '）' : ''), short: w.data.name, group: w.data.dept || '' }; }), selected, { compact: o.compact, disabled: o.disabled, placeholder: o.placeholder || '＋ 加人', alt: o.alt });
   }
+  /** 管理端指定帶的小隊（舊資料只有一個 squad；和後端 workerOwnSquads_ 一樣） */
+  function ownSquads(d) {
+    if (Array.isArray(d.squads)) return d.squads.map(Number).filter(function (n) { return n >= 1; });
+    return d.squad !== '' && d.squad !== undefined && d.squad !== null && Number(d.squad) >= 1 ? [Number(d.squad)] : [];
+  }
   function workerItems(list) { return (list || []).map(function (w) { return { value: w.id, label: w.data.name + (w.data.dept ? '（' + w.data.dept + '）' : '') }; }); }
   function nameOf(list, ids) { var m = {}; (list || []).forEach(function (w) { m[w.id] = w.data.name; }); return (ids || []).map(function (i) { return m[i] || '（已移除）'; }).join('、'); }
   function hl(tr, id) { if (Q.id && Q.id === id) { tr.style.background = 'var(--warn-soft)'; setTimeout(function () { tr.scrollIntoView({ block: 'center' }); }, 50); } return tr; }
@@ -840,13 +845,13 @@ var PkgAdmin = (function () {
       var count = h('span', { class: 'small muted' });
       box.appendChild(h('div', { class: 'hint', style: { marginBottom: '8px' } }, '直接在表格裡改，改過的列會有橘色框，最後按「儲存變更」一次存。可以從 Excel 複製「姓名、股別、小隊、電話、備註」整塊貼到姓名欄。工作人員用「姓名＋股別＋營隊通行碼」登入，同名同股別會無法登入；報名後台的專輔、隨輔會自動加進來（股別「輔導」）。股別清單在「股別與活動」設定。勾「可展延」的人，在工作人員端的營期流程可以按「快速展延」。'));
       var rows = D.workers.slice().sort(function (a, b) { return (depts.indexOf(a.data.dept) - depts.indexOf(b.data.dept)) || String(a.data.name).localeCompare(String(b.data.name), 'zh-Hant'); })
-        .map(function (w) { return { id: w.id, ver: w.version, vals: { name: w.data.name, dept: w.data.dept || '', squad: w.data.squad === undefined ? '' : w.data.squad, phone: w.data.phone || '', note: w.data.note || '', extend: !!w.data.extend, inactive: !!w.data.inactive }, w: w }; });
+        .map(function (w) { return { id: w.id, ver: w.version, vals: { name: w.data.name, dept: w.data.dept || '', squad: ownSquads(w.data).join('、'), phone: w.data.phone || '', note: w.data.note || '', extend: !!w.data.extend, inactive: !!w.data.inactive }, w: w }; });
       var byId = {};
       D.workers.forEach(function (w) { byId[w.id] = w; });
       var G = grid(box, [
         { k: 'name', label: '姓名', w: '130px' },
         { k: 'dept', label: '股別', w: '110px', list: depts },
-        { k: 'squad', label: '小隊', type: 'number', w: '70px' },
+        { k: 'squad', label: '帶的小隊', w: '80px', ph: '例：1、3', title: '這位工作人員帶哪一隊（隨輔）；跟兩隊打「1、3」。也可以在「小隊」分頁直接挑人' },
         { k: 'reg', label: '報名後台', type: 'calc', w: '120px', fn: function (v, r) { var w = r.id && byId[r.id]; if (!w || !w.data.reg) return null; return h('span', { class: 'small muted', title: '從報名後台同步' }, (w.data.title || '專輔／隨輔') + ((w.data.regSquads || []).length ? ' · ' + w.data.regSquads.join('、') + ' 隊' : '')); } },
         { k: 'phone', label: '電話', w: '130px' },
         { k: 'note', label: '備註', multi: true },
@@ -883,15 +888,24 @@ var PkgAdmin = (function () {
       if (Q.id) { var hit = G.rows.filter(function (r) { return r.id === Q.id; })[0]; if (hit) { hit.tr.style.background = 'var(--warn-soft)'; setTimeout(function () { hit.tr.scrollIntoView({ block: 'center' }); }, 50); } }
     },
     squads: function (box, D) {
+      var live = D.workers.filter(function (w) { return !w.data.inactive; });
       var edit = function (s) {
         s = s || { data: {} };
+        var sno = Number(s.data.no);
         var no = inp(s.data.no, { type: 'number', min: 1, max: 99, disabled: !!s.id }), name = inp(s.data.name), line = inp(s.data.line, { placeholder: 'https://line.me/…' });
-        form(s.id ? '編輯小隊' : '新增小隊', [h('div', { class: 'grid2' }, field('小隊號碼', no), field('隊名', name)), field('小隊群組連結（學員端會顯示）', line)], function () { return run('squad.save', { no: no.value, name: name.value, line: line.value }); });
+        // 隨輔：直接從工作人員挑（報名後台同步來的專輔、隨輔另外列出，要在報名後台改）
+        var mine = s.id ? live.filter(function (w) { return ownSquads(w.data).indexOf(sno) >= 0; }).map(function (w) { return w.id; }) : [];
+        var regs = s.id ? live.filter(function (w) { return (w.data.regSquads || []).map(Number).indexOf(sno) >= 0 && mine.indexOf(w.id) < 0; }) : [];
+        var pp = peoplePicker(live, mine, { disabled: !R.canEdit, placeholder: '＋ 挑選隨輔（打名字）' });
+        form(s.id ? '編輯小隊' : '新增小隊', [h('div', { class: 'grid2' }, field('小隊號碼', no), field('隊名', name)), field('小隊群組連結（學員端會顯示）', line),
+          field('隨輔', pp.el, '挑好的人，工作人員端的「我的帶隊流程」、活動細流、分數榜等會以這一隊為主；學員端「我的隊輔」也會顯示。跟兩隊的人可以在兩隊都選。'),
+          regs.length ? h('div', { class: 'small muted' }, '報名後台同步來的：' + regs.map(function (w) { return w.data.name + ((w.data.titles || {})[String(sno)] ? '（' + w.data.titles[String(sno)] + '）' : ''); }).join('、') + '（要在報名後台改）') : null],
+          function () { return run('squad.save', { no: no.value, name: name.value, line: line.value, leaders: pp.get() }); });
       };
-      box.appendChild(bar(addBtn('新增小隊', function () { edit(); }), h('span', { class: 'hint' }, '和報名系統串接時，同步名單會自動補上報名系統的小隊。')));
+      box.appendChild(bar(addBtn('新增小隊', function () { edit(); }), h('span', { class: 'hint' }, '按「編輯」可以直接挑選隨輔。和報名系統串接時，同步名單會自動補上報名系統的小隊。')));
       var staffOf = function (no) {
         var out = [];
-        D.workers.forEach(function (w) { if (w.data.inactive) return; var sq = (w.data.regSquads || []).map(Number); if (String(w.data.squad) === String(no) || sq.indexOf(Number(no)) >= 0) out.push(w.data.name + ((w.data.titles || {})[String(no)] ? '（' + w.data.titles[String(no)] + '）' : '')); });
+        D.workers.forEach(function (w) { if (w.data.inactive) return; var sq = (w.data.regSquads || []).map(Number).concat(ownSquads(w.data)); if (sq.indexOf(Number(no)) >= 0) out.push(w.data.name + ((w.data.titles || {})[String(no)] ? '（' + w.data.titles[String(no)] + '）' : '')); });
         return out.join('、');
       };
       var cnt = function (no) { return D.students.filter(function (x) { return x.data.active !== false && String(x.data.squad) === String(no); }).length; };
@@ -1318,6 +1332,48 @@ var PkgAdmin = (function () {
         saveBlob(xlsxBlob(sheets), (A.info.name || '營隊') + '-營期流程.xlsx');
         toast('已匯出全部流程、全部天（每份流程一個工作表）');
       };
+      // 匯出 PDF（目前這份流程）：A4 直式（欄太多才自動改橫向）、欄寬照內容分配一定塞進一頁寬（不會像 Excel 轉 PDF 把右邊的欄切到別頁），
+      // 每天一張表、表頭與當天標題每頁重印、同一列不跨頁、空的欄不印；用瀏覽器列印存成 PDF
+      var pdf = function () {
+        var mm = function (t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+        var hmx = function (n) { n = ((n % 1440) + 1440) % 1440; return pad2(Math.floor(n / 60)) + ':' + pad2(n % 60); };
+        var f = flows.filter(function (x) { return x.id === cur; })[0];
+        var fname = f ? f.data.name : '營期流程';
+        var its = D.items.filter(function (it) { return (it.data.flow || 'main') === cur; }).slice().sort(function (x, y) { return String(x.data.date || '9999').localeCompare(String(y.data.date || '9999')) || (mm(x.data.time) === null ? 9999 : mm(x.data.time)) - (mm(y.data.time) === null ? 9999 : mm(y.data.time)); });
+        if (!its.length) { toast('這份流程還沒有項目', true); return; }
+        // 欄：[標題, 取值, 相對寬度, 置中]；日期已經寫在每天的標題，不再每列重複；不印「標示」欄（底色就看得出活動／重要／極重要）
+        var cols = [['開始', function (d) { return d.time || ''; }, 6, 1], ['時長', function (d) { return d.dur || ''; }, 5, 1],
+          ['結束', function (d) { var s = mm(d.time); return s !== null && d.dur ? hmx(s + Number(d.dur)) : ''; }, 6, 1],
+          ['活動名稱', function (d) { return d.name || ''; }, 14],
+          ['場地', function (d) { return d.place || ''; }, 10], ['負責人員', function (d) { return nameOf(D.workers, d.owner); }, 12],
+          ['關主／參與人員', function (d) { return nameOf(D.workers, d.staff); }, 16], ['機動人員', function (d) { return nameOf(D.workers, d.backup); }, 10],
+          ['備註', function (d) { return d.note || ''; }, 14], ['連結', function (d) { return d.link || ''; }, 10]]
+          .concat(cf.map(function (k) { return [k, function (d) { return (d.custom || {})[k] || ''; }, 10]; }));
+        cols = cols.filter(function (c, i) { return i < 4 || its.some(function (it) { return String(c[1](it.data)).trim(); }); });
+        var tw = cols.reduce(function (s, c) { return s + c[2]; }, 0);
+        var colg = function () { return h('colgroup', null, cols.map(function (c) { return h('col', { style: { width: (c[2] / tw * 100).toFixed(2) + '%' } }); })); };
+        var byDay = [], dk = {};
+        its.forEach(function (it) { var k = it.data.date || ''; if (!(k in dk)) { dk[k] = byDay.length; byDay.push({ k: k, list: [] }); } byDay[dk[k]].list.push(it); });
+        var root = h('div', { class: 'sp-print-root' },
+          h('div', { class: 'sp-title' }, h('b', null, (A.info.name || '') + '　' + fname), h('span', null, '匯出：' + dayLabel(taipei(new Date()).ymd) + ' ' + taipei(new Date()).hm)),
+          byDay.map(function (g) {
+            return h('table', { class: 'sp-tbl' }, colg(),
+              h('thead', null, h('tr', null, h('th', { class: 'sp-day', colspan: cols.length }, g.k ? dayNo(g.k) + dayLabel(g.k) : '（沒填日期）')),
+                h('tr', null, cols.map(function (c) { return h('th', null, c[0]); }))),
+              h('tbody', null, g.list.map(function (it) {
+                var d = it.data;
+                var st = d.tone === 'crit' ? { background: '#b3261e', color: '#fff', fontWeight: '700' } : d.tone === 'key' ? { background: '#ffe3a3', fontWeight: '700' } : d.tone === 'act' ? { background: Front.actColor(d.name) } : null;
+                return h('tr', { style: st }, cols.map(function (c) { return h('td', { class: c[3] ? 'c' : '' }, String(c[1](d))); }));
+              })));
+          }));
+        var oldTitle = document.title, pg = h('style', null, '@page { size: A4 ' + (cols.length > 10 ? 'landscape' : 'portrait') + '; margin: 10mm; }');
+        document.head.appendChild(pg); document.body.appendChild(root); document.body.classList.add('sp-printing');
+        document.title = (A.info.name || '營隊') + '-' + fname;
+        var done = function () { window.removeEventListener('afterprint', done); document.body.classList.remove('sp-printing'); root.remove(); pg.remove(); document.title = oldTitle; };
+        window.addEventListener('afterprint', done);
+        toast('在列印視窗的「目的地」選「另存為 PDF」');
+        setTimeout(function () { window.print(); setTimeout(done, 500); }, 50);
+      };
       var items = D.items.filter(function (it) { return (it.data.flow || 'main') === cur; });
       // 一覽編輯（像 Excel）：依日期分組，直接改；同時段並行的項目用同色的左邊線標出來，同一人同時被排兩個會標紅
       var dflt = Number(R.config.defaultDuration) || 60;
@@ -1484,6 +1540,7 @@ var PkgAdmin = (function () {
           selBar.appendChild(h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { G.selected().forEach(function (r) { if (r.id) { r.del = true; r.tr.classList.add('g-del'); r.t.check(); } else { r.tr.remove(); G.rows = G.rows.filter(function (x) { return x !== r; }); } r.ck.checked = false; }); G.selChanged(); G.changed(); } }, '刪除'));
           return [h('button', { class: 'btn', type: 'button', title: '每一天依時間重新排好', onclick: function () { G.sort(); } }, '依時間排序'),
             h('button', { class: 'btn', onclick: csv }, '匯出 Excel（全部）'),
+            h('button', { class: 'btn', title: '匯出目前這份流程，A4 直式、所有欄位在同一頁寬', onclick: pdf }, '匯出 PDF（這份流程）'),
             A.isAdmin() && R.canEdit ? h('button', { class: 'btn', onclick: function () {
               confirmBox('鎖定既定行程', '把目前所有項目的日期、時間、時長、場地記為「既定行程」。之後的修改會在工作人員端顯示「與既定行程不同」（原訂、調整者、時間）。', '鎖定').then(function (ok) { if (ok) run('baseline', {}, { action: 'run', msg: '已鎖定既定行程' }).catch(fail); });
             } }, '鎖定既定行程') : null, selBar];

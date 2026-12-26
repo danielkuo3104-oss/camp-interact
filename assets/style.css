@@ -618,7 +618,9 @@ tr.job-dup td[data-ci="5"] { background: #fdecea; }
 .sched.flow .tm { min-width: 50px; font-size: 15px; line-height: 1.25; }
 .sched.flow .tm small { font-size: 12px; margin-top: 2px; }
 .sched.flow .it.tone-act, .sched.flow .it.tone-key { border-color: transparent; }
-.sched.flow .it.tone-crit { border-color: transparent; }
+/* 卡片底色（--surface）不能蓋掉標示色：極重要是白字，被蓋成白底就整張看不到 */
+.sched.flow .it.tone-key { background: #ffe3a3; }
+.sched.flow .it.tone-crit { border-color: transparent; background: #b3261e; }
 .sched.flow .it.now { border-color: var(--accent); }
 .sched.flow .it.past { opacity: .55; }
 .sched.flow .it.par { border-bottom: 1px solid var(--line); }
@@ -2241,6 +2243,24 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .fbk-tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--brand-soft); }
 .fbk-tile b { font-size: 24px; color: var(--brand); font-variant-numeric: tabular-nums; }
 .fbk-tile span { font-size: 13px; color: var(--text-2); }
+/* 營期流程匯出 PDF（pkgadmin.js schedule pdf）：A4 橫向、欄寬固定比例塞進一頁寬、表頭每頁重印、列不跨頁 */
+.sp-print-root { display: none; }
+@media print {
+  body.sp-printing > *:not(.sp-print-root) { display: none !important; }
+  body.sp-printing { background: #fff; }
+  body.sp-printing .sp-print-root { display: block; color: #1f2a28; font-size: 8.5pt; line-height: 1.35; }
+  .sp-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  .sp-title b { font-size: 13pt; }
+  .sp-title span { font-size: 8pt; color: #666; }
+  .sp-tbl { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sp-tbl + .sp-tbl { margin-top: 4px; }
+  .sp-tbl thead { display: table-header-group; }
+  .sp-tbl th, .sp-tbl td { border: 0.5pt solid #9aa5a2; padding: 2pt 3pt; vertical-align: middle; overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; text-align: left; }
+  .sp-tbl th { background: #2f5d57; color: #fff; font-weight: 700; text-align: center; white-space: normal; }
+  .sp-tbl th.sp-day { background: #e8ecea; color: #1f2a28; text-align: left; font-size: 9.5pt; }
+  .sp-tbl td.c { text-align: center; font-variant-numeric: tabular-nums; }
+  .sp-tbl tr { break-inside: avoid; page-break-inside: avoid; }
+}
 .fbk-print-root { display: none; }
 @media print {
   body.fbk-printing > *:not(.fbk-print-root) { display: none !important; }
