@@ -1,4 +1,4 @@
-/* 諸神崛起 RPG demo：先求能用，樣式從簡。陣營色 --fc（未揭曉是灰色） */
+/* 阿匹居 RPG demo：先求能用，樣式從簡。陣營色 --fc（未揭曉是灰色） */
 .game-root { padding: 10px 10px 40px; }
 .gr-root { --fc: #8a8f99; display: flex; flex-direction: column; gap: 10px; }
 .gr-head { padding: 12px 14px; border-radius: 14px; background: #1d1b24; color: #f1edf8; border-top: 4px solid var(--fc); }
@@ -8,7 +8,7 @@
 .gr-side { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--fc); color: var(--fc); font-weight: 700; font-size: 13px; white-space: nowrap; }
 .gr-phase { margin-top: 6px; font-size: 13px; letter-spacing: 1px; color: #cfc8dc; }
 .gr-dim { color: #8b8698; }
-.gr-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.gr-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .gr-tab { padding: 10px 4px; border-radius: 10px; border: 1px solid #d8d4e0; background: #fff; font-weight: 700; font-size: 15px; color: #444; }
 .gr-tab.on { background: var(--fc); border-color: var(--fc); color: #fff; }
 .gr-body { display: flex; flex-direction: column; gap: 10px; }
@@ -71,3 +71,18 @@
 .gr-teams .btn { min-height: 44px; justify-content: flex-start; }
 .gr-orow { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px dashed #e4e0ea; }
 .gr-log { margin-top: 8px; }
+/* v0.2：神諭卡、圖鑑、第二天計時 */
+.gr-sub { margin-top: 4px; }
+.gr-motto { font-weight: 800; margin-bottom: 4px; }
+.gr-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.gr-ocard { text-align: center; padding: 10px 4px; border-radius: 10px; border: 2px solid var(--fc); }
+.gr-ocard.used { border-style: dashed; opacity: .7; cursor: pointer; }
+.gr-god.met .gr-gsig { background: var(--fc); color: #fff; border-style: solid; }
+.gr-god { display: flex; gap: 10px; align-items: flex-start; }
+.gr-gsig { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #999; border: 2px dashed #bbb; }
+.gr-letter { border: 2px dashed var(--fc); }
+.gr-hint .btn { margin-top: 10px; width: 100%; }
+.gr-timer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; border-radius: 10px; background: #f6f4f9; }
+.gr-clock { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.gr-pend { margin-top: 10px; padding: 10px; border-radius: 10px; border: 2px solid #2c2440; }
+.gr-cardlist { line-height: 1.9; font-family: ui-monospace, monospace; }

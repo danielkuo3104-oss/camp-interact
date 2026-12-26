@@ -94,7 +94,7 @@
 - 遊戲只透過 `host` 溝通（me、data、ch、scope、save/load、sync、submit、inbox、score、scan、time、mode…），完整說明見 `games/README.md`。
 - **改資源包任何檔案都要把 `version` 加一（manifest 和 index.json 一起）**，手機才會重新下載。
 - `fogmap`（霧之校園，v0.6.x）：密鑰在手機上算（cyrb53），小隊頻道只用來補齊進度；有「2027 清大定向越野」預設；說明見 `games/fogmap/README.md`。
-- 2027 測試包：`labescape`（密室級聯封鎖）、`factions`（雙陣營 RPG）、`horserace`（賭馬，不計分）。`godsrise`（諸神崛起 RPG demo，內容暫定）：工作人員畫面分關主／隊輔／控場三頁，控場用 `host.stage('ctrl')` 管階段（第一日／第二日第零關、築牆、攻防）、陣營分配、揭曉、神諭；第二日主塔紀錄在 `w-tower`。新遊戲優先用 `host.key`／`host.scoreSafe`／`host.fx`／`host.every`（host.api 2）。
+- 2027 測試包：`labescape`（密室級聯封鎖）、`factions`（雙陣營 RPG）、`horserace`（賭馬，不計分）。`godsrise`（阿匹居 RPG demo，照郭老師建議書，內容暫定，**答案不放進資源包**）：八家族／神明圖鑑／上古神諭卡（每隊 3 張序號、兩層提示）；工作人員畫面分關主／隊輔／控場三頁，控場用 `host.stage('ctrl')` 管階段（第一天／第二天第零關、築牆、攻防）、陣營分配、揭曉、神的低語；第二天塔防：關主計時算聖輝 → 防守自己主塔或攻擊對方，敵方試煉倍數／反噬，隊輔登記天賜詛咒，紀錄在 `w-tower`。新遊戲優先用 `host.key`／`host.scoreSafe`／`host.fx`／`host.every`（host.api 2）。
 - 主持人控場包（host.api 3）：`quiz`（搶答問答，計分）、`buzzer`（搶答鈴，計分）、`vote`（即時投票，不計分）。都用 `host.stage(name)`（主持人寫狀態、手機 peek 跟著走，自動備份到收件 `w-名稱`）＋`host.at(伺服器時間, fn)`；統計是全域純函式（`qzTally`／`bzOrder`／`vtTally`），`test/loadtest-games.js` 直接載入。
 - 遊戲頁共用：左下角連線提示 `gameNetPill`（離線／`gameSync.fails>=2`／`host.pending()`）、`GameFx`（fireworks／rain／countdown／float／typewriter／spotlight／sound）、`gameSync` 失敗退避（最多 30 秒）＋`online` 事件馬上補。
 - 計分自動連動：manifest `scoring: true`（或活動「計分」開關）→ `Pkg_scoreboard.gs sbLinkAct_` 自動建／改名／移除 Game `gx<活動>`（測試 `-tN`）；活動的 save/delete/game/gameTest/reveal 都會呼叫。
@@ -111,7 +111,7 @@ REG_DIR=../camp-system node test/e2e-bridge.js    # 跨系統
 node test/loadtest.js <exec> <營隊ID> <Email>     # 正式環境壓測
 ```
 
-- browserN 主題：13 展延／驗收、14 六點修正、18–24 遊戲（18 寫死埠 8799；20 要獨立的預覽伺服器）、22 掃描、23 捷徑交接、24 工作人員遊戲入口、25 離線打開（sw.js）、31 計分自動連動＋密室、32 RPG、33 賭馬、34 投影工具列＋遊戲裡的分數榜＋編輯者開遊戲、36 CSP、37 共編接手、38 問答／搶答鈴／投票＋連線提示、39 遊戲測試台、42–44 隱藏解謎（田園、中世紀）、45 隱藏解謎工業前半（三環、轉盤、水晶摩斯）、60 手機端更快（先畫上次內容、解謎按需載入、遊戲再打開不等伺服器、網路慢用存的網頁）、62 管理端編輯舒適度（編輯鎖自動放開／接手、中文選字 Enter、視窗 Esc）、63 錯誤處理＋全站點一遍沒有程式錯誤、66 諸神崛起 RPG demo（godsrise：控場階段／陣營鑰匙／神諭、關主主塔、隊輔）。
+- browserN 主題：13 展延／驗收、14 六點修正、18–24 遊戲（18 寫死埠 8799；20 要獨立的預覽伺服器）、22 掃描、23 捷徑交接、24 工作人員遊戲入口、25 離線打開（sw.js）、31 計分自動連動＋密室、32 RPG、33 賭馬、34 投影工具列＋遊戲裡的分數榜＋編輯者開遊戲、36 CSP、37 共編接手、38 問答／搶答鈴／投票＋連線提示、39 遊戲測試台、42–44 隱藏解謎（田園、中世紀）、45 隱藏解謎工業前半（三環、轉盤、水晶摩斯）、60 手機端更快（先畫上次內容、解謎按需載入、遊戲再打開不等伺服器、網路慢用存的網頁）、62 管理端編輯舒適度（編輯鎖自動放開／接手、中文選字 Enter、視窗 Esc）、63 錯誤處理＋全站點一遍沒有程式錯誤、66 阿匹居 RPG demo（godsrise：神諭卡、圖鑑、陣營鑰匙、第二天計時聖輝＋防守／攻擊、天賜詛咒）。
 - **前端自動檢查** `.github/check.js`（repo 裡，GitHub Actions `前端檢查` 每個 PR 跑；本機 `node .github/check.js origin/main`）：JS 語法、JSON、HTML 的 CSP／頁內程式／引用檔案、sw.js SHELL、config.js 是正式網址、資源包 id／版本一致；和 main 比：改了資源包沒加版本、SHELL 改了沒換 CACHE 都會擋。
 - 瀏覽器測試受實際時間影響：深夜跑 browser5/9/11/13 可能失敗，屬已知現象。
 - 改完要跑相關 browserN ＋ `run.js`，並在 HANDOFF.md 加一段（日期、改了什麼、測試數、這次改的 .gs）。
