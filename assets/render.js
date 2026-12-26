@@ -793,6 +793,29 @@ var Front = (function () {
     return h('div', { class: 'contact' }, h('div', { class: 'who' }, h('b', null, name), sub ? h('small', null, sub) : null),
       phone ? h('a', { class: 'call' + (sos ? ' sos' : ''), href: 'tel:' + String(phone).replace(/[^\d+]/g, '') }, icon('phone', 16), ' 撥打') : null);
   }
+  /** 小隊資料的學員：素食、特殊飲食、過敏與疾病標出來；帶這隊的看得到緊急聯絡人 */
+  function squadMembers(s) {
+    var mem = s.members || [];
+    if (!mem.length) return h('div', { class: 'small' }, '—');
+    var nVeg = mem.filter(function (m) { return m.veg; }).length, nSd = mem.filter(function (m) { return m.sdiet; }).length, nAl = mem.filter(function (m) { return m.allergy; }).length;
+    var sum = [nVeg ? h('span', { class: 'tag ok' }, '素食 ' + nVeg) : null, nSd ? h('span', { class: 'tag warn' }, '特殊飲食 ' + nSd) : null, nAl ? h('span', { class: 'tag bad' }, '過敏／疾病 ' + nAl) : null].filter(Boolean);
+    var hasC = mem.some(function (m) { return m.contacts; });
+    return h('div', { class: 'sq-mem' },
+      sum.length ? h('div', { class: 'sq-sum' }, sum) : null,
+      mem.map(function (m) {
+        var flag = m.veg || m.sdiet || m.allergy;
+        return h('div', { class: 'sq-m' + (flag ? ' flag' : '') },
+          h('div', { class: 'sq-mh' }, h('b', null, m.name), m.room ? h('span', { class: 'small muted' }, m.room) : null,
+            m.veg ? h('span', { class: 'tag ok' }, String(m.diet).length <= 6 ? m.diet : '素食') : m.diet ? h('span', { class: 'small muted' }, m.diet) : null),
+          m.sdiet ? h('div', { class: 'sq-note warn' }, h('b', null, '特殊飲食　'), m.sdiet) : null,
+          m.allergy ? h('div', { class: 'sq-note bad' }, h('b', null, '過敏／疾病　'), m.allergy) : null,
+          (m.contacts || []).map(function (c) {
+            return h('div', { class: 'sq-ct' }, h('span', { class: 'muted' }, '聯絡人　'), (c.rel ? c.rel + '　' : '') + (c.name || ''),
+              c.phone ? h('a', { href: 'tel:' + String(c.phone).replace(/[^\d+]/g, '') }, icon('phone', 13), ' ' + c.phone) : null);
+          }));
+      }),
+      !s.contacts && !hasC ? h('div', { class: 'small muted' }, '緊急聯絡人只有帶這一隊的工作人員看得到') : null);
+  }
   function schedList(items, onItem) {
     var out = h('div', { class: 'sched' }), day = '';
     items.forEach(function (it) {
@@ -1111,7 +1134,7 @@ var Front = (function () {
         return card('小隊資料', list.length ? h('div', { class: 'col' }, list.map(function (s) {
           return h('details', { class: 'fb', open: isMine(s) || null, style: { boxShadow: 'none', padding: '10px 12px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, s.name + '（' + s.students.length + ' 人）', isMine(s) ? h('span', { class: 'tag info', style: { marginLeft: '6px' } }, '我帶的') : null),
             h('div', { class: 'small muted', style: { marginTop: '6px' } }, '專輔、隨輔'), s.leaders.length ? s.leaders.map(function (l) { return contactRow(l.name, l.dept, l.phone); }) : h('div', { class: 'small' }, '尚未安排'),
-            h('div', { class: 'small muted', style: { marginTop: '6px' } }, '學員'), h('div', { class: 'small' }, s.students.join('、') || '—'),
+            h('div', { class: 'small muted', style: { marginTop: '6px' } }, '學員'), s.members ? squadMembers(s) : h('div', { class: 'small' }, s.students.join('、') || '—'),
             okUrl(s.line) ? h('a', { class: 'small', href: s.line, target: '_blank', rel: 'noopener' }, '小隊群組') : null);
         })) : h('div', { class: 'muted small' }, '還沒有小隊資料'));
       }
