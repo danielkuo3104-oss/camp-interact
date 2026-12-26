@@ -1318,6 +1318,49 @@ var PkgAdmin = (function () {
         saveBlob(xlsxBlob(sheets), (A.info.name || '營隊') + '-營期流程.xlsx');
         toast('已匯出全部流程、全部天（每份流程一個工作表）');
       };
+      // 匯出 PDF（目前這份流程）：A4 橫向、欄寬照內容分配一定塞進一頁寬（不會像 Excel 轉 PDF 把右邊的欄切到別頁），
+      // 每天一張表、表頭與當天標題每頁重印、同一列不跨頁、空的欄不印；用瀏覽器列印存成 PDF
+      var pdf = function () {
+        var mm = function (t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+        var hmx = function (n) { n = ((n % 1440) + 1440) % 1440; return pad2(Math.floor(n / 60)) + ':' + pad2(n % 60); };
+        var f = flows.filter(function (x) { return x.id === cur; })[0];
+        var fname = f ? f.data.name : '營期流程';
+        var its = D.items.filter(function (it) { return (it.data.flow || 'main') === cur; }).slice().sort(function (x, y) { return String(x.data.date || '9999').localeCompare(String(y.data.date || '9999')) || (mm(x.data.time) === null ? 9999 : mm(x.data.time)) - (mm(y.data.time) === null ? 9999 : mm(y.data.time)); });
+        if (!its.length) { toast('這份流程還沒有項目', true); return; }
+        var toneName = { act: '活動', key: '重要', crit: '極重要' };
+        // 欄：[標題, 取值, 相對寬度, 置中]；日期已經寫在每天的標題，不再每列重複
+        var cols = [['開始', function (d) { return d.time || ''; }, 5, 1], ['時長', function (d) { return d.dur || ''; }, 4, 1],
+          ['結束', function (d) { var s = mm(d.time); return s !== null && d.dur ? hmx(s + Number(d.dur)) : ''; }, 5, 1],
+          ['標示', function (d) { return toneName[d.tone] || ''; }, 5, 1], ['活動名稱', function (d) { return d.name || ''; }, 14],
+          ['場地', function (d) { return d.place || ''; }, 10], ['負責人員', function (d) { return nameOf(D.workers, d.owner); }, 12],
+          ['關主／參與人員', function (d) { return nameOf(D.workers, d.staff); }, 16], ['機動人員', function (d) { return nameOf(D.workers, d.backup); }, 10],
+          ['備註', function (d) { return d.note || ''; }, 14], ['連結', function (d) { return d.link || ''; }, 10]]
+          .concat(cf.map(function (k) { return [k, function (d) { return (d.custom || {})[k] || ''; }, 10]; }));
+        cols = cols.filter(function (c, i) { return i < 3 || i === 4 || its.some(function (it) { return String(c[1](it.data)).trim(); }); });
+        var tw = cols.reduce(function (s, c) { return s + c[2]; }, 0);
+        var colg = function () { return h('colgroup', null, cols.map(function (c) { return h('col', { style: { width: (c[2] / tw * 100).toFixed(2) + '%' } }); })); };
+        var byDay = [], dk = {};
+        its.forEach(function (it) { var k = it.data.date || ''; if (!(k in dk)) { dk[k] = byDay.length; byDay.push({ k: k, list: [] }); } byDay[dk[k]].list.push(it); });
+        var root = h('div', { class: 'sp-print-root' },
+          h('div', { class: 'sp-title' }, h('b', null, (A.info.name || '') + '　' + fname), h('span', null, '匯出：' + dayLabel(taipei(new Date()).ymd) + ' ' + taipei(new Date()).hm)),
+          byDay.map(function (g) {
+            return h('table', { class: 'sp-tbl' }, colg(),
+              h('thead', null, h('tr', null, h('th', { class: 'sp-day', colspan: cols.length }, g.k ? dayNo(g.k) + dayLabel(g.k) : '（沒填日期）')),
+                h('tr', null, cols.map(function (c) { return h('th', null, c[0]); }))),
+              h('tbody', null, g.list.map(function (it) {
+                var d = it.data;
+                var st = d.tone === 'crit' ? { background: '#b3261e', color: '#fff', fontWeight: '700' } : d.tone === 'key' ? { background: '#ffe3a3', fontWeight: '700' } : d.tone === 'act' ? { background: Front.actColor(d.name) } : null;
+                return h('tr', { style: st }, cols.map(function (c) { return h('td', { class: c[3] ? 'c' : '' }, String(c[1](d))); }));
+              })));
+          }));
+        var oldTitle = document.title, pg = h('style', null, '@page { size: A4 landscape; margin: 10mm; }');
+        document.head.appendChild(pg); document.body.appendChild(root); document.body.classList.add('sp-printing');
+        document.title = (A.info.name || '營隊') + '-' + fname;
+        var done = function () { window.removeEventListener('afterprint', done); document.body.classList.remove('sp-printing'); root.remove(); pg.remove(); document.title = oldTitle; };
+        window.addEventListener('afterprint', done);
+        toast('在列印視窗的「目的地」選「另存為 PDF」');
+        setTimeout(function () { window.print(); setTimeout(done, 500); }, 50);
+      };
       var items = D.items.filter(function (it) { return (it.data.flow || 'main') === cur; });
       // 一覽編輯（像 Excel）：依日期分組，直接改；同時段並行的項目用同色的左邊線標出來，同一人同時被排兩個會標紅
       var dflt = Number(R.config.defaultDuration) || 60;
@@ -1484,6 +1527,7 @@ var PkgAdmin = (function () {
           selBar.appendChild(h('button', { class: 'btn sm ghost', type: 'button', onclick: function () { G.selected().forEach(function (r) { if (r.id) { r.del = true; r.tr.classList.add('g-del'); r.t.check(); } else { r.tr.remove(); G.rows = G.rows.filter(function (x) { return x !== r; }); } r.ck.checked = false; }); G.selChanged(); G.changed(); } }, '刪除'));
           return [h('button', { class: 'btn', type: 'button', title: '每一天依時間重新排好', onclick: function () { G.sort(); } }, '依時間排序'),
             h('button', { class: 'btn', onclick: csv }, '匯出 Excel（全部）'),
+            h('button', { class: 'btn', title: '匯出目前這份流程，A4 橫向、所有欄位在同一頁', onclick: pdf }, '匯出 PDF（這份流程）'),
             A.isAdmin() && R.canEdit ? h('button', { class: 'btn', onclick: function () {
               confirmBox('鎖定既定行程', '把目前所有項目的日期、時間、時長、場地記為「既定行程」。之後的修改會在工作人員端顯示「與既定行程不同」（原訂、調整者、時間）。', '鎖定').then(function (ok) { if (ok) run('baseline', {}, { action: 'run', msg: '已鎖定既定行程' }).catch(fail); });
             } }, '鎖定既定行程') : null, selBar];
