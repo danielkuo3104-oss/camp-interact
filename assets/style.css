@@ -618,7 +618,9 @@ tr.job-dup td[data-ci="5"] { background: #fdecea; }
 .sched.flow .tm { min-width: 50px; font-size: 15px; line-height: 1.25; }
 .sched.flow .tm small { font-size: 12px; margin-top: 2px; }
 .sched.flow .it.tone-act, .sched.flow .it.tone-key { border-color: transparent; }
-.sched.flow .it.tone-crit { border-color: transparent; }
+/* 卡片底色（--surface）不能蓋掉標示色：極重要是白字，被蓋成白底就整張看不到 */
+.sched.flow .it.tone-key { background: #ffe3a3; }
+.sched.flow .it.tone-crit { border-color: transparent; background: #b3261e; }
 .sched.flow .it.now { border-color: var(--accent); }
 .sched.flow .it.past { opacity: .55; }
 .sched.flow .it.par { border-bottom: 1px solid var(--line); }
