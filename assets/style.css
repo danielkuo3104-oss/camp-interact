@@ -161,10 +161,12 @@ html.side-student, html.side-student body { overscroll-behavior-y: contain; }
 .contact:last-child { border-bottom: 0; }
 .contact .who { flex: 1; } .contact .who small { display: block; color: var(--text-2); }
 /* 小隊資料的學員：素食、特殊飲食、過敏標示與緊急聯絡人 */
-.sq-mem { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.sq-mem { display: flex; flex-direction: column; gap: 0; margin-top: 4px; }
 .sq-sum { display: flex; flex-wrap: wrap; gap: 6px; }
-.sq-m { padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px; }
-.sq-m.flag { border-color: #e8d3a8; }
+.sq-sum { margin-bottom: 4px; }
+.sq-m { padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.sq-m:last-of-type { border-bottom: 0; }
+.sq-m.flag { padding: 7px 8px; margin: 3px 0; border: 1px solid #e8d3a8; border-radius: 10px; }
 .sq-mh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .sq-note { margin-top: 4px; padding: 3px 8px; border-radius: 6px; font-size: 13px; }
 .sq-note.warn { background: var(--warn-soft); color: var(--warn); } .sq-note.bad { background: var(--bad-soft); color: var(--bad); }
