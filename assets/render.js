@@ -1132,7 +1132,8 @@ var Front = (function () {
         // 自己帶的小隊排最前面、先展開
         var mine = (d.mine || []).map(Number), isMine = function (s) { return mine.indexOf(Number(s.no)) >= 0; };
         var list = (d.squads || []).slice().sort(function (a, b) { return (isMine(a) ? 0 : 1) - (isMine(b) ? 0 : 1); });
-        return card('小隊資料', list.length ? h('div', { class: 'col' }, list.map(function (s) {
+        var noCare = d.care === false && list.some(function (s) { return (s.members || []).length; });
+        return card('小隊資料', noCare ? h('div', { class: 'small muted' }, '學員的飲食、過敏與緊急聯絡人還沒從報名後台同步過來（管理端「人員與分隊 → 學員」按「從報名後台同步」）') : null, list.length ? h('div', { class: 'col' }, list.map(function (s) {
           return h('details', { class: 'fb', open: isMine(s) || null, style: { boxShadow: 'none', padding: '10px 12px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, s.name + '（' + s.students.length + ' 人）', isMine(s) ? h('span', { class: 'tag info', style: { marginLeft: '6px' } }, '我帶的') : null),
             h('div', { class: 'small muted', style: { marginTop: '6px' } }, '專輔、隨輔'), s.leaders.length ? s.leaders.map(function (l) { return contactRow(l.name, l.dept, l.phone); }) : h('div', { class: 'small' }, '尚未安排'),
             h('div', { class: 'small muted', style: { marginTop: '6px' } }, '學員'), squadMembers(s),
