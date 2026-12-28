@@ -6,7 +6,7 @@
  *     ・工具：Big5 解碼器（一開始就能用）、成分分析（解出第一個病例號後開放）、系統維護（清醒碼）、
  *             光譜儀（成分分析掃到目標試管後開放；清醒是支線，只影響電子鎖）、隔離系統（光譜成功後開放）、感染者辨識 SOP、求救 AI 母體（每隊 helpMax 次：玩家送請求、關主選提示授予）
  *   關主：8 題進度打勾（系統偵測到的先標出來）、各隊總覽、開始計時、加一次求救、重設；
- *         電子鎖（view=lock，選好鎖和小隊後整頁鎖住，退出要密碼）；列印（view=print：試管標籤 QR、光譜對照圖）
+ *         電子鎖（view=lock，選好鎖和小隊後整頁鎖住，退出要密碼）；列印頁（view=print：試管標籤 QR、光譜對照圖）關主畫面沒有入口，要用網址開
  * 所有判斷在手機上算，玩家送的事件由每支手機自己重新驗證（不信任 ok 旗標）；打勾、加求救、重設只認工作人員送的。
  */
 CampGame.register({
@@ -444,34 +444,38 @@ function blPlayer(el, host, D) {
     box.appendChild(h('div', { class: 'bl-note' }, '系統處於保護狀態，所有門禁無法操作。請輸入系統清醒碼。'));
     // 清醒碼一格一個字；awakenShow 指定的字（例如第二個 A）一開始就顯示，玩家只輸入其他字
     var code = Array.from(blNorm(D.awaken)), given = blAwakenShow(D, code.length);
-    var cells = h('div', { class: 'bl-acells' });
-    var need = code.length - Object.keys(given).length;
-    var inp = h('input', { class: 'input bl-in bl-code', placeholder: Object.keys(given).length ? '輸入其他 ' + need + ' 個字' : '清醒碼', autocomplete: 'off', autocapitalize: 'characters' });
-    box.appendChild(cells);
-    box.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, inp, h('button', { class: 'btn primary', onclick: go }, '送出')));
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-    inp.addEventListener('input', draw);
+    var cells = h('div', { class: 'bl-acells' }), need = code.length - Object.keys(given).length, val = '';
+    var tip = h('div', { class: 'small bl-dim', style: { textAlign: 'center' } }, Object.keys(given).length ? '按下面的字，填進空格（共 ' + need + ' 個字）' : '按下面的字輸入清醒碼');
+    var pad = h('div', { class: 'bl-apad' });
+    var keys = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''); code.forEach(function (c) { if (keys.indexOf(c) < 0) keys.push(c); });   // 清醒碼有數字等其他字也放進鍵盤
+    keys.forEach(function (k, ki) {
+      pad.appendChild(h('button', { class: 'bl-key', 'data-k': k, onclick: function () { if (Array.from(val).length >= need) return; val += k; blSfx('key', '', ki); draw(); } }, k));
+    });
+    pad.appendChild(h('button', { class: 'bl-key fn', onclick: function () { val = Array.from(val).slice(0, -1).join(''); blSfx('clear', ''); draw(); } }, '退格'));
+    pad.appendChild(h('button', { class: 'bl-key fn', onclick: function () { val = ''; blSfx('clear', ''); draw(); } }, '清除'));
+    pad.appendChild(h('button', { class: 'bl-key fn ok', onclick: go }, '送出'));
+    box.appendChild(cells); box.appendChild(tip); box.appendChild(pad);
+    // 有實體鍵盤（電腦）也可以直接打
+    var onKey = function (e) {
+      if (!document.body.contains(pad)) return document.removeEventListener('keydown', onKey);
+      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      if (e.key === 'Enter') { e.preventDefault(); go(); }
+      else if (e.key === 'Backspace') { e.preventDefault(); val = Array.from(val).slice(0, -1).join(''); draw(); }
+      else if (e.key.length === 1 && keys.indexOf(e.key.toUpperCase()) >= 0 && Array.from(val).length < need) { val += e.key.toUpperCase(); draw(); }
+    };
+    document.addEventListener('keydown', onKey);
     draw();
-    /** 輸入的字照順序填進沒顯示的格子；也可以整串打完（含顯示的字） */
-    function full() {
-      var v = Array.from(blNorm(inp.value));
-      if (v.length === code.length) return v.join('');
-      var out = '', j = 0;
-      for (var i = 0; i < code.length; i++) out += given[i] ? code[i] : (v[j++] || '');
-      return j >= v.length ? out : out + v.slice(j).join('');
-    }
+    /** 輸入的字照順序填進沒顯示的格子 */
+    function full() { var v = Array.from(val), out = '', j = 0; for (var i = 0; i < code.length; i++) out += given[i] ? code[i] : (v[j++] || ''); return out; }
     function draw() {
       blClear(cells);
-      var v = Array.from(blNorm(inp.value)), whole = v.length === code.length, j = 0;
-      for (var i = 0; i < code.length; i++) {
-        var c = given[i] ? code[i] : whole ? v[i] : v[j++];
-        cells.appendChild(h('b', { class: given[i] ? 'given' : c ? 'on' : '' }, c || ''));
-      }
+      var v = Array.from(val), j = 0;
+      for (var i = 0; i < code.length; i++) { var c = given[i] ? code[i] : v[j++]; cells.appendChild(h('b', { class: given[i] ? 'given' : c ? 'on' : '' }, c || '')); }
     }
     function go() {
-      if (!blNorm(inp.value)) return bad('請輸入清醒碼', inp);
+      if (!val) return bad('請先按字輸入清醒碼', pad);
       var v = full();
-      if (v !== code.join('')) return bad('清醒碼錯誤', inp);
+      if (Array.from(val).length < need || v !== code.join('')) { val = ''; draw(); return bad('清醒碼錯誤', cells); }
       push({ ev: 'awake', code: v });
       host.fx.banner('系統已清醒'); good(); show('awake');
     }
@@ -635,7 +639,6 @@ function blMaster(el, host, D) {
   el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'bl-mtitle' }, (D.title || '研究站') + '・關主'),
     h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '6px' } },
       h('a', { class: 'btn sm', href: host.link({ view: 'lock' }) }, '電子鎖'),
-      h('a', { class: 'btn sm', href: host.link({ view: 'print' }), target: '_blank', rel: 'noopener' }, '列印標籤與光譜'),
       h('button', { class: 'btn sm', onclick: answers }, '答案總表'))));
   var reqCard = h('div', { class: 'card bl-m bl-reqs', style: { display: 'none' } }), seenReq = {};
   el.appendChild(reqCard);
