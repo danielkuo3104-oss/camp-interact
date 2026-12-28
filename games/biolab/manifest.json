@@ -1,7 +1,7 @@
 {
   "id": "biolab",
   "name": "菌物實驗室・密室（測試）",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "entry": "game.js",
   "css": "game.css",
   "files": [],
@@ -15,6 +15,7 @@
     "expiryMonths": 6,
     "helpMax": 3,
     "awaken": "AWAKEN",
+    "awakenShow": "3",
     "lockPin": "1234",
     "intro": "研究站發生菌株洩漏，管理系統同時遭到入侵。你們是研究站緊急應變小組：管制感染者、調查真相。系統顯示所有出口已被鎖定，案發現場也被封住。這台終端由 AI 母體直接服務，目前還在我們這一邊。",
     "decoder": {
@@ -580,6 +581,13 @@
       "label": "系統清醒碼",
       "type": "text",
       "dflt": "AWAKEN"
+    },
+    {
+      "key": "awakenShow",
+      "label": "清醒碼先顯示第幾個字",
+      "type": "text",
+      "dflt": "3",
+      "hint": "現場只找得到其他字時用，例如 3＝第 3 個字（第二個 A）一開始就顯示；多個用逗號，例如 1,3；留空＝全部自己輸入"
     },
     {
       "key": "lockPin",

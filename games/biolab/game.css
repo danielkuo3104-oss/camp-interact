@@ -331,3 +331,8 @@ body.bl-locked .game-top, body.bl-locked .game-bar, body.bl-locked header { disp
 .bl-dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
 .bl-dorg, .bl-dno b { white-space: nowrap; }
 .bl-print .bl-doc { box-shadow: none; border: 1px solid #999; background: #fff; break-inside: avoid; }
+/* 清醒碼：一格一個字，先顯示的字用淡色底 */
+.bl-acells { display: flex; gap: 6px; justify-content: center; margin: 10px 0 12px; }
+.bl-acells b { width: 38px; height: 46px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(158, 216, 255, .35); border-radius: 8px; font-size: 22px; letter-spacing: 0; }
+.bl-acells b.on { border-color: rgba(158, 216, 255, .8); }
+.bl-acells b.given { background: rgba(158, 216, 255, .15); border-style: dashed; }
