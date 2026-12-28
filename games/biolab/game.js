@@ -129,6 +129,12 @@ function blExpired(host, D, t) {
   var lim = Date.UTC(y + Math.floor(mm / 12), mm % 12, +m[3]) - 8 * 3600000;
   return blToday(host, D) > lim;
 }
+/** 清醒碼先顯示的位置（awakenShow：「3」或「1,3」，從 1 算）→ { 索引: 1 } */
+function blAwakenShow(D, n) {
+  var o = {}; String(D.awakenShow == null ? '' : D.awakenShow).split(/[,，、\s]+/).forEach(function (x) { var i = Math.round(Number(x)) - 1; if (x !== '' && i >= 0 && i < n) o[i] = 1; });
+  if (Object.keys(o).length >= n) return {};   // 全部都顯示就等於沒有密碼：不顯示
+  return o;
+}
 /** 光譜儀要的四支：目標試管中沒過期的 */
 function blValid(host, D) { return D.targets.filter(function (t) { return !blExpired(host, D, t); }); }
 function blInfected(host, D) {
@@ -436,12 +442,37 @@ function blPlayer(el, host, D) {
     if (st.awake) { box.appendChild(h('div', { class: 'bl-big ok' }, '系統已清醒')); box.appendChild(h('div', { class: 'bl-note' }, '門禁保護鎖定已解除，' + blHm(st.awake) + ' 完成。')); return; }
     box.appendChild(h('div', { class: 'bl-big warn' }, '保護鎖定中'));
     box.appendChild(h('div', { class: 'bl-note' }, '系統處於保護狀態，所有門禁無法操作。請輸入系統清醒碼。'));
-    var inp = h('input', { class: 'input bl-in bl-code', placeholder: '清醒碼', autocomplete: 'off', autocapitalize: 'characters' });
+    // 清醒碼一格一個字；awakenShow 指定的字（例如第二個 A）一開始就顯示，玩家只輸入其他字
+    var code = Array.from(blNorm(D.awaken)), given = blAwakenShow(D, code.length);
+    var cells = h('div', { class: 'bl-acells' });
+    var need = code.length - Object.keys(given).length;
+    var inp = h('input', { class: 'input bl-in bl-code', placeholder: Object.keys(given).length ? '輸入其他 ' + need + ' 個字' : '清醒碼', autocomplete: 'off', autocapitalize: 'characters' });
+    box.appendChild(cells);
     box.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, inp, h('button', { class: 'btn primary', onclick: go }, '送出')));
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    inp.addEventListener('input', draw);
+    draw();
+    /** 輸入的字照順序填進沒顯示的格子；也可以整串打完（含顯示的字） */
+    function full() {
+      var v = Array.from(blNorm(inp.value));
+      if (v.length === code.length) return v.join('');
+      var out = '', j = 0;
+      for (var i = 0; i < code.length; i++) out += given[i] ? code[i] : (v[j++] || '');
+      return j >= v.length ? out : out + v.slice(j).join('');
+    }
+    function draw() {
+      blClear(cells);
+      var v = Array.from(blNorm(inp.value)), whole = v.length === code.length, j = 0;
+      for (var i = 0; i < code.length; i++) {
+        var c = given[i] ? code[i] : whole ? v[i] : v[j++];
+        cells.appendChild(h('b', { class: given[i] ? 'given' : c ? 'on' : '' }, c || ''));
+      }
+    }
     function go() {
-      if (blNorm(inp.value) !== blNorm(D.awaken)) return bad('清醒碼錯誤', inp);
-      push({ ev: 'awake', code: blNorm(inp.value) });
+      if (!blNorm(inp.value)) return bad('請輸入清醒碼', inp);
+      var v = full();
+      if (v !== code.join('')) return bad('清醒碼錯誤', inp);
+      push({ ev: 'awake', code: v });
       host.fx.banner('系統已清醒'); good(); show('awake');
     }
   }
