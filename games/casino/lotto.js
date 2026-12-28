@@ -85,7 +85,7 @@ function csLottoTally(items, st, L) {
     var paper = d.paper && /^[wu]/.test(String(x.c)), owner = paper ? 'p:' + d.paper.name + '|' + d.paper.sq : x.c;
     per[owner] = (per[owner] || 0) + 1;
     if (per[owner] > L.tickets) { out.over++; return; }
-    var tk = { key: key, c: x.c, name: paper ? d.paper.name : x.name, squad: paper ? String(d.paper.sq || '') : x.squad, paper: !!paper, n: csLottoSort(d.n), z: d.z, t: x.t, code: csLottoCode(d.k) };
+    var tk = { key: key, c: x.c, name: paper ? d.paper.name : x.name, squad: paper ? String(d.paper.sq || '') : x.squad || (/^w/.test(String(x.c)) && d.sq ? String(d.sq) : ''), paper: !!paper, n: csLottoSort(d.n), z: d.z, t: x.t, code: csLottoCode(d.k) };
     if (dr) { tk.m = csLottoMatch(d.n, dr); tk.sp = csLottoSpHit(d.z, dr); tk.prize = csLottoPrize(d.n, dr, L, d.z); if (tk.prize) { out.win.push(tk); out.payout += tk.prize.amt; } }
     out.tickets.push(tk);
   });
@@ -217,6 +217,7 @@ CS.lottoPlayer = function (box, host, D) {
     var t0 = { n: sel, z: selZ };
     if (!csLottoOk(t0, L)) return;
     var t = { r: st.round, n: csLottoSort(sel), z: L.zone ? selZ : undefined, k: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
+    if (host.mode === 'master' && Array.isArray(host.me.squads) && host.me.squads.length) t.sq = String(host.me.squads[0]);   // 工作人員買的：記帶的小隊（中獎名單顯示）
     local.push(t); host.save('lotto', local.slice(-40)); sel = []; selZ = 0;
     host.submit(chT, t).then(refresh, function () {});
     host.toast('已送出，祝你好運！'); render(true);
