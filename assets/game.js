@@ -327,7 +327,7 @@ var CampGame = (function () {
     return new Promise(function (done) {
       var grid = h('div', { class: 'game-sq' });
       for (var i = 1; i <= n; i++) (function (q) { grid.appendChild(h('button', { class: 'btn', onclick: function () { store(TQ, String(q)); done(String(q)); } }, '第 ' + q + ' 小隊')); })(i);
-      msg('試玩「' + info.activity.name + '」', '用玩家身分試玩：選一個小隊。試玩的資料跟正式分開，不會影響學員。', h('div', { class: 'col', style: { gap: '10px' } }, grid,
+      msg('試玩「' + info.activity.name + '」', '用玩家身分試玩：選一個小隊。' + (info.activity.test ? '這個活動在測試模式：試玩的資料和關主端、測試的學員共用，結束測試一起歸零。' : '試玩的資料跟正式分開，不會影響學員。'), h('div', { class: 'col', style: { gap: '10px' } }, grid,
         h('a', { class: 'btn ghost', href: homeHref }, homeText)));
     });
   }
@@ -370,11 +370,16 @@ var CampGame = (function () {
 
   function start(d, info) {
     document.title = manifest.name || '營隊遊戲';
-    var VP = bench ? { p: vp, squad: trialSq, name: (param('vn') || '玩家 ' + vp).slice(0, 20) } : null;   // 測試台的虛擬玩家（後端 gameAs_）
-    var me = trial ? Object.assign({}, info.me, { squad: trialSq }, VP ? { name: VP.name, vp: vp } : {}) : info.me, who = (me.sid ? 's' + me.sid : me.wid ? 'w' + me.wid : 'u') + (VP ? '_' + vp : '');
-    gameSubmit.who = me.sid ? 's' + me.sid : me.wid ? 'w' + me.wid : '';
     var act = info.activity, scope = act ? act.scope || act.id : '';   // 測試模式：範圍是 活動ID-t第幾次，結束測試後換新的，等於歸零
-    var chScope = trial && !bench ? scope + '-p' : scope;   // 試玩的資料（頻道、存檔）另外放；關主密鑰還是照活動範圍（host.scope）
+    // 試玩的資料（頻道、存檔）另外放；關主密鑰還是照活動範圍（host.scope）。
+    // 活動開了測試模式：試玩和關主、學員用同一個範圍（資料混在一起，關主看得到試玩送的），結束測試一起歸零。
+    //   試玩的人用虛擬玩家身分（跟測試台一樣，後端 gameAs_）：不然和自己的關主畫面是同一個人，看不到自己廣播的狀態，也會被當成同一位玩家
+    var mix = trial && !bench && !!(act && act.test);
+    var VP = bench ? { p: vp, squad: trialSq, name: (param('vn') || '玩家 ' + vp).slice(0, 20) }   // 測試台的虛擬玩家（後端 gameAs_）
+      : mix ? { p: 'try', squad: trialSq, name: ((info.me.name || '工作人員') + '（試玩）').slice(0, 20) } : null;
+    var me = trial ? Object.assign({}, info.me, { squad: trialSq }, VP ? { name: VP.name, vp: VP.p } : {}) : info.me, who = (me.sid ? 's' + me.sid : me.wid ? 'w' + me.wid : 'u') + (VP ? '_' + VP.p : '');
+    gameSubmit.who = me.sid ? 's' + me.sid : me.wid ? 'w' + me.wid : '';
+    var chScope = trial && !bench && !mix ? scope + '-p' : scope;
     var saveKey = 'ia_g_' + camp + '_' + g + (chScope ? '_' + chScope : '') + '_' + who;
     var signKey = 'ia_gk_' + camp + '_' + g + (scope ? '_' + scope : '');   // 關主密鑰（照活動範圍：測試模式換一次就是新的）
     var DAY = 86400000, TW = 8 * 3600000;
@@ -498,7 +503,7 @@ var CampGame = (function () {
     var showBar = view === 'show' || view === 'board' ? gameShowBar(host) : null;
     screen(h('div', null, h('div', { class: 'game-bar' }, back, act && !showBar ? h('span', { class: 'game-act' }, act.name) : null, boardBtn), showBar,
       act && act.test ? h('div', { class: 'game-testbar' }, '測試模式：跟正式一樣（日期當作今天），結束測試後全部歸零') : null,
-      bench ? h('div', { class: 'game-testbar' }, '測試台：' + VP.name + '・第 ' + trialSq + ' 小隊') : trial ? h('div', { class: 'game-testbar' }, '試玩：第 ' + trialSq + ' 小隊（資料跟正式分開）　', h('a', { href: '#', onclick: function (ev) { ev.preventDefault(); store(TQ, null); location.reload(); } }, '換小隊')) : null, el));
+      bench ? h('div', { class: 'game-testbar' }, '測試台：' + VP.name + '・第 ' + trialSq + ' 小隊') : trial ? h('div', { class: 'game-testbar' }, '試玩：第 ' + trialSq + ' 小隊' + (act && act.test ? '（測試模式：資料和關主端共用）　' : '（資料跟正式分開）　'), h('a', { href: '#', onclick: function (ev) { ev.preventDefault(); store(TQ, null); location.reload(); } }, '換小隊')) : null, el));
     if (view === 'board' && scoring) { document.body.classList.add('gb-showbody'); host.scoreboard(el, { big: true, tabs: true }); return; }
     gameNetPill(host);
     try { d.mount(el, host); } catch (e) { msg('遊戲出錯了', e.message); return; }
@@ -601,7 +606,8 @@ function gameStage(host, camp, name, scope, o) {
     if (cur && !(Number(st.v) > Number(cur.v))) return false;
     cur = st; return true;
   };
-  var s = gameSync(camp, ch, {
+  // 用 host.sync：試玩／測試台的虛擬玩家帶自己的身分（和同一台電腦的關主畫面分開，才收得到關主廣播的狀態）
+  var s = host.sync(ch, {
     fast: o.fast || 1500, slow: o.slow || 6000, peek: !writer, priority: host.mode === 'master',
     onStates: function (m) {
       var ch2 = false;

@@ -83,9 +83,11 @@ CS.main = function (el, host) {
   if (master && view === 'show') { CS.show(el, host, D); return; }
   if (master && view === 'print') { CS.horsePrint(el, host, D); return; }
   var all = master
-    ? [['bank', CS.it(host, 'bank', '銀行'), CS.bankPanel], ['lotto', CS.it(host, 'ticket', '樂透'), CS.lottoPanel], ['horse', CS.it(host, 'horse', '賭馬'), CS.horsePanel], ['stock', CS.it(host, 'chart', '股市'), CS.stockPanel], ['show', CS.it(host, 'screen', '投影'), CS.showLinks]]
+    ? [['bank', CS.it(host, 'bank', '銀行'), CS.bankPanel], ['lotto', CS.it(host, 'ticket', '樂透'), CS.lottoPanel], ['mylotto', CS.it(host, 'pencil', '我的樂透'), CS.lottoPlayer], ['horse', CS.it(host, 'horse', '賭馬'), CS.horsePanel], ['stock', CS.it(host, 'chart', '股市'), CS.stockPanel], ['show', CS.it(host, 'screen', '投影'), CS.showLinks]]
     : [['lotto', '樂透', CS.lottoPlayer], ['horse', '賭馬單', CS.horsePlayer], ['stock', '股市', CS.stockPlayer]];
-  var tabs = all.filter(function (t) { return t[0] === 'show' || D.parts.indexOf(t[0]) >= 0; });
+  // 我的樂透：有編進小隊的工作人員（隊輔、專輔…）自己也能買樂透（host.me.squads 由後端 gameMe 給，帶的小隊）
+  var crewSq = master && host.me.wid && Array.isArray(host.me.squads) && host.me.squads.length ? String(host.me.squads[0]) : '';
+  var tabs = all.filter(function (t) { return t[0] === 'show' || (t[0] === 'mylotto' ? !!crewSq && D.parts.indexOf('lotto') >= 0 : D.parts.indexOf(t[0]) >= 0); });
   var who = master ? '工作人員' + (host.me.name ? '・' + host.me.name : '') : (host.me.name || '') + (host.me.squad ? '・' + csSq(host.me.squad) : '');
   var bar = h('div', { class: 'cs-tabs', role: 'tablist' }), body = h('div', { class: 'cs-body' }), stop = null;
   el.appendChild(h('div', { class: 'cs-head' }, h('div', { class: 'cs-title' }, D.title), h('div', { class: 'cs-who small' }, who + (host.trial ? '（試玩）' : ''))));

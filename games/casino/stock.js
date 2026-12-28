@@ -28,7 +28,8 @@ function csStockCfg(data) {
   var rumors = {};
   steps.forEach(function (s) { s.rumors.forEach(function (r) { if (r && r.id) rumors[r.id] = Object.assign({ from: s.i }, r, { outcomes: Array.isArray(r.outcomes) ? r.outcomes : [] }); }); });
   return { stocks: stocks, steps: steps, rumors: rumors, title: String(S.title || '清大模擬股市'), lot: csInt(S.lot, 1, 1, 1000), note: String(S.note || ''), cap: csInt((data || {}).stockCap, 100000, 1000, 1e9),
-    adj: adjOn, drift: csNum((data || {}).stockDrift, 120), jit: csNum((data || {}).stockJitter, 0.5), replay: csNum((data || {}).stockReplay, 300) };
+    adj: adjOn, drift: csNum((data || {}).stockDrift, 120), jit: csNum((data || {}).stockJitter, 0.5), replay: csNum((data || {}).stockReplay, 300),
+    fast: Math.max(1, Math.min(10, csNum((data || {}).stockFast, 3))), hold: Math.max(6, csNum((data || {}).stockHold, 20)) };
 }
 /** 偏移時間「01:15」→ 分鐘 */
 function csStockMin(at) { var m = String(at || '').match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
@@ -101,6 +102,12 @@ function csStockBak(items, cur) {
   (items || []).forEach(function (x) { var s = x.d && x.d.st; if (s && /^[wu]/.test(String(x.c)) && (!best || Number(s.v) > Number(best.v || 0))) best = s; });
   return best;
 }
+/** 股市狀態補齊：還沒開盤就先按「截止配股／開放配股」時，狀態只有 { ord }，沒有 i（主控畫面會當掉） */
+function csStockSt(s) {
+  s = s && typeof s === 'object' ? s : {};
+  var i = Number(s.i);
+  return Object.assign({}, s, { i: s.i === undefined || s.i === null || !isFinite(i) ? -1 : Math.floor(i), out: s.out && typeof s.out === 'object' ? s.out : {} });
+}
 function csStockIssue(S) { var p = {}; S.stocks.forEach(function (x) { p[x.id] = x.price; }); return p; }
 /** 每支手機算的一樣的雜訊：股票 id＋時間格 → -1～1 */
 function csStockNz(id, n) {
@@ -142,7 +149,7 @@ CS.stockWatch = function (host) {
   load(); var s = host.every(20000, load);
   return {
     values: function () {
-      var st = csStockBak([{ c: 'w', d: { st: stage.get() } }], bak) || { i: -1 }, o = {}, pl = csStockPlay(S, st, host.now()), i = pl ? (pl.pre ? -1 : pl.done ? S.steps.length - 1 : pl.k) : st.i;
+      var st = csStockSt(csStockBak([{ c: 'w', d: { st: stage.get() } }], bak)), o = {}, pl = csStockPlay(S, st, host.now()), i = pl ? (pl.pre ? -1 : pl.done ? S.steps.length - 1 : pl.k) : st.i;
       Object.keys(A).forEach(function (sq) { var v = csStockValueAt(S, A[sq], i, st.out, S.cap) - S.cap; if (v) o[sq] = v; });
       return Object.keys(o).length ? o : null;
     },
@@ -171,23 +178,32 @@ function csAllocBar(host, S, a, cls) {
   return bar;
 }
 
-/** 一次跑完：整段時間軸。每一步一段（第一步如果不動股價只給 0.4 段），總長 stockReplay 秒 */
+/** 一次跑完：整段時間軸。每一步一段（第一步如果不動股價只給 0.4 段），時間軸總長 stockReplay 秒。
+ *  快訊之間加速：每一步開始（插播快訊）後前 stockHold 秒照正常速度，之後沒有新消息的時段用 stockFast 倍速走完。
+ *  segs 的 t0／dur 是時間軸（股價、走勢圖、刻度都照這個算）；r0／rd 是實際經過的時間。tau(實際)→時間軸、real＝實際總長。 */
 function csStockPlan(S) {
   var iss = csStockIssue(S), p0 = S.steps.length ? csStockPrices(S, 0, {}).p : iss;
   var still = Object.keys(iss).every(function (k) { return p0[k] === iss[k]; });
   var w = S.steps.map(function (s, k) { return k === 0 && still ? 0.4 : 1; }), sum = w.reduce(function (a, b) { return a + b; }, 0) || 1;
-  var T = Math.max(10, S.replay) * 1000, t = 0, segs = [];
-  w.forEach(function (x, k) { var d = T * x / sum; segs.push({ k: k, t0: t, dur: d }); t += d; });
-  return { segs: segs, total: T };
+  var T = Math.max(10, S.replay) * 1000, t = 0, r = 0, segs = [], fast = Math.max(1, S.fast || 1), hold = Math.max(0, S.hold || 0) * 1000;
+  w.forEach(function (x, k) { var d = T * x / sum, a = Math.min(d, hold), rd = a + (d - a) / fast; segs.push({ k: k, t0: t, dur: d, hold: a, r0: r, rd: rd }); t += d; r += rd; });
+  function tau(e) {
+    if (!(e > 0)) return e;
+    if (e >= r) return T + (e - r);   // 收盤後照正常速度
+    var s = segs[0]; segs.forEach(function (g) { if (e >= g.r0) s = g; });
+    var x = e - s.r0;
+    return s.t0 + (x <= s.hold ? x : s.hold + (x - s.hold) * fast);
+  }
+  return { segs: segs, total: T, real: r, tau: tau };
 }
 /** 一次跑完：現在播到哪。st.run＝開始時間（伺服器時間）；回傳 null＝不是一次跑完模式 */
 function csStockPlay(S, st, now) {
   if (!st || !st.run || !S.steps.length) return null;
   var P = csStockPlan(S), e = now - st.run;
-  if (e < 0) return { e: e, k: -1, f: 0, pre: true, left: -e, total: P.total, plan: P, seg: null };
-  var seg = P.segs[0];
-  P.segs.forEach(function (s) { if (e >= s.t0) seg = s; });
-  return { e: e, k: seg.k, f: Math.min(1, (e - seg.t0) / seg.dur), done: e >= P.total, total: P.total, plan: P, seg: seg };
+  if (e < 0) return { e: e, k: -1, f: 0, pre: true, left: -e, total: P.real, plan: P, seg: null };
+  var seg = P.segs[0], te = P.tau(e);
+  P.segs.forEach(function (s) { if (te >= s.t0) seg = s; });
+  return { e: e, k: seg.k, f: Math.min(1, (te - seg.t0) / seg.dur), done: e >= P.real, total: P.real, plan: P, seg: seg };
 }
 /** 一次跑完：第 n 格（每 1.2 秒一格）的即時股價。prices[k+1]＝第 k 步劇本價（prices[0]＝發行價） */
 function csStockRunAt(S, plan, prices, run, n) {
@@ -246,7 +262,7 @@ CS.stockPanel = function (box, host, D) {
   box.appendChild(seg); box.appendChild(body);
   [['desk', '配股櫃檯', 'swap'], ['host', '主控', 'mic'], ['check', '劇本檢查', 'calc']].forEach(function (x, k) { seg.appendChild(h('button', { type: 'button', class: 'cs-segb' + (mode === x[0] ? ' on' : ''), onclick: function () { mode = x[0]; host.save('smode', mode); [].forEach.call(seg.children, function (b, j) { b.classList.toggle('on', j === k); }); render(true); } }, CS.it(host, x[2], x[1]))); });
   stage.on(function () { render(true); });
-  function cur() { return stage.get() || { i: -1, out: {} }; }
+  function cur() { return csStockSt(stage.get()); }
   function allocs() { return csStockAllocs(items.concat(pend), S); }
   function load() { return host.inbox(chW, 0).then(function (r) { items = r.items || []; pend = pend.filter(function (p) { return !items.some(function (x) { return x.d && x.d.id === p.d.id; }); }); render(true); }, function () {}); }
   function render(force) {
@@ -329,7 +345,7 @@ CS.stockPanel = function (box, host, D) {
   function ctrl() {
     var st0 = cur(), pl = csStockPlay(S, st0, host.now()), st = pl ? Object.assign({}, st0, { i: pl.done ? S.steps.length - 1 : pl.k }) : st0, i = st.i, next = S.steps[i + 1], P = csStockPrices(S, i, st.out).p, P0 = csStockPrices(S, i - 1, st.out).p, can = csStockCanOrder(S, st), A = allocs();
     var c = h('div', { class: 'card cs-card' });
-    c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, CS.it(host, 'mic', '股市主控')), h('span', { class: 'cs-phase ' + (i >= 0 ? 'open' : '') }, i < 0 ? '還沒開盤' : (S.steps[i].kind === 'final' ? '已收盤' : '開盤中'))));
+    c.appendChild(h('div', { class: 'cs-hd' }, h('div', { class: 'cs-t' }, CS.it(host, 'mic', '股市主控')), h('span', { class: 'cs-phase ' + (i >= 0 ? 'open' : '') }, i < 0 ? '還沒開盤' : ((S.steps[i] || {}).kind === 'final' ? '已收盤' : '開盤中'))));
     if (i >= 0 && st.t0) {
       var nm = next ? csStockMin(next.at) : null;
       c.appendChild(h('div', { class: 'small' }, '開盤時間 ' + csHm(st.t0) + (next && nm !== null ? '・下一步「' + next.title + '」預定 ' + csHm(st.t0 + nm * 60000) : '')));
@@ -338,7 +354,7 @@ CS.stockPanel = function (box, host, D) {
     c.appendChild(h('div', { class: 'cs-stk-steps', style: { '--n': S.steps.length } }, S.steps.map(function (s2) { return h('div', { class: 'cs-stk-st' + (s2.i < i ? ' done' : '') + (s2.i === i ? ' cur' : '') }, h('i'), h('b', null, s2.at), h('span', null, s2.title)); })));
     var done = csSquadList(D).filter(function (n) { return (A[String(n)] || []).length; }).length;
     c.appendChild(h('div', { class: 'small' + (done < D.squads && i < 0 ? ' cs-err' : '') }, '已配股 ' + done + ' / ' + D.squads + ' 隊' + (done < D.squads ? '（沒配股的隊市值維持 ' + csMoney(S.cap) + '）' : '')));
-    var row = h('div', { class: 'cs-row wrap' }), mins = Math.round(S.replay / 6) / 10;
+    var row = h('div', { class: 'cs-row wrap' }), mins = Math.round(csStockPlan(S).real / 6000) / 10;
     if (pl) {
       c.appendChild(h('div', { class: 'cs-runbox' }, h('b', null, pl.pre ? '倒數中，' + csHm(st0.run) + ' 開盤' : pl.done ? '已經跑完（收盤）' : '播放中：' + S.steps[pl.k].at + ' ' + S.steps[pl.k].title),
         h('div', { class: 'small muted' }, '開始 ' + csHm(st0.run) + '・預計 ' + csHm(st0.run + pl.total) + ' 收盤（約 ' + mins + ' 分鐘）。下面的台詞會跟著投影換。')));
@@ -389,7 +405,7 @@ CS.stockPanel = function (box, host, D) {
     var ids = Object.keys(S.rumors).filter(function (rid) { return S.steps.some(function (s) { return s.settle.indexOf(rid) >= 0; }); });
     var redraw = function (rid) { [].forEach.call(rows[rid].children, function (x, k) { x.classList.toggle('on', pick[rid] === k); }); };
     var rnd = function (rid) { var a = new Uint32Array(1); crypto.getRandomValues(a); pick[rid] = a[0] % S.rumors[rid].outcomes.length; redraw(rid); };
-    b.appendChild(h('p', null, '倒數 10 秒後，投影從開盤一路跑到收盤（約 ' + Math.round(S.replay / 6) / 10 + ' 分鐘），配股同時截止。先決定每則傳聞的結果：'));
+    b.appendChild(h('p', null, '倒數 10 秒後，投影從開盤一路跑到收盤（約 ' + Math.round(csStockPlan(S).real / 6000) / 10 + ' 分鐘），配股同時截止。先決定每則傳聞的結果：'));
     b.appendChild(h('button', { type: 'button', class: 'btn sm', onclick: function () { ids.forEach(rnd); host.fx.sound('drum'); } }, CS.it(host, 'dice', '全部隨機')));
     ids.forEach(function (rid) {
       var r = S.rumors[rid], row = h('div', { class: 'cs-marks' }); rows[rid] = row;
@@ -563,7 +579,7 @@ CS.stockShow = function (el, host, D) {
   var st = { i: -1 }, target = -1, prices = [], lastSig = '', newsAt = null, yLo = 0, yHi = 0, bak = null;
   var liveN = null, live = null, liveV = {}, hist = {}, stepTrail = {};
   var lastBeat = null, samples = [], runKey = '', brkAt = null, endShown = false, cdShown = null, Sv = S;
-  function cur0() { return csStockBak([{ c: 'w', d: { st: stage.get() } }], bak) || { i: -1 }; }
+  function cur0() { return csStockSt(csStockBak([{ c: 'w', d: { st: stage.get() } }], bak)); }
   function runOf(s) { return replay && s.i >= 0 ? openAt + 3000 : s.run || 0; }
   function rebuild() {
     var s = cur0(); st = s; target = s.i >= 0 ? s.i : -1;
@@ -681,7 +697,7 @@ CS.stockShow = function (el, host, D) {
   }
   /* ---- 一次跑完 ---- */
   function drawRun(run) {
-    var now = host.now(), plan = csStockPlan(Sv), e = now - run, N = Sv.steps.length, total = plan.total;
+    var now = host.now(), plan = csStockPlan(Sv), er = now - run, e = plan.tau(er), N = Sv.steps.length, total = plan.total;
     if (!N) return;
     // 倒數
     if (e < 0) {
@@ -694,7 +710,7 @@ CS.stockShow = function (el, host, D) {
     if (cdShown !== null) { cdShown = null; if (over.classList.contains('cd')) { over.className = 'cs-sx-over'; clear(over); } if (e < 3000) sfx.play('open'); }
     var n = Math.min(Math.floor(e / CS_STOCK_TICK), Math.floor(total / CS_STOCK_TICK)), sm = sample(n, plan, run), k = sm.k, seg = plan.segs[k], done = e >= total && Sv.steps[N - 1].kind === 'final';
     // 插播（剛進這一步 6 秒內才播，晚打開的不補播）
-    if (brkAt !== k) { var fresh = e - seg.t0 < 6000; brkAt = k; if (fresh) breaking(k); setNews(k, fresh); }
+    if (brkAt !== k) { var fresh = er - seg.r0 < 6000; brkAt = k; if (fresh) breaking(k); setNews(k, fresh); }
     // 收盤揭曉
     if (done && !endShown) {
       endShown = true; if (e - total < 15000) sfx.play('close');
@@ -709,7 +725,7 @@ CS.stockShow = function (el, host, D) {
     // 模擬時鐘：這一步的時間 → 下一步的時間
     var m0 = csStockMin(Sv.steps[k].at) || 0, m1 = Sv.steps[k + 1] ? csStockMin(Sv.steps[k + 1].at) : m0, fr = Math.min(1, (e - seg.t0) / seg.dur), mm = done ? m0 : m0 + (m1 - m0) * fr;
     var clock = ('0' + Math.floor(mm / 60)).slice(-2) + ':' + ('0' + Math.floor(mm % 60)).slice(-2);
-    var nx = Sv.steps[k + 1], lft = nx ? Math.max(0, Math.ceil((run + plan.segs[k + 1].t0 - now) / 1000)) : 0;
+    var nx = Sv.steps[k + 1], lft = nx ? Math.max(0, Math.ceil((run + plan.segs[k + 1].r0 - now) / 1000)) : 0;
     setHead({ pill: done ? 'end' : 'on', text: done ? '已收盤' : '開盤中', clock: clock, k: k, frac: done ? 1 : fr, next: nx && !done ? nx.title : '', left: nx && !done ? lft + ' 秒' : '', soon: nx && !done && lft <= 5 });
     // 每一格（1.2 秒）：背景節奏、股價跳動聲、下一個消息前 5 秒心跳
     if (n !== lastBeat && !done) {
