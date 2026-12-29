@@ -336,3 +336,8 @@ body.bl-locked .game-top, body.bl-locked .game-bar, body.bl-locked header { disp
 .bl-acells b { width: 38px; height: 46px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(158, 216, 255, .35); border-radius: 8px; font-size: 22px; letter-spacing: 0; }
 .bl-acells b.on { border-color: rgba(158, 216, 255, .8); }
 .bl-acells b.given { background: rgba(158, 216, 255, .15); border-style: dashed; }
+/* 清醒碼：畫面按鈕鍵盤（A–Z＋退格／清除／送出） */
+.bl-apad { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+.bl-apad .bl-key { height: 46px; font-size: 18px; border-radius: 9px; padding: 0; }
+.bl-apad .bl-key.fn { font-size: 13px; }
+.bl-apad .bl-key.ok { grid-column: 1 / -1; background: rgba(74,168,255,.35); color: #fff; }
