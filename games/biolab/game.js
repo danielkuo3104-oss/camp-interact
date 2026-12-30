@@ -58,8 +58,9 @@ function blSfx(kind, skin, idx) {
     else if (kind === 'bad') { tone(gate ? 110 : 330, 0, 0.18, 'square', 0.12); tone(gate ? 104 : 311, 0.2, 0.3, 'square', 0.12); }
     else if (kind === 'guard') { noise(0, 0.22, 0.3, 300); tone(60 + Math.random() * 40, 0, 0.2, 'sawtooth', 0.12, 40); tone(1800 + Math.random() * 1500, 0.04, 0.05, 'square', 0.05); }
     else if (kind === 'open') {
-      if (gate) { tone(70, 0, 0.5, 'sawtooth', 0.12, 45); noise(0.05, 0.6, 0.18, 200); [392, 523, 784].forEach(function (f, i) { tone(f, 0.45 + i * 0.12, 0.3, 'triangle', 0.14); }); }
-      else { noise(0, 0.04, 0.2, 2000); [784, 988, 1319].forEach(function (f, i) { tone(f, 0.05 + i * 0.09, 0.22, 'sine', 0.15); }); }
+      // 解鎖：先一聲「喀」（門閂彈開），再一段上升的提示音、最後長音停住，讓旁邊的人也聽得到
+      if (gate) { noise(0, 0.12, 0.4, 250); tone(70, 0, 0.6, 'sawtooth', 0.16, 45); noise(0.08, 0.7, 0.22, 200); [392, 523, 659, 784].forEach(function (f, i) { tone(f, 0.55 + i * 0.13, 0.35, 'triangle', 0.2); }); [523, 659, 784].forEach(function (f) { tone(f, 1.1, 1.0, 'triangle', 0.13); }); }
+      else { noise(0, 0.07, 0.4, 400); tone(160, 0, 0.12, 'square', 0.12, 70); [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.12 + i * 0.1, 0.3, 'sine', 0.24); }); [988, 1319].forEach(function (f) { tone(f, 0.55, 0.9, 'sine', 0.14); }); }
     }
   } catch (e) {}
 }
@@ -129,6 +130,27 @@ function blExpired(host, D, t) {
   var lim = Date.UTC(y + Math.floor(mm / 12), mm % 12, +m[3]) - 8 * 3600000;
   return blToday(host, D) > lim;
 }
+/** 密碼冷卻：連錯 3 次要等 30 秒（存在手機上，重新整理也算） */
+function blCool(host, key, n, sec) {
+  n = n || 3; sec = sec || 30;
+  var o = host.load(key, null) || { f: 0, until: 0 };
+  return {
+    left: function () { return Math.max(0, Math.ceil((o.until - Date.now()) / 1000)); },
+    fail: function () { o.f++; if (o.f >= n) { o.f = 0; o.until = Date.now() + sec * 1000; } host.save(key, o); },
+    ok: function () { o = { f: 0, until: 0 }; host.save(key, o); }
+  };
+}
+/** 電子鎖四角暗號：「左下,左下,右上,右下,左上」→ ['BL','BL','TR','BR','TL']；留空＝不用 */
+function blCornerSeq(D) {
+  var map = { '左上': 'TL', '右上': 'TR', '左下': 'BL', '右下': 'BR', TL: 'TL', TR: 'TR', BL: 'BL', BR: 'BR' };
+  var out = String(D.cornerSeq == null ? '' : D.cornerSeq).split(/[,，、\s>→-]+/).map(function (x) { return map[x.trim().toUpperCase()] || map[x.trim()] || ''; }).filter(Boolean);
+  return out.length >= 3 ? out : [];
+}
+/** 現在（at）輸入清醒碼要不要再答驗證題：開始後 awakenVerifyMin 分鐘內、而且有設驗證題答案 */
+function blAwakenNeedQ(D, start, at) {
+  var m = Number(D.awakenVerifyMin) || 0;
+  return !!(String(D.awakenQA || '').trim() && m > 0 && start && at < start + m * 60000);
+}
 /** 清醒碼先顯示的位置（awakenShow：「3」或「1,3」，從 1 算）→ { 索引: 1 } */
 function blAwakenShow(D, n) {
   var o = {}; String(D.awakenShow == null ? '' : D.awakenShow).split(/[,，、\s]+/).forEach(function (x) { var i = Math.round(Number(x)) - 1; if (x !== '' && i >= 0 && i < n) o[i] = 1; });
@@ -141,11 +163,12 @@ function blInfected(host, D) {
   var ws = {}; blValid(host, D).forEach(function (t) { if (t.wave) ws[t.wave] = 1; });
   return D.patients.filter(function (p) { return ws[p.wave]; });
 }
-/** 大門密碼：四種特有波的希臘字母，依波峰數由多到少 */
+/** 大門密碼：感染者（帶四種特有波的病患）依病歷編號由小到大（0 最前面），取各自的波形代號 */
 function blDoor(host, D) {
-  return blValid(host, D).filter(function (t) { return t.wave && D.waveBy[t.wave]; })
-    .sort(function (a, b) { return (D.waveBy[b.wave].n || 0) - (D.waveBy[a.wave].n || 0); })
-    .map(function (t) { return t.wave; }).join('');
+  var seen = {};
+  return blInfected(host, D).filter(function (p) { return p.wave && D.waveBy[p.wave]; })
+    .sort(function (a, b) { return (Number(a.no) || 0) - (Number(b.no) || 0); })
+    .map(function (p) { return p.wave; }).filter(function (g) { if (seen[g]) return false; seen[g] = 1; return true; }).join('');
 }
 function blLockCode(host, D, l) { return String(l.code) === 'auto' ? blDoor(host, D) : String(l.code || ''); }
 /** Big5 解碼器：目標字給真的代碼，其他字給不相干、看起來壞掉的亂碼（同一個字每次一樣） */
@@ -209,7 +232,11 @@ function blState(host, D, items) {
     if (!st.start && d.ev !== 'tick' && d.ev !== 'grant') st.start = at;
     if (d.ev === 'dec') { var r = blDecode(D, String(d.c || '').slice(0, 1)); if (r.ok && !st.dec[d.c]) st.dec[d.c] = at; }
     else if (d.ev === 'scan') { if (D.tubeBy[d.tube] && !st.scans[d.tube]) st.scans[d.tube] = at; }
-    else if (d.ev === 'awake') { if (!st.awake && blNorm(d.code) === blNorm(D.awaken)) st.awake = at; }
+    else if (d.ev === 'awake') {
+      // 第一階段（開始後 awakenVerifyMin 分鐘內）：清醒碼之外還要答對驗證題（題目還沒設答案就不用）
+      var needQ = blAwakenNeedQ(D, st.start, at);
+      if (!st.awake && blNorm(d.code) === blNorm(D.awaken) && (!needQ || blNorm(d.ans) === blNorm(D.awakenQA))) st.awake = at;
+    }
     else if (d.ev === 'spec') { if (blArr(d.tubes).slice().sort().join(',') === valid && blArr(d.tubes).length) { if (!st.spec) st.spec = { at: at, order: blArr(d.tubes) }; } else st.specFail++; }
     else if (d.ev === 'iso') { if (blArr(d.names).slice().sort().join('|') === inf) { if (!st.iso) st.iso = at; } else st.isoFail++; }
     else if (d.ev === 'req') { if (d.rid && !st.reqs.some(function (r) { return r.rid === d.rid; })) st.reqs.push({ rid: String(d.rid), at: at }); }
@@ -232,7 +259,15 @@ function blState(host, D, items) {
   st.helps = st.reqs.filter(function (r) { return st.answers[r.rid]; }).map(function (r) { return st.answers[r.rid]; });
   st.pending = st.reqs.filter(function (r) { return !st.answers[r.rid] && !st.declined[r.rid]; });
   var used = st.reqs.filter(function (r) { return !st.declined[r.rid]; }).length;
-  st.helpLeft = Math.max(0, D.helpMax + st.grants - used);
+  // 第三階段：開始後 awakenAutoMin 分鐘還沒清醒 → 系統自動清醒，扣一次求救；沒次數可扣就記「AI 多用一次」
+  var autoMin = Number(D.awakenAutoMin) || 0;
+  if (st.start && !st.awake && autoMin > 0) {
+    var autoAt = st.start + autoMin * 60000;
+    if ((st.escaped || host.now()) >= autoAt) { st.awake = autoAt; st.awakeAuto = 1; }
+  }
+  var avail = D.helpMax + st.grants - used - (st.awakeAuto ? 1 : 0);
+  st.aiExtra = avail < 0 ? 1 : 0;
+  st.helpLeft = Math.max(0, avail);
   return st;
 }
 var BL_CHAIN = [1, 2, 3, 4, 6, 7, 8], BL_DETECT = { 2: 1, 3: 1, 6: 1, 8: 1 };
@@ -253,14 +288,26 @@ function blAuto(D, st) {
 }
 function blStepName(D, n) { var s = D.steps.filter(function (x) { return Number(x.n) === n; })[0]; return s ? s.name : '第 ' + n + ' 題'; }
 function blTeamCh(host, sq) { return host.ch('sq' + sq + '-biolab'); }
-/** 讀小隊頻道＋還在排隊的自己送出（斷網時也算數） */
+/**
+ * 讀小隊頻道＋還在排隊的自己送出（斷網時也算數）。
+ * 網路慢時不重疊：上一次還沒回來就共用同一次（計時器不會越疊越多，送出不用排在一長串讀取後面）。
+ * 只拿新的：記住讀過的，之後只要最近 1 分鐘以後的（伺服器收到時間），每 2 分鐘整串重讀一次對帳。
+ */
+var BL_FEED_ = {};
 function blLoad(host, D, sq) {
-  var ch = blTeamCh(host, sq);
-  return host.inbox(ch, 0).then(function (r) {
-    var items = (r.items || []).slice();
+  var ch = blTeamCh(host, sq), f = BL_FEED_[ch] || (BL_FEED_[ch] = { srv: [], seen: {}, maxT: 0, full: 0, run: null });
+  if (f.run) return f.run;
+  var now = Date.now(), full = !f.maxT || now - f.full > 120000;
+  f.run = host.inbox(ch, full ? 0 : f.maxT - 60000).then(function (r) {
+    f.run = null;
+    var got = (r && r.items) || [];
+    if (full) { f.srv = []; f.seen = {}; f.full = now; }
+    got.forEach(function (x) { var k = x.c + '|' + x.id; if (f.seen[k]) return; f.seen[k] = 1; f.srv.push(x); if (Number(x.t) > f.maxT) f.maxT = Number(x.t); });
+    var items = f.srv.slice();
     (host.queued(ch) || []).forEach(function (d) { items.push({ t: Number(d.at) || host.now(), d: d, c: host.mode === 'master' ? 'w' : 's', local: host.mode === 'master' }); });
     return items;
-  });
+  }, function (e) { f.run = null; throw e; });
+  return f.run;
 }
 
 /* ---------------- 學員：實驗室管理系統 ---------------- */
@@ -290,11 +337,11 @@ function blPlayer(el, host, D) {
     integ.style.display = st.start ? '' : 'none';
   }
 
-  function push(d) {
+  function push(d, soon) {
     d.at = host.now();
     items.push({ t: d.at, d: d, c: 's' }); host.save(K('items'), items.slice(-300));
     st = blState(host, D, items);
-    host.submit(ch, d).catch(function () {});
+    host.submit(ch, d).then(function () { if (soon) refresh(); }, function () {});   // 求救送到了就馬上讀一次
   }
   function bad(t, node) { host.toast(t, true); host.fx.shake(node || root); host.fx.buzz([50, 40, 50]); if (host.fx.sound) host.fx.sound('bad'); }
   function good(node) { host.fx.flash('#9ed8ff'); host.fx.buzz(60); if (host.fx.sound) host.fx.sound('ok'); if (node) host.fx.pop(node); }
@@ -437,9 +484,10 @@ function blPlayer(el, host, D) {
   }
 
   /* 系統維護：清醒碼 */
+  var cool = blCool(host, K('cool-awake'));
   function pAwake(box) {
     box.appendChild(h('div', { class: 'bl-pt' }, '系統維護'));
-    if (st.awake) { box.appendChild(h('div', { class: 'bl-big ok' }, '系統已清醒')); box.appendChild(h('div', { class: 'bl-note' }, '門禁保護鎖定已解除，' + blHm(st.awake) + ' 完成。')); return; }
+    if (st.awake) { box.appendChild(h('div', { class: 'bl-big ok' }, '系統已清醒')); box.appendChild(h('div', { class: 'bl-note' }, st.awakeAuto ? (D.aiName || 'AI 母體') + '在 ' + blHm(st.awake) + ' 強制喚醒系統，用掉一次求救' + (st.aiExtra ? '（次數已用完，記為多用一次）' : '') + '。' : '門禁保護鎖定已解除，' + blHm(st.awake) + ' 完成。')); return; }
     box.appendChild(h('div', { class: 'bl-big warn' }, '保護鎖定中'));
     box.appendChild(h('div', { class: 'bl-note' }, '系統處於保護狀態，所有門禁無法操作。請輸入系統清醒碼。'));
     // 清醒碼一格一個字；awakenShow 指定的字（例如第二個 A）一開始就顯示，玩家只輸入其他字
@@ -473,11 +521,32 @@ function blPlayer(el, host, D) {
       for (var i = 0; i < code.length; i++) { var c = given[i] ? code[i] : v[j++]; cells.appendChild(h('b', { class: given[i] ? 'given' : c ? 'on' : '' }, c || '')); }
     }
     function go() {
+      if (cool.left()) return bad('嘗試太多次，請等 ' + cool.left() + ' 秒', cells);
       if (!val) return bad('請先按字輸入清醒碼', pad);
       var v = full();
-      if (Array.from(val).length < need || v !== code.join('')) { val = ''; draw(); return bad('清醒碼錯誤', cells); }
+      if (Array.from(val).length < need || v !== code.join('')) { val = ''; draw(); cool.fail(); return bad(cool.left() ? '清醒碼錯誤，請等 ' + cool.left() + ' 秒再試' : '清醒碼錯誤', cells); }
+      cool.ok();
+      if (blAwakenNeedQ(D, st.start, host.now())) return verify(v);
       push({ ev: 'awake', code: v });
       host.fx.banner('系統已清醒'); good(); show('awake');
+    }
+    /** 第一階段：清醒碼對了，還要答驗證題（題目、答案在活動設定） */
+    function verify(v) {
+      blClear(box);
+      box.appendChild(h('div', { class: 'bl-pt' }, '系統維護'));
+      box.appendChild(h('div', { class: 'bl-big warn' }, '身分驗證'));
+      box.appendChild(h('div', { class: 'bl-note' }, '清醒碼正確。系統還需要確認你們真的完成了檢體排序。'));
+      box.appendChild(h('div', { class: 'bl-vq' }, D.awakenQ || '（驗證題目待定）'));
+      var ai = h('input', { class: 'input bl-in', placeholder: '輸入答案', autocomplete: 'off' });
+      var send = function () {
+        if (cool.left()) return bad('嘗試太多次，請等 ' + cool.left() + ' 秒', box);
+        if (!blNorm(ai.value)) return bad('請輸入答案', ai);
+        if (blNorm(ai.value) !== blNorm(D.awakenQA)) { cool.fail(); ai.value = ''; return bad(cool.left() ? '答案錯誤，請等 ' + cool.left() + ' 秒再試' : '答案錯誤', ai); }
+        cool.ok(); push({ ev: 'awake', code: v, ans: blNorm(ai.value) });
+        host.fx.banner('系統已清醒'); good(); show('awake');
+      };
+      ai.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
+      box.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, ai, h('button', { class: 'btn primary', onclick: send }, '送出')));
     }
   }
 
@@ -578,7 +647,7 @@ function blPlayer(el, host, D) {
       var btn = h('button', { class: 'btn primary bl-wide', onclick: function () {
         if (!st.helpLeft) return bad('求救次數已用完');
         btn.disabled = true;
-        push({ ev: 'req', rid: host.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) });
+        push({ ev: 'req', rid: host.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) }, true);
         host.fx.buzz(60); show('help');
       } }, '呼叫 ' + (D.aiName || 'AI 母體'));
       btn.disabled = !st.helpLeft || !!st.escaped;
@@ -596,7 +665,8 @@ function blPlayer(el, host, D) {
     ended = true;
     var left = st.start ? st.start + D.minutes * 60000 - st.escaped : 0;
     body.appendChild(h('div', { class: 'bl-end' }, blCore(140, 'end'), h('div', { class: 'bl-big ok' }, '封鎖解除'), h('div', null, '出口已開啟。感染者已管制，研究站恢復安全。'),
-      h('div', { class: 'bl-endt' }, blHm(st.escaped) + ' 逃出' + (st.start ? (left >= 0 ? '，剩 ' + blClock(left) : '，超時 ' + blClock(-left).slice(1)) : ''))));
+      h('div', { class: 'bl-endt' }, blHm(st.escaped) + ' 逃出' + (st.start ? (left >= 0 ? '，剩 ' + blClock(left) : '，超時 ' + blClock(-left).slice(1)) : '')),
+      st.aiExtra ? h('div', { class: 'bl-note' }, '註記：系統自動清醒時求救次數已用完，AI 多協助了一次。') : null));
   }
 
   function tick() {
@@ -613,11 +683,19 @@ function blPlayer(el, host, D) {
       var seen = {}; srv.forEach(function (x) { if (x.d) seen[x.d.at + '|' + x.d.ev] = 1; });
       var mine = items.filter(function (x) { return x.d && !seen[x.d.at + '|' + x.d.ev] && host.now() - x.t < 10 * 60000; });
       var before = JSON.stringify([st.awake, !!st.spec, st.iso, st.escaped, Object.keys(st.dec).length > 0, st.helpLeft, st.pending.length]), nHelp = st.helps.length;
+      var locks0 = Object.keys(st.locks), awake0 = st.awake;
       items = srv.concat(mine); host.save(K('items'), items.slice(-300));
       st = blState(host, D, items);
       // 關主重設了：回到開機畫面，按「進入系統」重新計時
       if (st.resetAt && !st.start && Number(host.load(K('booted'), 0)) < st.resetAt && !booting) { ended = false; host.save(K('booted'), 0); host.save(K('dechist'), []); boot(); return; }
       if (booting) return;   // 開機畫面還沒按「進入系統」：先不跳頁
+      if (!awake0 && st.awakeAuto) { host.fx.banner((D.aiName || 'AI 母體') + '強制喚醒系統'); host.fx.buzz([120, 60, 120]); if (host.fx.sound) host.fx.sound('ok'); }
+      // 電子鎖剛被打開（大門另外有結束畫面）：隊員手機也響一聲、跳提示
+      D.locks.forEach(function (l) {
+        if (!st.locks[l.id] || locks0.indexOf(l.id) >= 0 || st.escaped) return;
+        host.fx.banner(l.name + '已解鎖'); host.fx.buzz([120, 60, 200]);
+        blSfx('open', l.skin || (String(l.code) === 'auto' || l.type === 'greek' ? 'gate' : 'cabinet'));
+      });
       var after = JSON.stringify([st.awake, !!st.spec, st.iso, st.escaped, Object.keys(st.dec).length > 0, st.helpLeft, st.pending.length]);
       if (st.helps.length > nHelp) { host.fx.banner('收到 ' + (D.aiName || 'AI 母體') + ' 的線索'); host.fx.buzz([80, 60, 80]); if (host.fx.sound) host.fx.sound('ok'); if (page !== 'help') { show('help'); return; } }
       if (st.escaped && !ended) { host.fx.confetti({ colors: ['#9ed8ff', '#ffffff', '#4aa8ff'] }); show('home'); return; }
@@ -648,7 +726,7 @@ function blMaster(el, host, D) {
     h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '10px' } }, startBtn,
       h('button', { class: 'btn sm', onclick: function () { send({ ev: 'grant' }, '多給一次求救'); } }, '多給一次求救'),
       h('button', { class: 'btn sm danger', onclick: reset }, '重設這一隊'))));
-  var rf = h('button', { class: 'btn sm', onclick: function () { rf.disabled = true; load().then(function () { rf.disabled = false; }); } }, '重新整理');
+  var rf = h('button', { class: 'btn sm', onclick: function () { rf.disabled = true; load(true).then(function () { rf.disabled = false; }); } }, '重新整理');
   el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('div', { class: 'bl-sec' }, '各隊總覽'), rf), board));
   host.qr(h('div'), 'x', 40);
 
@@ -672,7 +750,7 @@ function blMaster(el, host, D) {
       pick.appendChild(h('button', { class: 'btn sm' + (n === sqSel ? ' on' : ''), onclick: function () { sqSel = n; host.save('sq', n); draw(); } }, '第 ' + n + ' 隊' + (s.escaped ? '（逃出）' : s.start && s.cur ? '・第 ' + s.cur + ' 題' : '')));
     })(String(i));
     var s = stOf(sqSel), now = host.now();
-    info.textContent = s.start ? '開始 ' + blHm(s.start) + '　' + (s.escaped ? blHm(s.escaped) + ' 逃出' : '剩 ' + blClock(s.start + D.minutes * 60000 - now)) + '　求救剩 ' + s.helpLeft + ' 次' : '還沒開始（玩家按「進入系統」或你按「開始計時」）';
+    info.textContent = s.start ? '開始 ' + blHm(s.start) + '　' + (s.escaped ? blHm(s.escaped) + ' 逃出' : '剩 ' + blClock(s.start + D.minutes * 60000 - now)) + '　求救剩 ' + s.helpLeft + ' 次' + (s.awakeAuto ? '　自動清醒' + (s.aiExtra ? '（AI 多用 1 次）' : '（扣 1 次求救）') : '') : '還沒開始（玩家按「進入系統」或你按「開始計時」）';
     startBtn.disabled = !!s.start;
     blClear(steps);
     for (var n = 1; n <= 8; n++) (function (k) {
@@ -746,12 +824,18 @@ function blMaster(el, host, D) {
       var s = stOf(String(n)), k = 0; for (var j = 1; j <= 8; j++) if (s.done[j]) k++;
       board.appendChild(h('div', { class: 'bl-brow' }, h('b', { class: 'bl-bsq' }, '第 ' + n + ' 隊'),
         h('span', { class: 'bl-dots' }, [1, 2, 3, 4, 5, 6, 7, 8].map(function (j) { return h('i', { class: s.done[j] ? 'on' : '' }); })),
-        h('span', { class: 'small bl-dim grow' }, s.escaped ? blHm(s.escaped) + ' 逃出' : !s.start ? '未開始' : k + '/8・' + blClock(s.start + D.minutes * 60000 - now) + (s.helps.length ? '・求救 ' + s.helps.length : '') + (s.pending.length ? '・等待提示' : ''))));
+        h('span', { class: 'small bl-dim grow' }, (s.escaped ? blHm(s.escaped) + ' 逃出' : !s.start ? '未開始' : k + '/8・' + blClock(s.start + D.minutes * 60000 - now) + (s.helps.length ? '・求救 ' + s.helps.length : '') + (s.pending.length ? '・等待提示' : '')) + (s.aiExtra ? '・AI 多用 1 次' : ''))));
     }
   }
-  function load() {
-    var jobs = [];
-    for (var i = 1; i <= nSq; i++) (function (n) { jobs.push(blLoad(host, D, n).then(function (it) { data[n] = it; }, function () {})); })(String(i));
+  // 沒在玩的隊（頻道是空的）每 4 輪才讀一次：只開 2 隊時，關主不用每 8 秒讀 8 隊
+  var cyc = 0;
+  function load(all) {
+    var jobs = []; cyc++;
+    for (var i = 1; i <= nSq; i++) (function (n) {
+      var cur = data[n] || [], idle = data[n] && !cur.some(function (x) { return !x.local; });
+      if (idle && !all && cyc % 4) return;
+      jobs.push(blLoad(host, D, n).then(function (it) { data[n] = it.concat(cur.filter(function (x) { return x.local && !it.some(function (y) { return y.d && x.d && y.d.at === x.d.at && y.d.ev === x.d.ev; }); })); }, function () {}));
+    })(String(i));
     return Promise.all(jobs).then(draw);
   }
   function answers() {
@@ -865,15 +949,32 @@ function blLock(el, host, D) {
       if (!root.classList.contains('bad') || st.locks[l.id] || b) { root.classList.remove('bad'); msg.textContent = st.locks[l.id] ? '已開鎖' : b ? '系統遭入侵・' + b : '請輸入密碼'; }
       blClear(root.querySelector('.bl-lstat')).appendChild(host.icon(st.locks[l.id] ? 'check' : b ? 'shield' : 'lock', 40));
     }
+    var cool = blCool(host, 'cool-lock-' + l.id + '-' + sqN);
     function tryOpen() {
       if (st.locks[l.id]) return;
+      if (cool.left()) { blSfx('bad', skin); host.fx.shake(root); msg.textContent = '嘗試太多次，請等 ' + cool.left() + ' 秒'; root.classList.add('bad'); val = ''; if (text) inp.value = ''; drawDisp(); return; }
       if (blocked()) { blSfx('guard', skin); host.fx.shake(root); host.fx.buzz(120); val = ''; drawDisp(); return; }
-      if (blNorm(val) !== blNorm(code)) { blSfx('bad', skin); host.fx.shake(root); host.fx.buzz([60, 40, 60]); root.classList.add('err'); setTimeout(function () { root.classList.remove('err'); }, 700); msg.textContent = '密碼錯誤'; root.classList.add('bad'); val = ''; if (text) inp.value = ''; drawDisp(); return; }
-      var d = { ev: 'lock', lock: l.id, code: blNorm(val), at: host.now() };
+      if (blNorm(val) !== blNorm(code)) { cool.fail(); if (cool.left()) { blSfx('bad', skin); host.fx.shake(root); host.fx.buzz([60, 40, 60]); msg.textContent = '密碼錯誤，請等 ' + cool.left() + ' 秒再試'; root.classList.add('bad'); val = ''; if (text) inp.value = ''; drawDisp(); return; } blSfx('bad', skin); host.fx.shake(root); host.fx.buzz([60, 40, 60]); root.classList.add('err'); setTimeout(function () { root.classList.remove('err'); }, 700); msg.textContent = '密碼錯誤'; root.classList.add('bad'); val = ''; if (text) inp.value = ''; drawDisp(); return; }
+      cool.ok(); unlock(false);
+    }
+    /** 開鎖：送到小隊頻道（斷網先排隊，連上補送）、這台馬上變成已開鎖。manual＝關主四角暗號 */
+    function unlock(manual) {
+      var d = { ev: 'lock', lock: l.id, code: blNorm(code), at: host.now() }; if (manual) d.manual = 1;
       host.submit(blTeamCh(host, sqN), d).catch(function () {});
       items.push({ t: d.at, d: d, c: 'w', local: true });
       st = blState(host, D, items); drawState(); host.fx.flash('#7fffd4'); host.fx.buzz(200); blSfx('open', skin);
     }
+    // 關主備援：畫面四個角是看不見的按鈕，照活動設定的順序（cornerSeq）敲就直接開鎖。完全在這台手機上判斷，不用連線，也不管保護鎖定
+    var seq = blCornerSeq(D), taps = [], tapT = 0;
+    document.addEventListener('pointerdown', function (e) {
+      if (!seq.length || st.locks[l.id] || !document.body.contains(root)) return;
+      var w = window.innerWidth, hh = window.innerHeight, z = Math.min(110, Math.min(w, hh) * 0.22), x = e.clientX, y = e.clientY;
+      var c = x < z && y < z ? 'TL' : x > w - z && y < z ? 'TR' : x < z && y > hh - z ? 'BL' : x > w - z && y > hh - z ? 'BR' : '';
+      if (!c) return;
+      if (Date.now() - tapT > 5000) taps = [];
+      tapT = Date.now(); taps.push(c); if (taps.length > seq.length) taps = taps.slice(-seq.length);
+      if (taps.join() === seq.join()) { taps = []; cool.ok(); unlock(true); }
+    }, true);
     var items = [];
     function load() { return blLoad(host, D, sqN).then(function (it) { var loc = items.filter(function (x) { return x.local; }); items = it.concat(loc.filter(function (x) { return !it.some(function (y) { return y.d && y.d.at === x.d.at && y.d.ev === 'lock'; }); })); st = blState(host, D, items); drawState(); }, function () {}); }
     drawDisp(); drawState();

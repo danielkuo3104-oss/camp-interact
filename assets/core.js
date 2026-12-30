@@ -27,8 +27,17 @@ var BUSY_RE_ = /系統忙碌中|too many|simultaneous|invoked too many|Service .
 var API_Q_ = { busy: 0, quiet: 0, wait: [] };
 /** 背景一直在跑的請求（遊戲同步）：不顯示右下角的轉圈 */
 var QUIET_FNS_ = { sync: 1 };
-function apiSlot_() { return new Promise(function (ok) { if (API_Q_.busy < 3) { API_Q_.busy++; netState_(); ok(); } else API_Q_.wait.push(ok); }); }
-function apiFree_() { var n = API_Q_.wait.shift(); if (n) n(); else API_Q_.busy--; netState_(); }
+/** 送出（寫入）插隊到最前面：網路慢、讀取排了一長串時，關主給的提示、玩家按的求救不用等前面的讀取跑完 */
+var PRIO_FNS_ = { gameSubmit: 1, op: 1 };
+function apiSlot_(prio) {
+  return new Promise(function (ok) {
+    if (API_Q_.busy < 3) { API_Q_.busy++; netState_(); ok(); return; }
+    var w = API_Q_.wait, i = w.length;
+    if (prio) { i = 0; while (i < w.length && w[i].p) i++; }   // 排在其他送出後面、所有讀取前面
+    w.splice(i, 0, { ok: ok, p: !!prio });
+  });
+}
+function apiFree_() { var n = API_Q_.wait.shift(); if (n) n.ok(); else API_Q_.busy--; netState_(); }
 /** 右下角的小轉圈：有請求在跑就顯示，讓人知道系統還在動 */
 function netState_() {
   var el = document.getElementById('netBusy');
@@ -41,8 +50,9 @@ function netState_() {
 /**
  * 請求最多等多久：手機換網路（Wi-Fi ↔ 行動網路）時，請求可能永遠不回來，還一直佔著同時 3 個的名額，後面全部卡住。
  * 一般讀取 60 秒、操作（op，後端有 op_id 去重，重送安全）170 秒；上傳檔案不限。超過就當作連線失敗，照常重試。
+ * 遊戲收件（gameInbox 讀、gameSubmit 送）25 秒：網路差時回應常常掉在半路，等 60 秒太久；重送安全（同一筆 id 收件只算第一筆）。
  */
-var API_TIMEOUT_ = { dflt: 60000, op: 170000, pkgUpload: 0 };
+var API_TIMEOUT_ = { dflt: 60000, op: 170000, pkgUpload: 0, gameInbox: 25000, gameSubmit: 25000 };
 function apiOnce_(url, body, ms) {
   var t0 = Date.now(), ac = ms && typeof AbortController === 'function' ? new AbortController() : null, timer = 0, late = false;
   if (ac) timer = setTimeout(function () { late = true; ac.abort(); }, ms);
@@ -83,7 +93,7 @@ function api(name) {
   }
   var quiet = !!QUIET_FNS_[name];
   function free() { if (quiet) API_Q_.quiet--; apiFree_(); }
-  return apiSlot_().then(function () { if (quiet) API_Q_.quiet++; }).then(go).then(function (j) {
+  return apiSlot_(!!PRIO_FNS_[name]).then(function () { if (quiet) API_Q_.quiet++; }).then(go).then(function (j) {
     free();
     var el = document.getElementById('netBusy'); if (el) el.querySelector('.tx').textContent = '連線中…';
     if (j.ok) return j.result;
