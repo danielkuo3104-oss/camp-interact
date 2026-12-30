@@ -238,6 +238,8 @@ function toast(msg, bad) {
   setTimeout(function () { t.remove(); }, bad ? 5200 : 2600);
 }
 function fail(e) { toast(e && e.message ? e.message : String(e), true); }
+/** 收掉畫面上的錯誤提示條（例如登入成功後，剛剛「密碼錯誤」的提示不要還留在新畫面上） */
+function toastClear() { $all('.toast-root .toast.bad').forEach(function (t) { t.remove(); }); }
 
 /**
  * 沒接住的錯誤（按鈕的程式出錯、某個 api 呼叫忘了 .catch）：以前畫面上什麼都不會發生，看起來像「按了沒反應」。
@@ -382,12 +384,13 @@ function askText(title, label, dflt, opt) {
 }
 
 /** 按鈕執行期間鎖住，錯誤顯示提示 */
-function busy(btn, fn) {
+function busy(btn, fn, errEl) {
   if (btn) { btn.disabled = true; btn.classList.add('is-busy'); }
   var p;
   try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
   var done = function () { if (btn) { btn.disabled = false; btn.classList.remove('is-busy'); } };
-  return p.then(function (v) { done(); return v; }, function (e) { done(); fail(e); throw e; });
+  // errEl：錯誤寫在欄位下方那一行就好（登入畫面），不要再跳一個提示條；同一句話出現兩次，而且提示條會留到登入以後
+  return p.then(function (v) { done(); return v; }, function (e) { done(); if (errEl) errEl.textContent = e && e.message ? e.message : String(e); else fail(e); throw e; });
 }
 
 /* ---------------- 欄位小工具 ---------------- */

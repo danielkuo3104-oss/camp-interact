@@ -208,6 +208,12 @@ html.side-student, html.side-student body { overscroll-behavior-y: contain; }
 .toast-root { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
 .toast { background: #1d2521; color: #fff; padding: 10px 18px; border-radius: var(--pill); box-shadow: var(--shadow-lg); font-size: 13.5px; max-width: 90vw; }
 .toast.bad { background: var(--bad); }
+/* 學員端下方有選單：提示條放在選單上面，不要蓋住選單 */
+body:has(.app-tabs) .toast-root { bottom: calc(80px + env(safe-area-inset-bottom)); }
+/* 前台表單必填沒填：紅框標出那一格 */
+.field.miss .input { outline: 2px solid var(--bad); outline-offset: 1px; }
+.check.miss { outline: 2px solid var(--bad); outline-offset: 4px; border-radius: 6px; }
+.err-t { color: var(--bad) !important; }
 .ev { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); margin-bottom: 8px; }
 .ev.warning { border-color: #f1c7c0; background: var(--bad-soft); }
 .ev.reminder { border-color: #f0dfbd; background: #fffaf0; }
