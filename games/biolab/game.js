@@ -288,14 +288,26 @@ function blAuto(D, st) {
 }
 function blStepName(D, n) { var s = D.steps.filter(function (x) { return Number(x.n) === n; })[0]; return s ? s.name : '第 ' + n + ' 題'; }
 function blTeamCh(host, sq) { return host.ch('sq' + sq + '-biolab'); }
-/** 讀小隊頻道＋還在排隊的自己送出（斷網時也算數） */
+/**
+ * 讀小隊頻道＋還在排隊的自己送出（斷網時也算數）。
+ * 網路慢時不重疊：上一次還沒回來就共用同一次（計時器不會越疊越多，送出不用排在一長串讀取後面）。
+ * 只拿新的：記住讀過的，之後只要最近 1 分鐘以後的（伺服器收到時間），每 2 分鐘整串重讀一次對帳。
+ */
+var BL_FEED_ = {};
 function blLoad(host, D, sq) {
-  var ch = blTeamCh(host, sq);
-  return host.inbox(ch, 0).then(function (r) {
-    var items = (r.items || []).slice();
+  var ch = blTeamCh(host, sq), f = BL_FEED_[ch] || (BL_FEED_[ch] = { srv: [], seen: {}, maxT: 0, full: 0, run: null });
+  if (f.run) return f.run;
+  var now = Date.now(), full = !f.maxT || now - f.full > 120000;
+  f.run = host.inbox(ch, full ? 0 : f.maxT - 60000).then(function (r) {
+    f.run = null;
+    var got = (r && r.items) || [];
+    if (full) { f.srv = []; f.seen = {}; f.full = now; }
+    got.forEach(function (x) { var k = x.c + '|' + x.id; if (f.seen[k]) return; f.seen[k] = 1; f.srv.push(x); if (Number(x.t) > f.maxT) f.maxT = Number(x.t); });
+    var items = f.srv.slice();
     (host.queued(ch) || []).forEach(function (d) { items.push({ t: Number(d.at) || host.now(), d: d, c: host.mode === 'master' ? 'w' : 's', local: host.mode === 'master' }); });
     return items;
-  });
+  }, function (e) { f.run = null; throw e; });
+  return f.run;
 }
 
 /* ---------------- 學員：實驗室管理系統 ---------------- */
@@ -325,11 +337,11 @@ function blPlayer(el, host, D) {
     integ.style.display = st.start ? '' : 'none';
   }
 
-  function push(d) {
+  function push(d, soon) {
     d.at = host.now();
     items.push({ t: d.at, d: d, c: 's' }); host.save(K('items'), items.slice(-300));
     st = blState(host, D, items);
-    host.submit(ch, d).catch(function () {});
+    host.submit(ch, d).then(function () { if (soon) refresh(); }, function () {});   // 求救送到了就馬上讀一次
   }
   function bad(t, node) { host.toast(t, true); host.fx.shake(node || root); host.fx.buzz([50, 40, 50]); if (host.fx.sound) host.fx.sound('bad'); }
   function good(node) { host.fx.flash('#9ed8ff'); host.fx.buzz(60); if (host.fx.sound) host.fx.sound('ok'); if (node) host.fx.pop(node); }
@@ -635,7 +647,7 @@ function blPlayer(el, host, D) {
       var btn = h('button', { class: 'btn primary bl-wide', onclick: function () {
         if (!st.helpLeft) return bad('求救次數已用完');
         btn.disabled = true;
-        push({ ev: 'req', rid: host.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) });
+        push({ ev: 'req', rid: host.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) }, true);
         host.fx.buzz(60); show('help');
       } }, '呼叫 ' + (D.aiName || 'AI 母體'));
       btn.disabled = !st.helpLeft || !!st.escaped;
@@ -714,7 +726,7 @@ function blMaster(el, host, D) {
     h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '10px' } }, startBtn,
       h('button', { class: 'btn sm', onclick: function () { send({ ev: 'grant' }, '多給一次求救'); } }, '多給一次求救'),
       h('button', { class: 'btn sm danger', onclick: reset }, '重設這一隊'))));
-  var rf = h('button', { class: 'btn sm', onclick: function () { rf.disabled = true; load().then(function () { rf.disabled = false; }); } }, '重新整理');
+  var rf = h('button', { class: 'btn sm', onclick: function () { rf.disabled = true; load(true).then(function () { rf.disabled = false; }); } }, '重新整理');
   el.appendChild(h('div', { class: 'card bl-m' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('div', { class: 'bl-sec' }, '各隊總覽'), rf), board));
   host.qr(h('div'), 'x', 40);
 
@@ -815,9 +827,15 @@ function blMaster(el, host, D) {
         h('span', { class: 'small bl-dim grow' }, (s.escaped ? blHm(s.escaped) + ' 逃出' : !s.start ? '未開始' : k + '/8・' + blClock(s.start + D.minutes * 60000 - now) + (s.helps.length ? '・求救 ' + s.helps.length : '') + (s.pending.length ? '・等待提示' : '')) + (s.aiExtra ? '・AI 多用 1 次' : ''))));
     }
   }
-  function load() {
-    var jobs = [];
-    for (var i = 1; i <= nSq; i++) (function (n) { jobs.push(blLoad(host, D, n).then(function (it) { data[n] = it; }, function () {})); })(String(i));
+  // 沒在玩的隊（頻道是空的）每 4 輪才讀一次：只開 2 隊時，關主不用每 8 秒讀 8 隊
+  var cyc = 0;
+  function load(all) {
+    var jobs = []; cyc++;
+    for (var i = 1; i <= nSq; i++) (function (n) {
+      var cur = data[n] || [], idle = data[n] && !cur.some(function (x) { return !x.local; });
+      if (idle && !all && cyc % 4) return;
+      jobs.push(blLoad(host, D, n).then(function (it) { data[n] = it.concat(cur.filter(function (x) { return x.local && !it.some(function (y) { return y.d && x.d && y.d.at === x.d.at && y.d.ev === x.d.ev; }); })); }, function () {}));
+    })(String(i));
     return Promise.all(jobs).then(draw);
   }
   function answers() {
