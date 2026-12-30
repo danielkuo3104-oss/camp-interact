@@ -85,7 +85,7 @@
         try { sessionStorage.removeItem(VK); } catch (e) {}
         boot();
       }, function (e) {
-        msgScreen('無法進入', e.message, store(TK) ? h('button', { class: 'btn primary', onclick: boot }, '用上次的登入繼續') : null);
+        msgScreen('無法進入', e.message, h('div', { class: 'col' }, store(TK) ? h('button', { class: 'btn primary', onclick: boot }, '用上次的登入繼續') : null, netHelp()));
       });
       return;
     }
@@ -130,7 +130,7 @@
     [name, idk].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !imeBusy(e)) go(); }); });
     screen(h('div', { class: 'login-wrap' }, h('div', { class: 'card login-card col' },
       h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, '營'), '學員端'), title,
-      field('姓名', name), field('身分證字號', idk), err, btn, note, installTip())));
+      field('姓名', name), field('身分證字號', idk), err, btn, note, installTip(), netHelp())));
   }
 
   /** 假登出中按登入：先問一次姓名欄是不是解謎的暗號（Puzzle.code，後端判斷）。是就打開工業；不是就鎖住登入（還沒真的登出，Daniel 11/30）
@@ -234,7 +234,7 @@
     [name, deptTx, pass].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !imeBusy(e)) go(); }); });
     screen(h('div', { class: 'login-wrap' }, h('div', { class: 'card login-card col' },
       h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, '營'), '工作人員端'), title,
-      field('姓名', name), deptF, passF, err, btn, installTip())));
+      field('姓名', name), deptF, passF, err, btn, installTip(), netHelp())));
   }
 
   /* ---------- 加到主畫面（安裝成 App） ---------- */
@@ -337,7 +337,7 @@
         if (S.offline && S.boot) { if (was !== why) render(); return; }   // 已經在顯示上次的內容了，不要重畫（不會跳回首頁）；只換提示文字
         S.offline = true; show(cached); return;
       }
-      msgScreen('無法載入', e.message, h('button', { class: 'btn primary', onclick: boot }, '重試'));
+      msgScreen('無法載入', e.message, h('div', { class: 'col' }, h('button', { class: 'btn primary', onclick: boot }, '重試'), netHelp()));
     });
   }
 

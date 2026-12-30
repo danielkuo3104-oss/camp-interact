@@ -647,6 +647,23 @@ function icon(name, size) {
 }
 /** 線條圖示＋文字（管理端、關主端的標題與按鈕用）：iconText('flask', '測試中') */
 function iconText(name) { return h.apply(null, ['span', { class: 'ic-t' }, icon(name, 16)].concat([].slice.call(arguments, 1))); }
+/** 登入畫面的「連不上、登入不了？」：內容全部寫在這裡（core.js 有離線快取），沒網路也點得開（Daniel 12/30）
+ *  常見原因：系上／學校 Wi-Fi 要先登入（顯示已連線但沒網路，手機也不會自動改用行動數據）、網路擋 Google 網址 */
+function netHelp() {
+  var state = h('p', { class: 'net-state' });
+  var upd = function () { state.textContent = navigator.onLine === false ? '這支手機現在沒有連上網路。' : ''; state.classList.toggle('hidden', navigator.onLine !== false); };
+  upd(); window.addEventListener('online', upd); window.addEventListener('offline', upd);
+  var item = function (t, d) { return h('li', null, h('b', null, t), h('span', null, d)); };
+  return h('details', { class: 'net-help' },
+    h('summary', null, '連不上、登入不了？'),
+    h('div', { class: 'net-help-body' }, state,
+      h('ol', null,
+        item('先確認有網路', '打開其他網站（例如 Google 搜尋）看看能不能開。'),
+        item('連了學校或系上的 Wi-Fi', '這種 Wi-Fi 常常要先登入：手機顯示已連線，其實還沒有網路，也不會自動改用行動數據。請先打開瀏覽器完成 Wi-Fi 的登入頁；或到手機設定把 Wi-Fi 關掉，只用行動數據再試一次。'),
+        item('其他網站能開，這裡還是不行', '有些網路會擋本系統用到的 Google 網址。一樣先關掉 Wi-Fi、改用行動數據試試。'),
+        item('在 LINE、Facebook 裡打開的', '點右上角（或右下角）的選單，改用 Safari 或 Chrome 開啟。'),
+        item('還是不行', '重新整理這一頁；仍然不行請找隊輔或工作人員協助。'))));
+}
 /** 圖示挑選按鈕：按下去跳出所有線條圖示的格子。回傳的按鈕有 .value，選了會觸發 change 事件 */
 function iconPick(value, attrs) {
   attrs = Object.assign({}, attrs || {}); var none = !!attrs.none; delete attrs.none;
