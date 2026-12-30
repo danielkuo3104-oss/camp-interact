@@ -1572,7 +1572,7 @@ var PkgAdmin = (function () {
     activities: function (box, D) {
       // 一覽表：學員端公開用開關，改好一次儲存；「手動公開」的活動開關就是公開／收回
       var tsLocal = function (iso) { if (!iso) return ''; var t = taipei(new Date(iso)); return t.ymd + 'T' + t.hm; };
-      box.appendChild(h('div', { class: 'hint', style: { marginBottom: '8px' } }, '開關打開＝學員現在看得到。想到某個時間自動公開：開關關著、填「自動公開時間」。全部改好按一次「儲存變更」。這份清單和「人員與分隊 → 股別與活動」同一份；活動卡片頁在編輯器裡把頁面連到活動，活動還沒公開時學員端看不到那一頁。'));
+      box.appendChild(h('div', { class: 'hint', style: { marginBottom: '8px' } }, '「學員看得到」打開＝學員現在看得到；「工作人員看得到」關掉＝工作人員端的活動列表、遊戲入口不列這個活動（遊戲測試台的活動一律不列）。想到某個時間自動公開：開關關著、填「自動公開時間」。全部改好按一次「儲存變更」。這份清單和「人員與分隊 → 股別與活動」同一份；活動卡片頁在編輯器裡把頁面連到活動，活動還沒公開時學員端看不到那一頁。'));
       // 課程的詳細介紹（時間、教材、照片）在「課程簡介」；舊的營隊要先安裝
       var hasCourses = A.pool.some(function (p) { return p.pkg === 'courses'; });
       box.appendChild(h('div', { class: 'recall-banner row wrap', style: { marginBottom: '10px' } }, h('span', { class: 'grow' }, hasCourses ? '課程（課程導覽、參訪導覽、實驗室介紹）的時間、講者、教材檔案、照片在「課程簡介」編輯；這裡列的是要不要讓學員看到。' : '這個營隊還沒安裝「課程簡介」（10/22 之前建立的營隊不會自動有）。安裝後左邊會多一個「課程簡介」，可以放課程時間、講者、教材檔案、照片。'),
@@ -1583,26 +1583,33 @@ var PkgAdmin = (function () {
       var rhs = A.info.rehearsals || [];
       var rhVals = function (d) { var o = {}; rhs.forEach(function (x) { o['rh:' + x.id] = (d.rhOpen || {})[x.id] || ''; }); return o; };
       var rhOpenOf = function (v) { var o = {}; rhs.forEach(function (x) { if (v['rh:' + x.id]) o[x.id] = v['rh:' + x.id]; }); return o; };
+      // 遊戲測試台（bench.html）建的活動：工作人員端一律不列
+      var isBench = function (n) { n = String(n || '').trim(); return n.indexOf('測試台：') === 0 || n.indexOf('🧪 測試台：') === 0; };
+      var stPub = function (v, d) {
+        if (v.pub) return h('span', { class: 'tag ok' }, '學員看得到');
+        if (v.autoAt) return h('span', { class: 'tag info' }, Date.parse(v.autoAt + ':00+08:00') <= Date.now() ? '時間到了，存檔後公開' : fmt(v.autoAt + ':00+08:00') + ' 自動公開');
+        return h('span', null, h('span', { class: 'tag' }, '看不到'), d.revealedBy ? h('div', { class: 'small muted' }, (d.revealed ? '公開' : '收回') + '：' + d.revealedBy + ' ' + fmt(d.revealedAt)) : null);
+      };
       var G = grid(box, [
         { k: 'name', label: '活動／課程', w: '180px' },
         { k: 'pub', label: '學員看得到', type: 'switch', w: '100px' },
+        { k: 'worker', label: '工作人員看得到', type: 'switch', w: '120px', hint: '打開＝工作人員端的活動列表、遊戲入口列出這個活動；遊戲測試台的活動一律不列' },
         { k: 'scored', label: '計分', type: 'switch', w: '80px', hint: '打開＝團隊計分自動有這個活動的 Game（連了會計分的遊戲時預設打開）' },
         { k: 'autoAt', label: '自動公開時間', type: 'datetime', w: '200px' }
       ].concat(rhs.map(function (x) { return { k: 'rh:' + x.id, label: x.name + '時開放（' + x.start.slice(5) + '～' + x.end.slice(5) + '）', type: 'datetime', w: '210px', min: x.start + 'T00:00', max: x.end + 'T23:59' }; })).concat([
         { k: 'summary', label: '簡介（現在主題、活動列表顯示）', w: '320px', multi: true },
         { k: 'st', label: '狀態', type: 'calc', w: '170px', fn: function (v, r) {
-          var d = r.a ? r.a.data : {};
-          if (v.pub) return h('span', { class: 'tag ok' }, '學員看得到');
-          if (v.autoAt) return h('span', { class: 'tag info' }, Date.parse(v.autoAt + ':00+08:00') <= Date.now() ? '時間到了，存檔後公開' : fmt(v.autoAt + ':00+08:00') + ' 自動公開');
-          return h('span', null, h('span', { class: 'tag' }, '看不到'), d.revealedBy ? h('div', { class: 'small muted' }, (d.revealed ? '公開' : '收回') + '：' + d.revealedBy + ' ' + fmt(d.revealedAt)) : null);
+          var d = r.a ? r.a.data : {}, wk = isBench(v.name) ? h('div', { class: 'small muted' }, '測試台：工作人員端不列') : !v.worker ? h('div', { class: 'small muted' }, '工作人員端不列') : null;
+          return h('span', null, stPub(v, d), wk);
         } }
       ]), {
+
         rows: D.activities.map(function (a) {
           var d = a.data, now = Date.now(), vis = d.publicMode === 'public' || (d.publicMode === 'manual' && d.revealed) || (d.publicMode === 'auto' && Date.parse(d.autoAt) <= now);
-          return { id: a.id, ver: a.version, a: a, vals: Object.assign({ name: d.name, pub: !!vis, scored: actScored(d), autoAt: d.publicMode === 'auto' && Date.parse(d.autoAt) > now ? tsLocal(d.autoAt) : '', summary: d.summary || '' }, rhVals(d)) };
+          return { id: a.id, ver: a.version, a: a, vals: Object.assign({ name: d.name, pub: !!vis, worker: !d.workerHide && !isBench(d.name), scored: actScored(d), autoAt: d.publicMode === 'auto' && Date.parse(d.autoAt) > now ? tsLocal(d.autoAt) : '', summary: d.summary || '' }, rhVals(d)) };
         }),
         saveOp: 'activity.save', delOp: 'activity.delete', addText: '＋ 新增活動', noCopy: true, empty: '還沒有活動',
-        blank: function () { return Object.assign({ name: '', pub: false, scored: false, autoAt: '', summary: '' }, rhVals({})); },
+        blank: function () { return Object.assign({ name: '', pub: false, worker: true, scored: false, autoAt: '', summary: '' }, rhVals({})); },
         isEmpty: function (v) { return !String(v.name || '').trim(); },
         validate: function (d, op) {
           if (op !== 'activity.save') return '';
@@ -1615,20 +1622,26 @@ var PkgAdmin = (function () {
           var d = r.a ? r.a.data : {}, out = [];
           var base = { id: r.id, name: v.name, summary: v.summary, autoAt: v.autoAt ? v.autoAt + ':00+08:00' : '', rhOpen: rhOpenOf(v) };
           if (r.vals0 ? v.scored !== r.vals0.scored : v.scored) base.scored = !!v.scored;   // 只有改了才送，沒改就照連的遊戲決定
+          if (!isBench(v.name) && (r.vals0 ? v.worker !== r.vals0.worker : !v.worker)) base.workerHide = !v.worker;
           if (d.publicMode === 'manual' && r.id && !v.autoAt) {
             // 手動公開的活動：名稱、簡介照存，開關是「公開／收回」（會記下誰、什麼時候）
             var was = r.vals0 ? r.vals0.pub : !!d.revealed;
-            if (base.scored !== undefined || v.name !== d.name || v.summary !== (d.summary || '') || JSON.stringify(base.rhOpen) !== JSON.stringify(rhOpenOf(rhVals(d)))) out.push({ op: 'activity.save', data: Object.assign(base, { publicMode: 'manual' }) });
+            if (base.scored !== undefined || base.workerHide !== undefined || v.name !== d.name || v.summary !== (d.summary || '') || JSON.stringify(base.rhOpen) !== JSON.stringify(rhOpenOf(rhVals(d)))) out.push({ op: 'activity.save', data: Object.assign(base, { publicMode: 'manual' }) });
             if (v.pub !== was) out.push({ op: 'activity.reveal', data: { id: r.id, revealed: v.pub } });
             return out.length ? out : [{ op: 'activity.save', data: Object.assign(base, { publicMode: 'manual' }) }];
           }
           return [{ op: 'activity.save', data: Object.assign(base, { publicMode: v.pub ? 'public' : v.autoAt ? 'auto' : 'hidden' }) }];
         },
-        rowInit: function (r) { r.vals0 = r.read(); },
+        rowInit: function (r) {
+          r.vals0 = r.read();
+          // 測試台的活動：開關固定關著（改名不是測試台後才能開）
+          var sw = r.ed.worker.input, lock = function () { var b = isBench(r.ed.name.get()); if (b) sw.checked = false; sw.disabled = b || !R.canEdit; };
+          lock(); r.ed.name.input.addEventListener('input', lock);
+        },
         afterSave: function (r) {
           var v = r.read(); r.vals0 = v;
           if (!r.a) r.a = { id: r.id, data: { publicMode: 'hidden' } };
-          r.a.data.name = v.name; r.a.data.summary = v.summary; r.a.data.rhOpen = rhOpenOf(v); r.a.data.scored = v.scored;
+          r.a.data.name = v.name; r.a.data.summary = v.summary; r.a.data.rhOpen = rhOpenOf(v); r.a.data.scored = v.scored; if (!isBench(v.name)) r.a.data.workerHide = !v.worker;
           if (r.a.data.publicMode !== 'manual' || v.autoAt) r.a.data.publicMode = v.pub ? 'public' : v.autoAt ? 'auto' : 'hidden';
         }
       });
