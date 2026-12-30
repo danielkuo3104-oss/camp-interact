@@ -154,6 +154,9 @@ A.route = function () {
     A.navMark();
     var m = clear(A.main());
     m.classList.remove('side-student', 'side-worker');
+    // 換頁：新畫面的內容由下往上淡入（2.5 秒內放進來的都算，之後的局部重畫不再動）
+    m.classList.remove('mn-in'); void m.offsetWidth; m.classList.add('mn-in');
+    clearTimeout(A.mnT_); A.mnT_ = setTimeout(function () { m.classList.remove('mn-in'); }, 2500);
     window.scrollTo(0, 0);
     if (p[0] === 'edit' && (p[1] === 'student' || p[1] === 'worker')) Editor.open(m, p[1], q);
     else if (p[0] === 'data' && p[1]) PkgAdmin.open(m, p[1], p[2] || '', q);
