@@ -68,3 +68,5 @@ homeName('管理', '');
     }).then(function (r) { location.replace('admin.html?c=' + encodeURIComponent(r.campId)); }, function (err) { $('#msg').textContent = err.message; });
   });
 })();
+// 連不上、登入不了的疑難排解（內容寫在 core.js，不用網路）
+$('.login-card').appendChild(netHelp());

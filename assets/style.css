@@ -2283,3 +2283,14 @@ html.pz-open, html.pz-open body { overflow: hidden; }
   .fbk-print-root .fbk-bf { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .fbk-print-root .fbk-tile, .fbk-print-root .fbk-bt { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* 登入畫面：連不上、登入不了？（12/30） */
+.net-help { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; color: var(--text-2); }
+.net-help > summary { cursor: pointer; color: var(--brand); font-weight: 600; list-style: none; text-align: center; }
+.net-help > summary::-webkit-details-marker { display: none; }
+.net-help > summary::after { content: '　展開'; font-weight: 400; font-size: 12px; color: var(--text-3); }
+.net-help[open] > summary::after { content: '　收起'; }
+.net-help-body { margin-top: 8px; text-align: left; }
+.net-help ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.net-help li b { display: block; color: var(--text); }
+.net-help .net-state { margin: 0 0 8px; color: var(--bad); font-weight: 600; }
