@@ -1167,7 +1167,7 @@ var Front = (function () {
   };
 
   function sfView(pub, which, env, live) {
-    var t = taipei(), tm = taipei(new Date(nowDate().getTime() + 86400000));
+    var t = taipei();
     // 驗收中看那次驗收的學員行程（後端即時給，不用等發布），平常看發布的正式行程
     var rh = ((pub && pub.rehearsals) || []).filter(function (r) { return r.start <= t.ymd && t.ymd <= r.end; })[0];
     var items = live && live.rh ? live.rh.items || [] : ((pub && pub.items) || []).filter(function (x) { return rh ? x.rh === rh.id : !x.rh; });
@@ -1180,8 +1180,15 @@ var Front = (function () {
     // 今日／明日行程下方「看更多」：跳到放完整行程表的那一頁（找不到就不顯示）
     var fullPg = (env.blocks || []).filter(function (b) { var d = b.data || {}; return b.type === 'pkg' && d.pkg === 'studentflow' && d.view === 'all' && pageById(env, b.page); }).map(function (b) { return b.page; })[0];
     var more = fullPg ? h('button', { class: 'sf-more', type: 'button', onclick: function () { env.nav(fullPg); } }, '看更多') : null;
-    if (which === 'today') return card('今日行程 · ' + dayLabel(t.ymd), schedList(map(items.filter(function (x) { return x.date === t.ymd; })), go), more);
-    if (which === 'tomorrow') return card('明日行程 · ' + dayLabel(tm.ymd), schedList(map(items.filter(function (x) { return x.date === tm.ymd; })), go), more);
+    // 今日／明日照營期的一天算（和營期流程一樣）：凌晨（05:00 前）而且前一天有行程的，算前一天的。
+    // 例如 00:30 夜教還沒結束，「今日行程」還是今晚那天，不會跳到明天；12/26 01:00 的行程排在 12/25 晚上後面
+    var addDay = function (ymd, n) { return taipei(new Date(Date.parse(ymd + 'T12:00:00+08:00') + n * 86400000)).ymd; };
+    var dates = {}; items.forEach(function (x) { if (x.date) dates[x.date] = 1; });
+    var early = function (hm) { var m = /^(\d{1,2}):/.exec(hm || ''); return !!m && Number(m[1]) < 5; };
+    var dayOf = function (x) { return x.date && early(x.time) && dates[addDay(x.date, -1)] ? addDay(x.date, -1) : x.date; };
+    var tk = early(t.hm) && dates[addDay(t.ymd, -1)] ? addDay(t.ymd, -1) : t.ymd, tmk = addDay(tk, 1);
+    if (which === 'today') return card('今日行程 · ' + dayLabel(tk), schedList(map(items.filter(function (x) { return dayOf(x) === tk; })), go), more);
+    if (which === 'tomorrow') return card('明日行程 · ' + dayLabel(tmk), schedList(map(items.filter(function (x) { return dayOf(x) === tmk; })), go), more);
     return card(title, schedList(map(items, true), go));
   }
 
