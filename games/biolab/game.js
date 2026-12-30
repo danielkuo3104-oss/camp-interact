@@ -789,7 +789,8 @@ function blMaster(el, host, D) {
     if (i >= 0 && i < BL_CHAIN.length - 1) cand.push(BL_CHAIN[i + 1]);
     if (!s.awake && cand.indexOf(5) < 0) cand.push(5);
     var given = {}; s.helps.forEach(function (x) { given[x.n + ':' + x.tier] = 1; });
-    var sugTier = Math.min(2, s.helps.filter(function (x) { return x.n === cur; }).length + 1), pick = { n: cur, tier: sugTier };
+    var curHs = blArr((D.steps.filter(function (x) { return Number(x.n) === cur; })[0] || {}).hints);
+    var sugTier = Math.max(1, Math.min(curHs.length || 2, s.helps.filter(function (x) { return x.n === cur; }).length + 1)), pick = { n: cur, tier: sugTier };
     var rows = h('div', { class: 'bl-hopts' }), own = h('textarea', { class: 'input', rows: 2, placeholder: '或自己寫一段提示（會用這段）' });
     function draw() {
       blClear(rows);
@@ -801,7 +802,7 @@ function blMaster(el, host, D) {
           if (n === cur && j + 1 === sugTier) tags.push('建議');
           if (given[n + ':' + (j + 1)]) tags.push('給過');
           rows.appendChild(h('button', { class: 'bl-hopt' + (on ? ' on' : ''), onclick: function () { pick = { n: n, tier: j + 1 }; draw(); } },
-            h('span', { class: 'bl-chk' }), h('span', { class: 'grow' }, (j ? '做法：' : '方向：') + t), tags.length ? h('em', null, tags.join('・')) : null));
+            h('span', { class: 'bl-chk' }), h('span', { class: 'grow' }, (['方向：', '做法：', '關鍵：'][j] || '提示：') + t), tags.length ? h('em', null, tags.join('・')) : null));
         });
       });
     }
