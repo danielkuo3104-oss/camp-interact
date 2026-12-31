@@ -1230,6 +1230,30 @@ var Front = (function () {
     return box;
   }
 
+  /** 必填沒填：先在手機上就擋下來，標紅框、捲過去、游標放進去（以前送到伺服器才回「請填…」的提示條，看不出是哪一格） */
+  function missCheck(form, vals, box, msg) {
+    $all('.miss', box).forEach(function (x) { x.classList.remove('miss'); });
+    var miss = form.fields.filter(function (f) {
+      var el = vals[f.key]; if (!f.required || !el) return false;
+      return el.type === 'checkbox' ? !el.checked : !String(el.value || '').trim();
+    }).map(function (f) { var el = vals[f.key], w = el.closest('.field, .check') || el; w.classList.add('miss'); return el; });
+    if (!miss.length) return false;
+    var f0 = form.fields.filter(function (f) { return vals[f.key] === miss[0]; })[0];
+    if (!msg.classList.contains('err-t')) msg._orig = msg.textContent;
+    msg.textContent = miss.length > 1 ? '還有 ' + miss.length + ' 格必填沒填（紅框）' : '請填「' + (f0 ? f0.label : '') + '」';
+    msg.classList.add('err-t');
+    var w0 = miss[0].closest('.field, .check') || miss[0];
+    if (w0.scrollIntoView) w0.scrollIntoView({ block: 'center', behavior: motionOk() ? 'smooth' : 'auto' });
+    if (miss[0].type !== 'checkbox' && miss[0].tagName !== 'SELECT') setTimeout(function () { try { miss[0].focus({ preventScroll: true }); } catch (e) {} }, 350);
+    return true;
+  }
+  function missWatch(vals, box, msg) {
+    Object.keys(vals).forEach(function (k) {
+      var el = vals[k], off = function () { var w = el.closest('.miss'); if (w) w.classList.remove('miss'); if (msg.classList.contains('err-t') && !box.querySelector('.miss')) { msg.textContent = msg._orig || ''; msg.classList.remove('err-t'); } };
+      el.addEventListener('input', off); el.addEventListener('change', off);
+    });
+  }
+
   function selfAssess(d, env) {
     var form = d.form;
     if (!form) return null;
@@ -1245,7 +1269,10 @@ var Front = (function () {
     });
     var msg = h('div', { class: 'small muted' }, (d.mine || []).length ? '你已送出 ' + d.mine.length + ' 次，最近一次 ' + fmt(d.mine[d.mine.length - 1].at) : '');
     var btn = h('button', { class: 'btn primary' }, '送出');
+    missWatch(vals, box, msg);
     btn.addEventListener('click', function () {
+      if (missCheck(form, vals, box, msg)) return;
+      if (msg.classList.contains('err-t')) { msg.textContent = msg._orig || ''; msg.classList.remove('err-t'); }
       if (env.preview) { toast('預覽中不會真的送出'); return; }
       var data = {};
       Object.keys(vals).forEach(function (k) { data[k] = vals[k].type === 'checkbox' ? vals[k].checked : vals[k].value; });
@@ -1288,10 +1315,13 @@ var Front = (function () {
     box.appendChild(field('評估人員 *（不用簽名）', assessor));
     var msg = h('div', { class: 'small muted' });
     var btn = h('button', { class: 'btn primary' }, '送出');
+    missWatch(vals, box, msg);
     btn.addEventListener('click', function () {
-      if (!who.value) { toast('請選學員', true); return; }
+      if (!who.value) { toast('請選學員', true); who.focus(); return; }
+      if (missCheck(form, vals, box, msg)) return;
       if (!pad.isSigned()) { toast('請學員簽名', true); return; }
-      if (!assessor.value.trim()) { toast('請填評估人員', true); return; }
+      if (!assessor.value.trim()) { toast('請填評估人員', true); assessor.focus(); return; }
+      if (msg.classList.contains('err-t')) { msg.textContent = ''; msg.classList.remove('err-t'); }
       if (env.preview) { toast('預覽中不會真的送出'); return; }
       var data = { sid: who.value, sign: pad.get(), assessor: assessor.value.trim() };
       Object.keys(vals).forEach(function (k) { data[k] = vals[k].value; });

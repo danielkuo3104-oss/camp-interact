@@ -35,7 +35,7 @@ homeName('管理', '');
     e.preventDefault();
     var btn = this.querySelector('button');
     $('#msg').textContent = '';
-    busy(btn, function () { return api('login', $('#email').value, $('#pw').value, $('#remember').checked); }).then(function (r) {
+    busy(btn, function () { return api('login', $('#email').value, $('#pw').value, $('#remember').checked); }, $('#msg')).then(function (r) {
       store('ia_token', r.token, $('#remember').checked);
       if (r.mustChange) { try { sessionStorage.setItem('ia_must_pw', '1'); } catch (e) {} }
       IA.token = r.token;
@@ -65,7 +65,7 @@ homeName('管理', '');
         IA.token = r.token;
         return op('invite.redeem', { data: { code: code } });
       });
-    }).then(function (r) { location.replace('admin.html?c=' + encodeURIComponent(r.campId)); }, function (err) { $('#msg').textContent = err.message; });
+    }, $('#msg')).then(function (r) { location.replace('admin.html?c=' + encodeURIComponent(r.campId)); }, function (err) { $('#msg').textContent = err.message; });
   });
 })();
 // 連不上、登入不了的疑難排解（內容寫在 core.js，不用網路）

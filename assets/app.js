@@ -96,7 +96,7 @@
 
   /** 學員：營隊中掃 QR code 進來，輸入姓名＋身分證字號（或報名時的 Email）直接登入，不用先去學員專區 */
   function studentLogin() {
-    var name = inp('', { autocomplete: 'name', maxlength: 40 }), idk = inp('', { autocomplete: 'off', placeholder: '例如：A123456789', maxlength: 80 });
+    var name = inp('', { autocomplete: 'name', maxlength: 40 }), idk = inp('', { autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', placeholder: '例如：A123456789', maxlength: 80 });
     // 身分證：看起來是身分證（字母＋數字）才轉大寫、最多 10 碼；Email 也放在這格，打字中不動它
     function idNorm(v) { return v.indexOf('@') >= 0 || !/^\s*[A-Za-z][A-Za-z]?[0-9\s-]*$/.test(v) ? v.trim() : v.toUpperCase().replace(/[^A-Z0-9]/g, ''); }
     idk.addEventListener('blur', function () { var v = idNorm(idk.value); if (v !== idk.value) idk.value = v; });
@@ -118,7 +118,7 @@
       if (!name.value.trim() || !idk.value.trim()) { err.textContent = '請填姓名與身分證字號'; return; }
       idk.value = idNorm(idk.value);
       // 格式不對也送後端檢查（後端回一樣的提示）
-      busy(btn, function () { return api('studentLogin', camp, name.value, idk.value); }).then(function (r) {
+      busy(btn, function () { return api('studentLogin', camp, name.value, idk.value); }, err).then(function (r) {
         loggedIn(btn, [name, idk]);
         store(TK, r.token, true); S.justIn = true;
         try { sessionStorage.removeItem(VK); } catch (e) {}
@@ -196,6 +196,7 @@
 
   /** 登入成功：按鈕維持不能按，等畫面載入（不要又亮起來讓人再按一次） */
   function loggedIn(btn, inputs) {
+    toastClear();
     btn.disabled = true; btn.textContent = '登入成功，載入中…'; btn.classList.add('btn-ok');
     (inputs || []).forEach(function (x) { x.disabled = true; });
   }
@@ -224,7 +225,7 @@
       err.textContent = '';
       if (viaCode(name, btn)) return;
       if (!dept.value.trim() && !pass.value.trim()) { passF.classList.remove('hidden'); err.textContent = '請選擇股別'; return; }   // 股別不選要填通行碼（後端判斷；不是隱藏帳號一樣回「請選擇股別」）
-      busy(btn, function () { return api('workerLogin', camp, name.value, dept.value, pass.value); }).then(function (r) {
+      busy(btn, function () { return api('workerLogin', camp, name.value, dept.value, pass.value); }, err).then(function (r) {
         loggedIn(btn, [name, dept, pass]);
         store(TK, r.token, true); S.justIn = true;
         boot();
@@ -354,7 +355,9 @@
     if (preview) return null;
     return h('button', { class: 'btn sm', onclick: function () {
       if (window.Puzzle && Puzzle.canFake && Puzzle.canFake()) { fakeOut(); return; }   // 解謎過關的人：先假登出
-      realOut();
+      // 先問一次：按鈕在右上角，手機上很容易誤觸，登出後要重新登入
+      var wk = side === 'worker';
+      confirmBox(wk ? '要登出嗎？' : '要離開嗎？', (wk ? '登出' : '離開') + '後，下次打開要重新登入。', wk ? '登出' : '離開').then(function (ok) { if (ok) realOut(); });
     } }, side === 'worker' ? '登出' : '離開');
   }
 
