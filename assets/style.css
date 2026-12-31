@@ -2300,3 +2300,41 @@ html.pz-open, html.pz-open body { overflow: hidden; }
 .net-help ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
 .net-help li b { display: block; color: var(--text); }
 .net-help .net-state { margin: 0 0 8px; color: var(--bad); font-weight: 600; }
+
+/* ---------- 12/31 動畫與視覺細節：換頁、按鈕手感、提示條、視窗 ---------- */
+/* 管理端換頁：內容由下往上淡入，前幾塊一個接一個（只在進場時有 transform，結束後不留，不影響固定定位） */
+.main.mn-in > * { animation: ia-up .34s var(--ease-out) backwards; }
+.main.mn-in > :nth-child(2) { animation-delay: 40ms; }
+.main.mn-in > :nth-child(3) { animation-delay: 80ms; }
+.main.mn-in > :nth-child(4) { animation-delay: 120ms; }
+.main.mn-in > :nth-child(n+5) { animation-delay: 160ms; }
+
+/* 按鈕、標籤、切換：顏色慢慢變、按下去縮一點 */
+.btn { transition: background-color .18s, border-color .18s, color .18s, box-shadow .18s, transform .14s var(--ease-out); -webkit-tap-highlight-color: transparent; }
+.btn:not(:disabled):active { transform: scale(.97); }
+.btn.primary:not(:disabled):hover, .btn.danger:not(:disabled):hover { box-shadow: 0 4px 14px rgba(20, 40, 35, .14); }
+.chip, .seg-b { transition: background-color .18s, border-color .18s, color .18s, transform .14s var(--ease-out); -webkit-tap-highlight-color: transparent; }
+.chip:active, .seg-b:active { transform: scale(.95); }
+.side-nav a { transition: background-color .18s, color .18s, transform .14s var(--ease-out); }
+.side-nav a:active { transform: scale(.98); }
+.input, select.input, textarea.input { transition: border-color .18s, box-shadow .18s, background-color .18s; }
+.input:focus { border-color: var(--brand-2); }
+.sw-wrap .sw-k { transition: background-color .22s; }
+.sw-wrap .sw-k::after { transition: transform .3s var(--ease-spring), width .2s; }
+.sw-wrap input.sw:active + .sw-k::after { width: 22px; }
+.sw-wrap input.sw:checked:active + .sw-k::after { transform: translateX(14px); }
+
+/* 頂端列：往下捲時慢慢出現陰影（支援捲動動畫的瀏覽器才有） */
+@supports (animation-timeline: scroll()) {
+  .topbar { animation: ia-topbar linear both; animation-timeline: scroll(root); animation-range: 0 80px; }
+  @keyframes ia-topbar { to { box-shadow: 0 6px 20px rgba(20, 40, 35, .08); border-bottom-color: transparent; } }
+}
+
+/* 提示條：從下面彈上來，時間到往下淡出 */
+.toast { animation: ia-toast-in .32s var(--ease-spring) both; }
+.toast.out { animation: ia-toast-out .24s ease both; }
+@keyframes ia-toast-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes ia-toast-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+/* 視窗關掉：只剩暗底淡掉（內容已經拿掉，不擋點擊） */
+.modal-fade { position: fixed; inset: 0; z-index: 100; background: rgba(20, 30, 28, .42); pointer-events: none; animation: ia-fade .22s ease reverse both; }

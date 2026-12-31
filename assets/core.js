@@ -235,7 +235,8 @@ function md(text) {
 function toast(msg, bad) {
   var root = $('.toast-root') || document.body.appendChild(h('div', { class: 'toast-root', role: 'status', 'aria-live': 'polite' }));
   var t = root.appendChild(h('div', { class: 'toast' + (bad ? ' bad' : '') }, msg));
-  setTimeout(function () { t.remove(); }, bad ? 5200 : 2600);
+  // 時間到先往下淡出再拿掉（沒有動畫的瀏覽器／減少動態時 260ms 後直接拿掉）
+  setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 260); }, bad ? 5200 : 2600);
 }
 function fail(e) { toast(e && e.message ? e.message : String(e), true); }
 /** 收掉畫面上的錯誤提示條（例如登入成功後，剛剛「密碼錯誤」的提示不要還留在新畫面上） */
@@ -302,6 +303,12 @@ function modalSnap_(el) {
     return x.type === 'checkbox' || x.type === 'radio' ? (x.checked ? 1 : 0) : x.value;
   }).join('\u0001') + '|' + $all('.pp-chip, .chip.on', el).length;
 }
+/** 視窗關掉時：內容馬上拿掉（不留在畫面上擋選取），只留一層空的暗底慢慢淡掉，不會「啪」一下整片變亮 */
+function modalFade_() {
+  if (!document.body || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var g = document.body.appendChild(h('div', { class: 'modal-fade', 'aria-hidden': 'true' }));
+  setTimeout(function () { g.remove(); }, 240);
+}
 function modal(o) {
   var bg = h('div', { class: 'modal-bg' });
   var box = h('div', { class: 'modal' + (o.wide ? ' wide' : '') + (o.full ? ' full' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || '' });
@@ -309,6 +316,7 @@ function modal(o) {
   var close = function () {
     if (closed) return; closed = true;
     bg.remove(); MODALS_ = MODALS_.filter(function (x) { return x !== me; });
+    modalFade_();
     document.removeEventListener('keydown', onKey); if (o.onClose) o.onClose();
   };
   /** 按 Esc、點外面、按 ✕：有改過還沒儲存的就先問一下，免得一不小心整個表單不見 */
