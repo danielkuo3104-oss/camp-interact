@@ -1168,9 +1168,9 @@ var Front = (function () {
 
   function sfView(pub, which, env, live) {
     var t = taipei();
-    // 驗收中看那次驗收的學員行程（後端即時給，不用等發布），平常看發布的正式行程
+    // 驗收中看那次驗收的學員行程、平常看正式行程，都由後端即時給（後台存了就生效，不用等發布）；舊後端沒給才用發布的
     var rh = ((pub && pub.rehearsals) || []).filter(function (r) { return r.start <= t.ymd && t.ymd <= r.end; })[0];
-    var items = live && live.rh ? live.rh.items || [] : ((pub && pub.items) || []).filter(function (x) { return rh ? x.rh === rh.id : !x.rh; });
+    var items = live && live.rh ? live.rh.items || [] : !rh && live && live.items ? live.items : ((pub && pub.items) || []).filter(function (x) { return rh ? x.rh === rh.id : !x.rh; });
     var title = (pub && pub.title) || '行程表';
     var acts = (live && live.acts) || {};
     var pageOf = function (it) { var p = it.activity ? env.pages.filter(function (x) { return x.activity === it.activity; })[0] : null; return p ? p.id : ''; };
