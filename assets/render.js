@@ -1134,7 +1134,7 @@ var Front = (function () {
         var list = (d.squads || []).slice().sort(function (a, b) { return (isMine(a) ? 0 : 1) - (isMine(b) ? 0 : 1); });
         var noCare = d.care === false && list.some(function (s) { return (s.members || []).length; });
         var hasCare = d.care === true;
-        return card('小隊資料', h('div', { class: 'col', style: { gap: '6px' } },
+        return card('小隊資料', h('div', { class: 'col', style: { gap: '6px', marginBottom: (hasCare || noCare) ? '12px' : 0 } },
           hasCare ? h('div', { class: 'sq-privacy' }, h('b', null, '學員隱私'), '　飲食、過敏與家長聯絡方式僅供營隊照護與緊急聯絡使用，請勿截圖、轉傳或外流。') : null,
           noCare ? h('div', { class: 'small muted' }, '學員的飲食、過敏與緊急聯絡人還沒從報名後台同步過來（管理端「人員與分隊 → 學員」按「從報名後台同步」）') : null), list.length ? h('div', { class: 'col' }, list.map(function (s) {
           return h('details', { class: 'fb', open: isMine(s) || null, style: { boxShadow: 'none', padding: '10px 12px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, s.name + '（' + s.students.length + ' 人）', isMine(s) ? h('span', { class: 'tag info', style: { marginLeft: '6px' } }, '我帶的') : null),
