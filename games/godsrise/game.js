@@ -206,118 +206,122 @@ function grMap(ctx, got, color, onPin) {
   });
   return svg;
 }
-/** 戰場地圖：守憶方在左、歸零方在右；山巔神殿要塞＋聖火副塔，中央是 CHAOS 漩渦。受損會龜裂、起火 */
+/** 戰場俯視圖：守憶方在左下、歸零方在右上，遺忘之河分界；城堡＋副塔＋雙方試煉位置。受損會龜裂、起火 */
 var grFieldNo = 0;
 function grField(ctx, war, mine, phase, prev) {
   var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), uid = 'grf' + (++grFieldNo);
-  svg.setAttribute('viewBox', '0 0 1000 680'); svg.setAttribute('class', 'gr-field');
+  svg.setAttribute('viewBox', '0 0 1000 1000'); svg.setAttribute('class', 'gr-field');
   function el(tag, a, parent, text) { var e = document.createElementNS(NS, tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (text !== undefined) e.textContent = text; (parent || svg).appendChild(e); return e; }
   var defs = el('defs', {});
   function grad(id, stops, radial) {
-    var g = el(radial ? 'radialGradient' : 'linearGradient', radial ? { id: uid + id } : { id: uid + id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    var g = el(radial ? 'radialGradient' : 'linearGradient', radial ? { id: uid + id } : { id: uid + id, x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
     stops.forEach(function (s) { el('stop', { offset: s[0], 'stop-color': s[1], 'stop-opacity': s.length > 2 ? s[2] : 1 }, g); });
     return 'url(#' + uid + id + ')';
   }
-  var sky = grad('sky', [[0, '#05060f'], [0.5, '#1a1434'], [0.74, '#5a2433'], [0.86, '#a4522c'], [1, '#120b0c']]);
-  var stone = grad('stone', [[0, '#b9ad98'], [0.45, '#6d6459'], [1, '#24201e']]);
-  var shade = grad('shade', [[0, '#776d61'], [1, '#17141a']]);
-  var marble = grad('marble', [[0, '#f3ead6'], [1, '#8d8271']]);
-  var rock = grad('rock', [[0, '#3b2f33'], [1, '#08070a']]);
-  var fire = grad('fire', [[0, '#fff6c8'], [0.35, '#ffb13b'], [0.75, '#d8431c', 0.8], [1, '#7a1408', 0]], true);
-  var voidg = grad('void', [[0, '#ffffff'], [0.18, '#c9a8ff'], [0.55, '#4b2a8a', 0.75], [1, '#12081f', 0]], true);
   function path(d, fill, g, extra) { return el('path', Object.assign({ d: d, fill: fill }, extra || {}), g); }
+  var ground = grad('ground', [[0, '#27332a'], [0.5, '#1c2223'], [1, '#241f33']]);
+  var fire = grad('fire', [[0, '#fff6c8'], [0.35, '#ffb13b'], [0.75, '#d8431c', 0.8], [1, '#7a1408', 0]], true);
+  var voidg = grad('void', [[0, '#ffffff'], [0.2, '#c9a8ff'], [0.6, '#4b2a8a', 0.75], [1, '#12081f', 0]], true);
+  var font = "'Noto Serif TC','Songti TC',serif";
+  function label(g, x, y, text, size, fill) { el('text', { x: x, y: y, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, fill: fill || '#fff4d6', stroke: '#08060a', 'stroke-width': 6, 'paint-order': 'stroke', 'font-family': font }, g, text); }
   function flame(g, x, y, s) {
     var w = el('g', { class: 'gr-flame', transform: 'translate(' + x + ',' + y + ') scale(' + s + ')' }, g);
     el('circle', { cx: 0, cy: -8, r: 34, fill: fire }, w);
     path('M0 -46 C14 -24 20 -14 12 0 C6 9 -8 9 -13 0 C-19 -12 -6 -18 -6 -30 C-1 -24 2 -22 3 -18 C8 -27 3 -36 0 -46 Z', '#ff9a2e', w);
     path('M0 -26 C8 -14 9 -8 5 0 C1 5 -5 4 -6 -1 C-8 -9 0 -14 0 -26 Z', '#fff0b0', w);
   }
+  var bases = [[170, 820], [830, 180]], subs = [[345, 655], [655, 345]];
+  var spots = [[[125, 455], [300, 500], [515, 715], [560, 885]], [[875, 545], [700, 500], [485, 285], [440, 115]]];
 
-  // 天空、星、遠山、地面
-  el('rect', { x: 0, y: 0, width: 1000, height: 680, fill: sky });
-  for (var s = 0; s < 70; s++) el('circle', { cx: (s * 137 + 41) % 1000, cy: (s * 89 + 13) % 300, r: s % 9 ? 1.2 : 2.4, fill: '#fff', opacity: 0.25 + (s % 5) * 0.13 });
-  path('M0 470 L90 370 L150 420 L260 300 L350 420 L430 380 L500 440 L590 360 L660 410 L760 290 L850 400 L920 350 L1000 430 V680 H0 Z', '#2a1a2c', svg, { opacity: 0.85 });
-  path('M0 520 L120 450 L220 510 L340 440 L450 530 L560 460 L680 520 L800 440 L900 500 L1000 460 V680 H0 Z', '#160f18');
+  // 地面與道路（兩條外路、一條中路）
+  el('rect', { x: 0, y: 0, width: 1000, height: 1000, fill: '#0b0d10' });
+  el('rect', { x: 14, y: 14, width: 972, height: 972, rx: 120, fill: ground, stroke: '#8c7a50', 'stroke-width': 5 });
+  var roads = 'M170 820 V230 Q170 90 310 90 H690 L830 180 M170 820 L320 910 H770 Q910 910 910 770 V310 L830 180 M170 820 L830 180';
+  path(roads, 'none', svg, { stroke: '#57524a', 'stroke-width': 66, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: 0.55 });
+  path(roads, 'none', svg, { stroke: '#b3a684', 'stroke-width': 3, 'stroke-dasharray': '4 22', 'stroke-linecap': 'round', opacity: 0.6 });
 
-  // 中央：CHAOS 漩渦與光柱
-  path('M482 0 H518 L548 500 H452 Z', voidg, svg, { opacity: 0.45 });
-  var vx = el('g', { transform: 'translate(500,250)' });
-  el('circle', { r: 120, fill: voidg, class: 'gr-pulse' }, vx);
-  [[96, 30, -14], [68, 21, 20], [42, 13, -35]].forEach(function (o, i) { el('ellipse', { rx: o[0], ry: o[1], fill: 'none', stroke: i % 2 ? '#e9dcff' : '#9c74e8', 'stroke-width': 3, 'stroke-dasharray': '60 18 12 18', transform: 'rotate(' + o[2] + ')', class: 'gr-swirl' }, vx); });
-  if (phase === 'd2-wall') { el('line', { x1: 500, y1: 60, x2: 500, y2: 660, stroke: '#ffd98a', 'stroke-width': 16, opacity: 0.18 }); el('line', { x1: 500, y1: 60, x2: 500, y2: 660, stroke: '#ffe9b8', 'stroke-width': 4, 'stroke-dasharray': '26 12' }); }
+  // 地形：樹叢、岩壁、殘柱（兩邊點對稱）
+  var woods = [[70, 270], [260, 225], [360, 345], [255, 355], [70, 610], [290, 610], [410, 760], [300, 800], [640, 820], [760, 830], [445, 640], [230, 150]];
+  var walls = [[250, 290, 40], [385, 450, -35], [220, 560, 75], [405, 840, 10], [625, 760, -60], [330, 190, -15], [90, 350, 85]];
+  var ruins = [[215, 445], [470, 815], [700, 705]];
+  [0, 1].forEach(function (side) {
+    var at = function (x, y) { return side ? [1000 - x, 1000 - y] : [x, y]; };
+    walls.forEach(function (w) { var p = at(w[0], w[1]); var g = el('g', { transform: 'translate(' + p[0] + ',' + p[1] + ') rotate(' + w[2] + ')' }); path('M-52 8 L-40 -14 L-8 -8 L14 -20 L50 -6 L44 14 L6 10 L-22 20 Z', '#0f1214', g, { stroke: '#5a5f66', 'stroke-width': 3 }); });
+    woods.forEach(function (w, i) {
+      var p = at(w[0], w[1]);
+      [[-22, 6, 21], [4, -14, 26], [26, 12, 19], [-2, 20, 15]].forEach(function (c, j) { el('circle', { cx: p[0] + c[0], cy: p[1] + c[1], r: c[2], fill: (i + j) % 2 ? (side ? '#27304a' : '#2c4430') : (side ? '#1d2338' : '#203423'), stroke: '#0d1210', 'stroke-width': 2 }); });
+    });
+    ruins.forEach(function (w) { var p = at(w[0], w[1]); [[-24, 0], [0, -18], [24, 0], [0, 18]].forEach(function (c) { el('circle', { cx: p[0] + c[0], cy: p[1] + c[1], r: 9, fill: '#cfc4a8', stroke: '#4d463a', 'stroke-width': 3 }); }); });
+  });
+
+  // 遺忘之河（分界）與中央儀式陣
+  var river = 'M40 40 C200 150 250 290 380 390 S560 520 640 630 S830 800 960 960';
+  path(river, 'none', svg, { stroke: '#2b1c52', 'stroke-width': 78, 'stroke-linecap': 'round' });
+  path(river, 'none', svg, { stroke: '#6f4fc0', 'stroke-width': 42, 'stroke-linecap': 'round', opacity: 0.6 });
+  path(river, 'none', svg, { stroke: '#d9c8ff', 'stroke-width': 4, 'stroke-dasharray': '60 18 12 18', class: 'gr-swirl' });
+  if (phase === 'd2-wall') { path(river, 'none', svg, { stroke: '#ffd98a', 'stroke-width': 24, opacity: 0.28 }); path(river, 'none', svg, { stroke: '#ffe9b8', 'stroke-width': 7, 'stroke-dasharray': '26 14' }); }
+  var vx = el('g', { transform: 'translate(500,500)' });
+  el('circle', { r: 100, fill: voidg, class: 'gr-pulse' }, vx);
+  el('circle', { r: 62, fill: 'none', stroke: '#e9dcff', 'stroke-width': 4, 'stroke-dasharray': '60 18 12 18', class: 'gr-swirl' }, vx);
+  path('M0 -34 L10 -10 L34 0 L10 10 L0 34 L-10 10 L-34 0 L-10 -10 Z', '#fff', vx);
+  label(vx, 0, 96, 'CHAOS', 28, '#e9dcff');
 
   ctx.F.forEach(function (f, i) {
-    var x = war && war.f[f.id] || [ctx.R.castle, ctx.R.castle, ctx.R.sub], o = prev && prev.f[f.id], cx = i ? 765 : 235, tx = i ? 578 : 422;
+    var x = war && war.f[f.id] || [ctx.R.castle, ctx.R.castle, ctx.R.sub], o = prev && prev.f[f.id], b = bases[i], t = subs[i], ratio = x[0] / x[1];
     var cls = !o ? '' : x[0] + x[2] < o[0] + o[2] ? 'gr-hit' : x[0] + x[2] > o[0] + o[2] ? 'gr-heal' : '';
-    var g = el('g', { class: cls }), ratio = x[0] / x[1];
-    var glow = grad('glow' + i, [[0, f.color, 0.75], [1, f.color, 0]], true);
+    var glow = grad('glow' + i, [[0, f.color, 0.8], [1, f.color, 0]], true);
 
-    // 城堡（以自己的中心為原點畫）
-    var c = el('g', { transform: 'translate(' + cx + ',0)' }, g);
-    el('ellipse', { cx: 0, cy: 330, rx: 210, ry: 190, fill: glow }, c);
-    path('M-190 600 L-165 525 L-178 505 L-130 470 L-145 462 L-110 445 L112 445 L150 468 L135 480 L176 515 L162 540 L195 600 Z', rock, c);
-    path('M-120 470 L-96 520 L-108 560 M70 465 L100 510 L90 555 M-20 490 L0 540', 'none', c, { stroke: '#6b4d4a', 'stroke-width': 3, opacity: 0.7 });
-    if (x[0] <= 0) {
-      path('M-130 445 L-122 392 L-96 412 L-80 368 L-52 420 L-20 398 L4 430 L36 372 L58 418 L92 386 L104 422 L128 402 L132 445 Z', shade, c, { stroke: '#0b0a0c', 'stroke-width': 3 });
-      flame(c, -70, 430, 1.5); flame(c, 30, 438, 2); flame(c, 96, 432, 1.2);
+    // 試煉位置
+    ctx.trials.filter(function (q) { return q.side === f.id && !q.zero; }).slice(0, 4).forEach(function (q, k) {
+      var p = spots[i][k];
+      el('circle', { cx: p[0], cy: p[1], r: 40, fill: glow });
+      path('M' + p[0] + ' ' + (p[1] - 30) + ' l30 30 l-30 30 l-30 -30 Z', '#15121a', svg, { stroke: f.color, 'stroke-width': 5 });
+      label(svg, p[0], p[1] + 10, q.god && q.god !== '待命名' ? q.god.charAt(0) : String(k + 1), 28);
+      label(svg, p[0], p[1] + 58, q.name, 23);
+    });
+
+    // 主城（俯視：城牆、四座角樓、神殿屋頂）
+    var g = el('g', { class: cls });
+    el('circle', { cx: b[0], cy: b[1], r: 160, fill: glow, opacity: 0.75 }, g);
+    var c = el('g', { transform: 'translate(' + b[0] + ',' + b[1] + ') scale(.88)' }, g);
+    path('M-50 -104 H50 L104 -50 V50 L50 104 H-50 L-104 50 V-50 Z', '#6d6459', c, { stroke: '#d8ccb0', 'stroke-width': 7 });
+    path('M-40 -78 H40 L78 -40 V40 L40 78 H-40 L-78 40 V-40 Z', '#2a2530', c, { stroke: '#131014', 'stroke-width': 3 });
+    if (x[0] > 0) {
+      [[-77, -77], [77, -77], [77, 77], [-77, 77]].forEach(function (p) { el('circle', { cx: p[0], cy: p[1], r: 27, fill: '#8a8072', stroke: '#131014', 'stroke-width': 3 }, c); el('circle', { cx: p[0], cy: p[1], r: 15, fill: f.color, stroke: '#fff2c9', 'stroke-width': 2 }, c); });
+      el('rect', { x: -52, y: -44, width: 104, height: 88, fill: '#e9dfc8', stroke: '#4d463a', 'stroke-width': 3 }, c);
+      path('M-52 -44 H52 L34 0 H-34 Z', '#fbf4e1', c); path('M-52 44 H52 L34 0 H-34 Z', '#b7ab92', c);
+      el('line', { x1: -34, y1: 0, x2: 34, y2: 0, stroke: f.color, 'stroke-width': 7 }, c);
+      el('circle', { r: 13, fill: f.color, stroke: '#fff2c9', 'stroke-width': 3 }, c);
+      if (ratio < 0.7) path('M-100 -20 L-70 -8 L-82 12 L-52 22 M30 -100 L22 -70 L44 -56 M60 96 L44 66', 'none', c, { stroke: '#08060a', 'stroke-width': 8 });
+      if (ratio < 0.4) { flame(c, -62, 66, 1.3); flame(c, 58, -46, 1.6); flame(c, 10, 30, 1); }
     } else {
-      // 兩側高塔
-      [-1, 1].forEach(function (d) {
-        var t = el('g', { transform: 'translate(' + d * 122 + ',0)' }, c);
-        path('M-30 450 L-25 268 H25 L30 450 Z', stone, t, { stroke: '#131014', 'stroke-width': 2 });
-        path('M-34 268 V238 H-22 V250 H-7 V238 H7 V250 H22 V238 H34 V268 Z', stone, t, { stroke: '#131014', 'stroke-width': 2 });
-        path('M-24 240 L0 176 L24 240 Z', shade, t);
-        el('line', { x1: 0, y1: 180, x2: 0, y2: 136, stroke: '#d9caa0', 'stroke-width': 3 }, t);
-        path('M0 138 Q' + d * 24 + ' 132 ' + d * 50 + ' 146 L' + d * 38 + ' 154 L' + d * 52 + ' 166 Q' + d * 24 + ' 156 0 166 Z', f.color, t, { class: 'gr-flag' });
-        [300, 352].forEach(function (y) { path('M-5 ' + (y + 22) + ' V' + y + ' Q0 ' + (y - 9) + ' 5 ' + y + ' V' + (y + 22) + ' Z', '#ffcf73', t); });
-      });
-      // 主城牆與城垛
-      var wall = 'M-100 450 V340'; for (var k = 0; k < 8; k++) wall += ' h13 v-16 h12 v16'; wall += ' H100 V450 Z';
-      path(wall, stone, c, { stroke: '#131014', 'stroke-width': 2 });
-      [366, 392, 420].forEach(function (y) { el('line', { x1: -98, y1: y, x2: 98, y2: y, stroke: '#1b171a', 'stroke-width': 2, opacity: 0.55 }, c); });
-      // 城頂神殿
-      path('M-84 324 H84 V312 H-84 Z', marble, c);
-      for (var p = 0; p < 6; p++) { el('rect', { x: -72 + p * 28, y: 244, width: 12, height: 68, fill: marble }, c); el('rect', { x: -75 + p * 28, y: 238, width: 18, height: 7, fill: marble }, c); }
-      path('M-86 238 H86 V224 H-86 Z', marble, c);
-      path('M-94 224 L0 172 L94 224 Z', marble, c, { stroke: '#3a332c', 'stroke-width': 2 });
-      el('circle', { cx: 0, cy: 206, r: 11, fill: f.color, stroke: '#fff2c9', 'stroke-width': 2 }, c);
-      path('M0 158 L6 170 L0 178 L-6 170 Z', '#ffe7a6', c);
-      // 城門
-      path('M-34 450 V400 Q0 352 34 400 V450 Z', '#0d0a0e', c, { stroke: '#cbb98f', 'stroke-width': 4 });
-      path('M-17 450 V388 M0 450 V378 M17 450 V388 M-32 412 H32 M-32 432 H32', 'none', c, { stroke: f.color, 'stroke-width': 3, opacity: 0.8 });
-      [-64, 64].forEach(function (d) { flame(c, d, 410, 0.55); });
-      if (ratio < 0.7) path('M-60 342 L-46 372 L-62 390 L-44 420 M58 360 L42 382 L56 404 M20 246 L6 270 L18 292', 'none', c, { stroke: '#08060a', 'stroke-width': 6 });
-      if (ratio < 0.4) { flame(c, -76, 330, 1.4); flame(c, 62, 318, 1.1); el('circle', { cx: -82, cy: 268, r: 30, fill: '#0b0a0e', opacity: 0.6 }, c); el('circle', { cx: -64, cy: 232, r: 22, fill: '#0b0a0e', opacity: 0.4 }, c); }
+      path('M-60 10 L-30 -38 L-6 -6 L24 -44 L58 8 L30 20 L46 52 L-8 34 L-44 56 Z', '#17141a', c, { stroke: '#0b0a0c', 'stroke-width': 3 });
+      flame(c, -30, 40, 1.8); flame(c, 34, 26, 1.4); flame(c, 2, -20, 1.2);
     }
 
-    // 副塔：聖火高塔，存活時有護盾
-    var t2 = el('g', { transform: 'translate(' + tx + ',0)' }, g);
-    path('M-62 600 L-44 560 L-20 550 H24 L48 566 L64 600 Z', rock, t2);
+    // 副塔
+    var t2 = el('g', { class: cls }, svg), s = el('g', { transform: 'translate(' + t[0] + ',' + t[1] + ')' }, t2);
     if (x[2] > 0) {
-      el('ellipse', { cx: 0, cy: 458, rx: 56, ry: 112, fill: glow, opacity: 0.7 }, t2);
-      path('M-30 556 L-18 420 H18 L30 556 Z', stone, t2, { stroke: '#131014', 'stroke-width': 2 });
-      path('M-28 420 H28 L22 404 H-22 Z', marble, t2);
-      [452, 486, 520].forEach(function (y) { el('rect', { x: -4, y: y, width: 8, height: 18, rx: 4, fill: '#ffcf73' }, t2); });
-      flame(t2, 0, 396, 1.05);
-      el('ellipse', { cx: 0, cy: 466, rx: 52, ry: 118, fill: 'none', stroke: f.color, 'stroke-width': 2.5, 'stroke-dasharray': '10 8', opacity: 0.85, class: 'gr-pulse' }, t2);
+      el('circle', { r: 74, fill: glow }, s);
+      el('circle', { r: 55, fill: 'none', stroke: f.color, 'stroke-width': 4, 'stroke-dasharray': '12 9', class: 'gr-pulse' }, s);
+      el('circle', { r: 38, fill: '#8a8072', stroke: '#131014', 'stroke-width': 4 }, s);
+      el('circle', { r: 22, fill: f.color, stroke: '#fff2c9', 'stroke-width': 3 }, s);
+      flame(s, 0, 10, 0.75);
     } else {
-      path('M-32 556 L-28 508 L-14 522 L-6 486 L6 516 L20 498 L32 556 Z', shade, t2, { stroke: '#0b0a0c', 'stroke-width': 2 });
-      flame(t2, 4, 530, 0.8);
+      path('M-36 12 L-18 -28 L0 -8 L20 -32 L36 10 L10 30 Z', '#4a444c', s, { stroke: '#0b0a0c', 'stroke-width': 3 });
+      flame(s, 2, 12, 0.7);
     }
 
-    // 名稱與血條
-    var font = "'Noto Serif TC','Songti TC',serif";
-    el('text', { x: cx, y: 52, 'text-anchor': 'middle', 'font-size': 44, 'font-weight': 900, 'letter-spacing': 8, fill: '#fff4d6', stroke: f.color, 'stroke-width': 7, 'paint-order': 'stroke', 'font-family': font }, g, f.name);
-    if (mine === f.id) el('text', { x: cx, y: 646, 'text-anchor': 'middle', 'font-size': 30, fill: '#ffe7a6', 'font-family': font }, g, '— 我方 —');
-    function bar(bx, by, w, hgt, v, max, label, size) {
-      path('M' + (bx - 12) + ' ' + (by + hgt / 2) + ' L' + bx + ' ' + (by - 4) + ' H' + (bx + w) + ' L' + (bx + w + 12) + ' ' + (by + hgt / 2) + ' L' + (bx + w) + ' ' + (by + hgt + 4) + ' H' + bx + ' Z', '#0b080d', g, { stroke: '#d8bd7a', 'stroke-width': 2.5 });
-      var fw = Math.round(w * Math.max(0, Math.min(1, v / max)));
-      el('rect', { x: bx, y: by, width: fw, height: hgt, fill: f.color }, g);
-      el('rect', { x: bx, y: by, width: fw, height: hgt * 0.4, fill: '#fff', opacity: 0.28 }, g);
-      el('text', { x: bx + w / 2, y: by + hgt + size + 8, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, fill: '#fff4d6', stroke: '#08060a', 'stroke-width': 5, 'paint-order': 'stroke', 'font-family': font }, g, label);
+    // 血條
+    function bar(bx, by, w, hgt, v, max) {
+      el('rect', { x: bx - 4, y: by - 4, width: w + 8, height: hgt + 8, rx: 6, fill: '#0b080d', stroke: '#d8bd7a', 'stroke-width': 3 });
+      el('rect', { x: bx, y: by, width: Math.round(w * Math.max(0, Math.min(1, v / max))), height: hgt, fill: f.color });
     }
-    bar(cx - 160, 74, 320, 20, x[0], x[1], x[0] > 0 ? '城堡 ' + x[0] + ' / ' + x[1] : '城堡陷落', 30);
-    bar(tx - 62, 616, 124, 14, x[2], ctx.R.sub, x[2] > 0 ? '副塔 ' + x[2] : '副塔已毀', 24);
+    var bx = i ? 650 : 50, by = i ? 56 : 954;
+    bar(bx, by, 300, 16, x[0], x[1]);
+    label(svg, bx + 150, by - 14, f.name + (mine === f.id ? '（我方）' : '') + '　' + (x[0] > 0 ? x[0] + ' / ' + x[1] : '城堡陷落'), 30);
+    bar(t[0] - 55, t[1] + 64, 110, 10, x[2], ctx.R.sub);
+    label(svg, t[0], t[1] + 104, x[2] > 0 ? '副塔 ' + x[2] : '副塔已毀', 24);
   });
   return svg;
 }
