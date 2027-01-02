@@ -4,9 +4,9 @@
  *   ・世界觀：CHAOS／中立諸神／諸神後裔的後裔；兩陣營守憶方（A）、歸零方（B）。
  *   ・八個家族（每隊一家）：家訓、傳家物、天賜、詛咒。神明圖鑑：見過那位神的關就解開介紹。
  *   ・第一天（陣營未揭曉）：找諸神的關，掃綁小隊的密鑰；卡住撕「上古神諭卡」（每隊 3 張序號，用一次少一張，兩層提示）。
- *   ・第二天（塔防）：第零關「真名之謎」過了以後用陣營鑰匙打開陣營信；之後每道試煉關主計時 → 聖輝（越快越多，滿分 10），
- *     築牆期只能加自己主塔，攻防期由隊伍選「防守（加自己主塔）」或「攻擊（扣對方主塔）」；
- *     走進敵方陣營的試煉：過關聖輝 × 倍數，失敗扣自己主塔。隊輔登記天賜加分、詛咒扣分（也算在主塔上，暫定）。
+ *   ・第二天（城堡攻防）：第零關只揭曉陣營；雙方各有城堡＋副塔。過關與否由關主按，每關分數固定（trials[].pts）。
+ *     築城：只能闖己方關，分數加城堡上限；攻城：己方關回血（先副塔）、敵方關攻擊（先副塔）；
+ *     泰坦之戰：副塔全毀、不能回血，己方關改為蓄力。熟練度以小隊計。血量一律由 w-tower 紀錄依時間重算（grBattle）。
  *   ・控場（host.stage('ctrl')）：階段、陣營分配、全部揭曉、神的低語（廣播）、神諭卡序號、結局。
  *   ・主塔紀錄放在工作人員頻道 w-tower，工作人員手機統計後寫到同步頻道 war 給學員看。
  * 工作人員畫面分三頁：關主、隊輔、控場（網址 role=npc|guide|ctrl 可以直接指定）。
@@ -23,8 +23,9 @@ CampGame.register({
 var GR_PHASES = [
   { id: 'd1', day: 1, name: '第一天・線索環', say: '封印鬆動了。諸神在校園各處留下線索，一關接著一關。卡住的時候，可以撕開上古神諭卡。', guide: '陣營還沒揭曉。自由探索、不強制順序；撞關時帶隊繞一下或先做支線。' },
   { id: 'd2-0', day: 2, name: '第二天・真名之謎（第零關）', say: '你們被分成了兩邊，卻不知道為什麼。解開真名之謎，打開陣營信，就會知道答案。', guide: '第零關過了以後，給隊伍陣營鑰匙打開陣營信。天賜、詛咒從現在起生效。' },
-  { id: 'd2-wall', day: 2, name: '第二天・築牆期', say: '保護期。每通過一道試煉得到的聖輝，都會變成你們主塔的城牆。', guide: '這段時間聖輝只能加自己主塔。' },
-  { id: 'd2-war', day: 2, name: '第二天・攻防期', say: '每通過一道試煉，由你們決定聖輝要補自己的主塔，還是攻擊對方的主塔。走進敵方的試煉，贏了拿更多，輸了會被反噬。', guide: '過關後讓隊伍自己決定防守或攻擊；敵方試煉失敗會扣自己主塔。' },
+  { id: 'd2-wall', day: 2, name: '築城・赫淮斯托斯之鍛', say: '以中心線為界，只能在自己的半場闖關。每一次過關，都讓你們的城堡更堅固。', guide: '隊伍只能待在己方半場、闖己方的關。' },
+  { id: 'd2-war', day: 2, name: '攻城・阿瑞斯之戰', say: '中心線解除。己方關卡修復副塔與城堡；敵方關卡攻擊對方，先破副塔才能打城堡。', guide: '過關就按「通過」，系統自動判定回血或攻擊。' },
+  { id: 'd2-final', day: 2, name: '決戰・泰坦之戰', say: '副塔全數崩毀，城堡無法再修復。敵方關卡直接攻擊城堡；己方關卡可以蓄力，讓下一次攻擊更重。', guide: '不能回血。己方關過關＝蓄力（只存一層）。' },
   { id: 'end', day: 2, name: '結局', say: '諸神的試煉結束了。', guide: '帶隊伍回集合地點。' }
 ];
 function grPhase(st) { var id = st && st.phase || 'd1'; for (var i = 0; i < GR_PHASES.length; i++) if (GR_PHASES[i].id === id) return GR_PHASES[i]; return GR_PHASES[0]; }
@@ -41,7 +42,7 @@ function grCtx(D) {
   return { D: D, npcs: npcs, byId: byId, trials: trials, tById: tById, F: F, fById: fById, gods: arr(D.gods).filter(function (g) { return g && g.name; }), fams: fams,
     whispers: arr(D.whispers).filter(function (o) { return o && o.id; }),
     story: Array.isArray(D.story) ? D.story : String(D.story || '').split(/\n+/).filter(Boolean), nSq: Math.max(1, Number(D.squads) || 8),
-    hp0: Number(D.towerHp) || 100, limit: Math.max(1, Number(D.limitMin) || 10), eWin: Number(D.enemyWin) || 1.5, eLose: Number(D.enemyLose) || 3 };
+    R: grRules(D) };
 }
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
 function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
@@ -82,24 +83,87 @@ function grTeamState(host, ctx, items, sq) {
   });
   return { got: got, side: side, cards: cards };
 }
-/** 聖輝：一半時間內 10；到上限線性降到 4；超時放行 2 */
-function grGlory(secs, limitMin) {
-  var L = limitMin * 60;
-  if (secs <= L / 2) return 10;
-  if (secs <= L) return r1(10 - 6 * (secs - L / 2) / (L / 2));
-  return 2;
+/** 規則數值（暫定，都可以在活動設定改）。加成是百分比，一律相加 */
+function grRules(D) {
+  var n = function (k, d) { var v = D[k]; return v === '' || v === undefined || v === null || !isFinite(Number(v)) ? d : Number(v); };
+  return { castle: n('castleHp', 10000), sub: n('subHp', 5000), build: n('buildCap', 5000), heal: n('healPct', 50),
+    gain: [n('mastery1', 10), n('mastery2', 5), n('mastery3', 2)], mCap: n('masteryCap', 50),
+    charge: n('chargePct', 50), final: n('finalPct', 50), first: n('firstBreakPct', 20), pen: n('penaltyHp', 0), trait: n('traitScale', 1000) };
 }
-/** 主塔：起始血量＋防守／天賜−被攻擊−反噬／詛咒 */
-function grTowers(ctx, recs) {
-  var hp = {}; ctx.F.forEach(function (f) { hp[f.id] = ctx.hp0; });
-  recs.forEach(function (r) {
-    var f = ctx.fById[r.fid], p = Math.max(0, Number(r.pts) || 0); if (!f || !p) return;
-    if (r.act === 'wall' || r.act === 'gift') hp[f.id] += p; else if (r.act === 'pen' || r.act === 'curse') hp[f.id] -= p; else if (r.act === 'atk') hp[grOther(ctx, f.id).id] -= p;
+/**
+ * 依時間順序重算整場（每支手機算出來一樣）。
+ * recs：{sq, fid, lv, lvName, pts, act, ph, side, at}；act＝pass（新）／gift／curse／pen，舊的 wall／atk 照樣認得。
+ */
+function grBattle(ctx, recs, phase) {
+  var R = ctx.R, S = { f: {}, s: {}, news: [], winner: '', first: '' };
+  ctx.F.forEach(function (f) { S.f[f.id] = { hp: R.castle, max: R.castle, sub: R.sub }; });
+  function sqd(k) { return S.s[k] || (S.s[k] = { m: 0, charge: 0, times: {} }); }
+  function news(r, k, n, to) { S.news.push({ at: Number(r.at) || 0, sq: String(r.sq || ''), f: r.fid, k: k, n: Math.round(n || 0), to: to || '' }); }
+  function razeSubs() { ctx.F.forEach(function (f) { S.f[f.id].sub = 0; }); }
+  function hurt(r, fid, dmg, subFirst) {
+    var t = S.f[fid];
+    if (subFirst && t.sub > 0) {            // 副塔先擋，超出的傷害不打到城堡
+      var a = Math.min(t.sub, dmg); t.sub -= a; news(r, 'atk', a, 'sub');
+      if (!t.sub) { if (!S.first) S.first = r.fid; news(r, 'break', 0, fid); }
+      return;
+    }
+    var b = Math.min(t.hp, dmg); t.hp -= b; news(r, 'atk', b, 'castle');
+    if (!t.hp) { S.winner = grOther(ctx, fid).id; news(r, 'win', 0, fid); }
+  }
+  function heal(r, fid, amt) {
+    var t = S.f[fid];
+    if (t.sub > 0) { var a = Math.min(ctx.R.sub - t.sub, amt); t.sub += a; if (a > 0) news(r, 'heal', a, 'sub'); return; }
+    var b = Math.min(t.max - t.hp, amt); t.hp += b; if (b > 0) news(r, 'heal', b, 'castle');
+  }
+  recs.slice().sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).forEach(function (r) {
+    if (S.winner || !S.f[r.fid]) return;
+    var me = S.f[r.fid], foe = grOther(ctx, r.fid).id, p = Math.max(0, Number(r.pts) || 0), ph = r.ph || 'd2-war';
+    if (ph === 'd2-final') razeSubs();
+    if (r.act === 'gift' || r.act === 'wall') {
+      if (ph === 'd2-wall') { var g = Math.min(R.castle + R.build - me.max, p); me.max += g; me.hp += g; if (g > 0) news(r, 'build', g); }
+      else if (ph !== 'd2-final') heal(r, r.fid, p);
+      return;
+    }
+    if (r.act === 'curse' || r.act === 'pen') { var c = Math.min(me.hp - 1, p); if (c > 0) { me.hp -= c; news(r, r.act, c); } return; }
+    if (r.act === 'atk') { hurt(r, foe, p, true); return; }
+    if (r.act !== 'pass') return;
+    var q = sqd(String(r.sq)), own = r.side === r.fid;
+    if (ph === 'd2-wall' && !own) return;
+    var times = q.times[r.lv] || 0, bonus = q.m;
+    q.times[r.lv] = times + 1; q.m = Math.min(R.mCap, q.m + (R.gain[times] || 0));
+    if (ph === 'd2-wall') { var x = Math.min(R.castle + R.build - me.max, p); me.max += x; me.hp += x; news(r, 'build', x); }
+    else if (own) {
+      if (ph === 'd2-final') { q.charge = 1; news(r, 'charge', 0); }
+      else heal(r, r.fid, Math.round(p * R.heal / 100 * (100 + bonus) / 100));
+    } else {
+      if (ph === 'd2-final') { bonus += R.final + (q.charge ? R.charge : 0) + (S.first === r.fid ? R.first : 0); q.charge = 0; }
+      hurt(r, foe, Math.round(p * (100 + bonus) / 100), ph !== 'd2-final');
+    }
   });
-  Object.keys(hp).forEach(function (k) { hp[k] = Math.max(0, r1(hp[k])); });
-  return hp;
+  if (phase === 'd2-final') razeSubs();
+  return S;
 }
-function grActName(a) { return { wall: '防守', atk: '攻擊', pen: '反噬', gift: '天賜', curse: '詛咒' }[a] || a; }
+/** 廣播用的精簡版（同步狀態上限 2000 字） */
+function grWarState(S, n, now) {
+  var f = {}, s = {};
+  Object.keys(S.f).forEach(function (k) { var x = S.f[k]; f[k] = [x.hp, x.max, x.sub]; });
+  Object.keys(S.s).forEach(function (k) { s[k] = [S.s[k].m, S.s[k].charge]; });
+  return { v: now, at: now, n: n, f: f, s: s, w: S.winner, nw: S.news.slice(-10).map(function (e) { return [e.at, e.sq, e.f, e.k, e.n, e.to]; }) };
+}
+function grNewsText(ctx, e) {
+  var me = ctx.fById[e[2]]; if (!me) return '';
+  var who = me.name + (e[1] ? '第 ' + e[1] + ' 隊' : ''), k = e[3], n = e[4], part = e[5] === 'sub' ? '副塔' : '城堡';
+  if (k === 'atk') return who + '進攻！' + grOther(ctx, me.id).name + part + ' −' + n;
+  if (k === 'heal') return who + '修復' + part + ' +' + n;
+  if (k === 'build') return who + '築城 +' + n;
+  if (k === 'charge') return who + '蓄力完成';
+  if (k === 'curse') return who + '觸發詛咒，城堡 −' + n;
+  if (k === 'pen') return who + '遭到反噬，城堡 −' + n;
+  if (k === 'break') return (ctx.fById[e[5]] || {}).name + '的副塔被攻破！';
+  if (k === 'win') return (ctx.fById[e[5]] || {}).name + '的城堡陷落！';
+  return '';
+}
+function grActName(a) { return { pass: '過關', wall: '築城', atk: '攻擊', pen: '反噬', gift: '天賜', curse: '詛咒' }[a] || a; }
 function grTally(ctx, teams, per) {
   var out = {}, n = ctx.npcs.length;
   ctx.F.forEach(function (f) { out[f.id] = { got: 0, max: 0 }; });
@@ -113,7 +177,7 @@ function grWatchWar(host, opts, cb) {
   var s = host.sync(warCh(host), Object.assign({ fast: 15000, slow: 45000 }, opts, {
     onStates: function (m) {
       var ch = false;
-      Object.keys(m).forEach(function (c) { if (!/^[wu]/.test(c)) return; var st = m[c].st; if (st && st.v && (!cur || Number(st.v) > Number(cur.v))) { cur = st; ch = true; } });
+      Object.keys(m).forEach(function (c) { if (!/^[wu]/.test(c)) return; var st = m[c].st; if (st && st.f && (!cur || st.n > cur.n || (st.n === cur.n && Number(st.v) > Number(cur.v)))) { cur = st; ch = true; } });
       if (ch) cb(cur);
     }
   }));
@@ -142,16 +206,124 @@ function grMap(ctx, got, color, onPin) {
   });
   return svg;
 }
-function grTowerBars(h, ctx, hp, mine) {
-  var box = h('div', { class: 'gr-towers' }), top = Math.max(ctx.hp0, hp ? Math.max.apply(null, ctx.F.map(function (f) { return hp[f.id] || 0; })) : 0);
-  ctx.F.forEach(function (f) {
-    var v = hp ? hp[f.id] : ctx.hp0;
-    box.appendChild(h('div', { class: 'gr-tower' + (mine === f.id ? ' mine' : '') },
-      h('div', { class: 'gr-tname' }, f.name + '主塔' + (mine === f.id ? '（你們的）' : '')),
-      h('div', { class: 'gr-bar' }, h('i', { style: { width: (top ? Math.round(v / top * 100) : 0) + '%', background: f.color } })),
-      h('div', { class: 'gr-hp' }, String(v))));
+/** 戰場地圖：守憶方在左、歸零方在右；山巔神殿要塞＋聖火副塔，中央是 CHAOS 漩渦。受損會龜裂、起火 */
+var grFieldNo = 0;
+function grField(ctx, war, mine, phase, prev) {
+  var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), uid = 'grf' + (++grFieldNo);
+  svg.setAttribute('viewBox', '0 0 1000 680'); svg.setAttribute('class', 'gr-field');
+  function el(tag, a, parent, text) { var e = document.createElementNS(NS, tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (text !== undefined) e.textContent = text; (parent || svg).appendChild(e); return e; }
+  var defs = el('defs', {});
+  function grad(id, stops, radial) {
+    var g = el(radial ? 'radialGradient' : 'linearGradient', radial ? { id: uid + id } : { id: uid + id, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    stops.forEach(function (s) { el('stop', { offset: s[0], 'stop-color': s[1], 'stop-opacity': s.length > 2 ? s[2] : 1 }, g); });
+    return 'url(#' + uid + id + ')';
+  }
+  var sky = grad('sky', [[0, '#05060f'], [0.5, '#1a1434'], [0.74, '#5a2433'], [0.86, '#a4522c'], [1, '#120b0c']]);
+  var stone = grad('stone', [[0, '#b9ad98'], [0.45, '#6d6459'], [1, '#24201e']]);
+  var shade = grad('shade', [[0, '#776d61'], [1, '#17141a']]);
+  var marble = grad('marble', [[0, '#f3ead6'], [1, '#8d8271']]);
+  var rock = grad('rock', [[0, '#3b2f33'], [1, '#08070a']]);
+  var fire = grad('fire', [[0, '#fff6c8'], [0.35, '#ffb13b'], [0.75, '#d8431c', 0.8], [1, '#7a1408', 0]], true);
+  var voidg = grad('void', [[0, '#ffffff'], [0.18, '#c9a8ff'], [0.55, '#4b2a8a', 0.75], [1, '#12081f', 0]], true);
+  function path(d, fill, g, extra) { return el('path', Object.assign({ d: d, fill: fill }, extra || {}), g); }
+  function flame(g, x, y, s) {
+    var w = el('g', { class: 'gr-flame', transform: 'translate(' + x + ',' + y + ') scale(' + s + ')' }, g);
+    el('circle', { cx: 0, cy: -8, r: 34, fill: fire }, w);
+    path('M0 -46 C14 -24 20 -14 12 0 C6 9 -8 9 -13 0 C-19 -12 -6 -18 -6 -30 C-1 -24 2 -22 3 -18 C8 -27 3 -36 0 -46 Z', '#ff9a2e', w);
+    path('M0 -26 C8 -14 9 -8 5 0 C1 5 -5 4 -6 -1 C-8 -9 0 -14 0 -26 Z', '#fff0b0', w);
+  }
+
+  // 天空、星、遠山、地面
+  el('rect', { x: 0, y: 0, width: 1000, height: 680, fill: sky });
+  for (var s = 0; s < 70; s++) el('circle', { cx: (s * 137 + 41) % 1000, cy: (s * 89 + 13) % 300, r: s % 9 ? 1.2 : 2.4, fill: '#fff', opacity: 0.25 + (s % 5) * 0.13 });
+  path('M0 470 L90 370 L150 420 L260 300 L350 420 L430 380 L500 440 L590 360 L660 410 L760 290 L850 400 L920 350 L1000 430 V680 H0 Z', '#2a1a2c', svg, { opacity: 0.85 });
+  path('M0 520 L120 450 L220 510 L340 440 L450 530 L560 460 L680 520 L800 440 L900 500 L1000 460 V680 H0 Z', '#160f18');
+
+  // 中央：CHAOS 漩渦與光柱
+  path('M482 0 H518 L548 500 H452 Z', voidg, svg, { opacity: 0.45 });
+  var vx = el('g', { transform: 'translate(500,250)' });
+  el('circle', { r: 120, fill: voidg, class: 'gr-pulse' }, vx);
+  [[96, 30, -14], [68, 21, 20], [42, 13, -35]].forEach(function (o, i) { el('ellipse', { rx: o[0], ry: o[1], fill: 'none', stroke: i % 2 ? '#e9dcff' : '#9c74e8', 'stroke-width': 3, 'stroke-dasharray': '60 18 12 18', transform: 'rotate(' + o[2] + ')', class: 'gr-swirl' }, vx); });
+  if (phase === 'd2-wall') { el('line', { x1: 500, y1: 60, x2: 500, y2: 660, stroke: '#ffd98a', 'stroke-width': 16, opacity: 0.18 }); el('line', { x1: 500, y1: 60, x2: 500, y2: 660, stroke: '#ffe9b8', 'stroke-width': 4, 'stroke-dasharray': '26 12' }); }
+
+  ctx.F.forEach(function (f, i) {
+    var x = war && war.f[f.id] || [ctx.R.castle, ctx.R.castle, ctx.R.sub], o = prev && prev.f[f.id], cx = i ? 765 : 235, tx = i ? 578 : 422;
+    var cls = !o ? '' : x[0] + x[2] < o[0] + o[2] ? 'gr-hit' : x[0] + x[2] > o[0] + o[2] ? 'gr-heal' : '';
+    var g = el('g', { class: cls }), ratio = x[0] / x[1];
+    var glow = grad('glow' + i, [[0, f.color, 0.75], [1, f.color, 0]], true);
+
+    // 城堡（以自己的中心為原點畫）
+    var c = el('g', { transform: 'translate(' + cx + ',0)' }, g);
+    el('ellipse', { cx: 0, cy: 330, rx: 210, ry: 190, fill: glow }, c);
+    path('M-190 600 L-165 525 L-178 505 L-130 470 L-145 462 L-110 445 L112 445 L150 468 L135 480 L176 515 L162 540 L195 600 Z', rock, c);
+    path('M-120 470 L-96 520 L-108 560 M70 465 L100 510 L90 555 M-20 490 L0 540', 'none', c, { stroke: '#6b4d4a', 'stroke-width': 3, opacity: 0.7 });
+    if (x[0] <= 0) {
+      path('M-130 445 L-122 392 L-96 412 L-80 368 L-52 420 L-20 398 L4 430 L36 372 L58 418 L92 386 L104 422 L128 402 L132 445 Z', shade, c, { stroke: '#0b0a0c', 'stroke-width': 3 });
+      flame(c, -70, 430, 1.5); flame(c, 30, 438, 2); flame(c, 96, 432, 1.2);
+    } else {
+      // 兩側高塔
+      [-1, 1].forEach(function (d) {
+        var t = el('g', { transform: 'translate(' + d * 122 + ',0)' }, c);
+        path('M-30 450 L-25 268 H25 L30 450 Z', stone, t, { stroke: '#131014', 'stroke-width': 2 });
+        path('M-34 268 V238 H-22 V250 H-7 V238 H7 V250 H22 V238 H34 V268 Z', stone, t, { stroke: '#131014', 'stroke-width': 2 });
+        path('M-24 240 L0 176 L24 240 Z', shade, t);
+        el('line', { x1: 0, y1: 180, x2: 0, y2: 136, stroke: '#d9caa0', 'stroke-width': 3 }, t);
+        path('M0 138 Q' + d * 24 + ' 132 ' + d * 50 + ' 146 L' + d * 38 + ' 154 L' + d * 52 + ' 166 Q' + d * 24 + ' 156 0 166 Z', f.color, t, { class: 'gr-flag' });
+        [300, 352].forEach(function (y) { path('M-5 ' + (y + 22) + ' V' + y + ' Q0 ' + (y - 9) + ' 5 ' + y + ' V' + (y + 22) + ' Z', '#ffcf73', t); });
+      });
+      // 主城牆與城垛
+      var wall = 'M-100 450 V340'; for (var k = 0; k < 8; k++) wall += ' h13 v-16 h12 v16'; wall += ' H100 V450 Z';
+      path(wall, stone, c, { stroke: '#131014', 'stroke-width': 2 });
+      [366, 392, 420].forEach(function (y) { el('line', { x1: -98, y1: y, x2: 98, y2: y, stroke: '#1b171a', 'stroke-width': 2, opacity: 0.55 }, c); });
+      // 城頂神殿
+      path('M-84 324 H84 V312 H-84 Z', marble, c);
+      for (var p = 0; p < 6; p++) { el('rect', { x: -72 + p * 28, y: 244, width: 12, height: 68, fill: marble }, c); el('rect', { x: -75 + p * 28, y: 238, width: 18, height: 7, fill: marble }, c); }
+      path('M-86 238 H86 V224 H-86 Z', marble, c);
+      path('M-94 224 L0 172 L94 224 Z', marble, c, { stroke: '#3a332c', 'stroke-width': 2 });
+      el('circle', { cx: 0, cy: 206, r: 11, fill: f.color, stroke: '#fff2c9', 'stroke-width': 2 }, c);
+      path('M0 158 L6 170 L0 178 L-6 170 Z', '#ffe7a6', c);
+      // 城門
+      path('M-34 450 V400 Q0 352 34 400 V450 Z', '#0d0a0e', c, { stroke: '#cbb98f', 'stroke-width': 4 });
+      path('M-17 450 V388 M0 450 V378 M17 450 V388 M-32 412 H32 M-32 432 H32', 'none', c, { stroke: f.color, 'stroke-width': 3, opacity: 0.8 });
+      [-64, 64].forEach(function (d) { flame(c, d, 410, 0.55); });
+      if (ratio < 0.7) path('M-60 342 L-46 372 L-62 390 L-44 420 M58 360 L42 382 L56 404 M20 246 L6 270 L18 292', 'none', c, { stroke: '#08060a', 'stroke-width': 6 });
+      if (ratio < 0.4) { flame(c, -76, 330, 1.4); flame(c, 62, 318, 1.1); el('circle', { cx: -82, cy: 268, r: 30, fill: '#0b0a0e', opacity: 0.6 }, c); el('circle', { cx: -64, cy: 232, r: 22, fill: '#0b0a0e', opacity: 0.4 }, c); }
+    }
+
+    // 副塔：聖火高塔，存活時有護盾
+    var t2 = el('g', { transform: 'translate(' + tx + ',0)' }, g);
+    path('M-62 600 L-44 560 L-20 550 H24 L48 566 L64 600 Z', rock, t2);
+    if (x[2] > 0) {
+      el('ellipse', { cx: 0, cy: 458, rx: 56, ry: 112, fill: glow, opacity: 0.7 }, t2);
+      path('M-30 556 L-18 420 H18 L30 556 Z', stone, t2, { stroke: '#131014', 'stroke-width': 2 });
+      path('M-28 420 H28 L22 404 H-22 Z', marble, t2);
+      [452, 486, 520].forEach(function (y) { el('rect', { x: -4, y: y, width: 8, height: 18, rx: 4, fill: '#ffcf73' }, t2); });
+      flame(t2, 0, 396, 1.05);
+      el('ellipse', { cx: 0, cy: 466, rx: 52, ry: 118, fill: 'none', stroke: f.color, 'stroke-width': 2.5, 'stroke-dasharray': '10 8', opacity: 0.85, class: 'gr-pulse' }, t2);
+    } else {
+      path('M-32 556 L-28 508 L-14 522 L-6 486 L6 516 L20 498 L32 556 Z', shade, t2, { stroke: '#0b0a0c', 'stroke-width': 2 });
+      flame(t2, 4, 530, 0.8);
+    }
+
+    // 名稱與血條
+    var font = "'Noto Serif TC','Songti TC',serif";
+    el('text', { x: cx, y: 52, 'text-anchor': 'middle', 'font-size': 44, 'font-weight': 900, 'letter-spacing': 8, fill: '#fff4d6', stroke: f.color, 'stroke-width': 7, 'paint-order': 'stroke', 'font-family': font }, g, f.name);
+    if (mine === f.id) el('text', { x: cx, y: 646, 'text-anchor': 'middle', 'font-size': 30, fill: '#ffe7a6', 'font-family': font }, g, '— 我方 —');
+    function bar(bx, by, w, hgt, v, max, label, size) {
+      path('M' + (bx - 12) + ' ' + (by + hgt / 2) + ' L' + bx + ' ' + (by - 4) + ' H' + (bx + w) + ' L' + (bx + w + 12) + ' ' + (by + hgt / 2) + ' L' + (bx + w) + ' ' + (by + hgt + 4) + ' H' + bx + ' Z', '#0b080d', g, { stroke: '#d8bd7a', 'stroke-width': 2.5 });
+      var fw = Math.round(w * Math.max(0, Math.min(1, v / max)));
+      el('rect', { x: bx, y: by, width: fw, height: hgt, fill: f.color }, g);
+      el('rect', { x: bx, y: by, width: fw, height: hgt * 0.4, fill: '#fff', opacity: 0.28 }, g);
+      el('text', { x: bx + w / 2, y: by + hgt + size + 8, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, fill: '#fff4d6', stroke: '#08060a', 'stroke-width': 5, 'paint-order': 'stroke', 'font-family': font }, g, label);
+    }
+    bar(cx - 160, 74, 320, 20, x[0], x[1], x[0] > 0 ? '城堡 ' + x[0] + ' / ' + x[1] : '城堡陷落', 30);
+    bar(tx - 62, 616, 124, 14, x[2], ctx.R.sub, x[2] > 0 ? '副塔 ' + x[2] : '副塔已毀', 24);
   });
-  return box;
+  return svg;
+}
+function grNews(h, ctx, war) {
+  var list = (war && war.nw || []).slice(-6).reverse();
+  return h('div', { class: 'gr-news' }, list.length ? list.map(function (e) { return h('div', { class: 'gr-nrow' }, h('b', null, '快訊'), '　' + hm(e[0]) + '　' + grNewsText(ctx, e)); }) : h('div', { class: 'small' }, '戰場目前很安靜。'));
 }
 function grFamBlock(h, fam, day) {
   var ts = grTraitState(day), g = fam.gift || {}, c = fam.curse || {};
@@ -171,7 +343,7 @@ function grPlayer(el, host, ctx, ctrl) {
   sq = String(sq);
   var ch = host.ch('sq' + sq + '-gr'), mine = host.load('mine', null) || {};
   mine = { got: mine.got || {}, side: !!mine.side, cards: mine.cards || {} };
-  var st = ctrl.get() || {}, warSt = null, tab = host.load('tab', 'adv'), seenW = host.load('seenW', []) || [];
+  var st = ctrl.get() || {}, warSt = null, prevWar = null, tab = host.load('tab', 'adv'), seenW = host.load('seenW', []) || [];
   var root = h('div', { class: 'gr-root' }), head = h('div', { class: 'gr-head' }), tabs = h('div', { class: 'gr-tabs' }), body = h('div', { class: 'gr-body' });
   root.appendChild(head); root.appendChild(tabs); root.appendChild(body); el.appendChild(root);
   var code = h('input', { class: 'input gr-code', placeholder: '輸入密鑰或神諭卡序號', autocomplete: 'off', autocapitalize: 'characters' });
@@ -243,10 +415,10 @@ function grPlayer(el, host, ctx, ctrl) {
     if (ph.day === 2 && !revealed()) body.appendChild(h('div', { class: 'gr-card gr-letter' }, h('div', { class: 'gr-ct' }, '陣營信（還沒打開）'), h('div', { class: 'small' }, '解開真名之謎後，把拿到的陣營鑰匙輸入在下面。')));
     body.appendChild(codeCard());
     if (ph.day === 2) {
-      body.appendChild(h('div', { class: 'gr-card' }, h('div', { class: 'gr-ct' }, '兩座主塔'), grTowerBars(h, ctx, warSt && warSt.hp, f && f.id),
-        h('div', { class: 'small gr-dim' }, warSt ? '更新時間 ' + hm(warSt.at || host.now()) : '等待工作人員回報…')));
-      var mylog = (warSt && warSt.log || []).filter(function (r) { return String(r.sq) === sq; });
-      if (mylog.length) body.appendChild(h('div', { class: 'gr-card' }, h('div', { class: 'gr-ct' }, '你們的試煉紀錄'), mylog.slice().reverse().map(function (r) { return h('div', { class: 'small' }, hm(r.at) + '　' + (r.lvName || '') + '　' + grActName(r.act) + ' ' + r.pts); })));
+      body.appendChild(h('div', { class: 'gr-card' }, h('div', { class: 'gr-ct' }, '戰場'), grField(ctx, warSt, f && f.id, ph.id, prevWar), grNews(h, ctx, warSt),
+        h('div', { class: 'small gr-dim' }, warSt ? '更新時間 ' + hm(warSt.at || host.now()) : '等待戰況…')));
+      var me = warSt && warSt.s[sq] || [0, 0];
+      body.appendChild(h('div', { class: 'gr-card' }, h('div', { class: 'gr-ct' }, '小隊熟練度 +' + me[0] + '%'), h('div', { class: 'small gr-dim' }, me[1] ? '已蓄力：下一次攻擊 +' + ctx.R.charge + '%' : '過關累積熟練度，攻擊和回血更強。')));
     }
     var cnt = Object.keys(mine.got).filter(function (k) { return ctx.byId[k]; }).length;
     if (ph.day === 1) {
@@ -336,7 +508,13 @@ function grPlayer(el, host, ctx, ctrl) {
     if (grWhispers(ctx, st, fid()).length > before) host.toast('神的低語：有新訊息');
     if (st.phase === 'end' && st.winner && lastEnd !== st.winner + ':' + st.v) { lastEnd = st.winner + ':' + st.v; host.save('endShown', lastEnd); ending(); }
   });
-  grWatchWar(host, { peek: true }, function (w) { warSt = w; if (tab === 'adv' && !busy()) render(); });
+  grWatchWar(host, { peek: true, fast: 4000, slow: 10000 }, function (w) {
+    var seen = warSt && warSt.nw.length ? warSt.nw[warSt.nw.length - 1][0] : 0, last = w.nw[w.nw.length - 1];
+    prevWar = warSt; warSt = w;
+    if (seen && last && last[0] > seen) host.toast('快訊：' + grNewsText(ctx, last));
+    if (tab === 'adv' && !busy()) render();
+    prevWar = null;
+  });
   render();
   host.every(25000 + Math.floor(Math.random() * 8000), refresh, { now: true });
   var k = host.param('k');
@@ -350,7 +528,7 @@ function grStaff(el, host, ctx, ctrl) {
   var npc = host.load('npc', ctx.npcs[0].id), lv = host.load('lv', ctx.trials[0] && ctx.trials[0].id), sq = host.load('sq', '1'), gsq = host.load('gsq', '1');
   if (!ctx.byId[npc]) npc = ctx.npcs[0].id;
   if (!ctx.tById[lv] && ctx.trials[0]) lv = ctx.trials[0].id;
-  var gotBy = {}, per = {}, recs = [], warSt = null, msg = '', timers = host.load('timers', {}) || {}, pend = null, tick = 0;
+  var gotBy = {}, per = {}, recs = [], warSt = null, msg = '', timers = host.load('timers', {}) || {}, tick = 0;
   var bar = h('div', { class: 'gr-roles' }), box = h('div');
   el.appendChild(h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-mtitle' }, (D.title || '阿匹居 RPG') + '・工作人員'), h('div', { class: 'small gr-mdim' }, host.me.name || ''), bar));
   el.appendChild(box);
@@ -378,7 +556,7 @@ function grStaff(el, host, ctx, ctrl) {
     host.qr(qr, u.href, 170);
     return h('div', { class: 'gr-keyout' }, h('div', { class: 'small gr-mdim' }, text), qr, h('div', { class: 'gr-big' }, codeStr), note ? h('div', { class: 'small gr-mdim' }, note) : null);
   }
-  function towers() { return grTowerBars(h, ctx, warSt && warSt.hp, null); }
+  function towers() { return h('div', null, grField(ctx, warSt, null, grPhase(st).id), grNews(h, ctx, warSt)); }
   function record(rec) {
     rec.at = host.now(); rec.by = host.me.name || '';
     host.submit(host.ch('w-tower'), rec).catch(function () {});
@@ -426,48 +604,48 @@ function grStaff(el, host, ctx, ctrl) {
       h('div', { class: 'gr-line' }, '問不出關鍵問題時：' + (n.fallback || '（沒有）'))));
   }
 
-  /* ---- 關主・第二天（塔防）---- */
+  /* ---- 關主・第二天（城堡攻防）---- */
   function drawNpc2(ph) {
     var T = ctx.tById[lv], t = teams(), f = ctx.fById[t[sq]], lvF = T && ctx.fById[T.side], enemy = !!(lvF && lvF.id !== f.id);
     var lvs = h('div', { class: 'gr-btns' });
-    ctx.trials.forEach(function (x) { lvs.appendChild(h('button', { class: 'btn sm' + (x.id === lv ? ' on' : ''), onclick: function () { lv = x.id; host.save('lv', lv); pend = null; draw(); } }, (x.god && x.god !== '待命名' ? x.god + '・' : '') + x.name)); });
+    ctx.trials.forEach(function (x) { var xf = ctx.fById[x.side]; lvs.appendChild(h('button', { class: 'btn sm' + (x.id === lv ? ' on' : ''), style: xf ? { borderColor: xf.color, borderWidth: '2px' } : null, onclick: function () { lv = x.id; host.save('lv', lv); msg = ''; draw(); } }, (x.god && x.god !== '待命名' ? x.god + '・' : '') + x.name)); });
     var card = h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-msec' }, '我是哪一道試煉'), lvs, h('div', { class: 'gr-msec' }, '眼前是第幾隊'),
-      sqBtns(sq, function (s) { sq = s; host.save('sq', s); pend = null; draw(); }), famInfo(sq));
+      sqBtns(sq, function (s) { sq = s; host.save('sq', s); msg = ''; draw(); }), famInfo(sq));
     box.appendChild(card);
     if (!T) return;
-    card.appendChild(h('div', { class: 'gr-lv' + (enemy ? ' enemy' : '') }, h('b', null, T.name), '　' + (T.desc || ''), h('div', { class: 'small' }, '屬於' + (lvF ? lvF.name : '中立') + (enemy ? '：對第 ' + sq + ' 隊是敵方試煉，過關聖輝 ×' + ctx.eWin + '，失敗扣自己主塔 ' + ctx.eLose : ''))));
-    if (T.zero) card.appendChild(keyBlock('第零關過了：給第 ' + sq + ' 隊陣營鑰匙（打開陣營信）', sideCode(host, D, sq), st.reveal ? '控場已經全部揭曉，不用再給' : ''));
-    var lim = Number(T.limitMin) || ctx.limit, tk = T.id + '|' + sq, t0 = timers[tk];
+    var pts = Number(T.pts) || 0, q = warSt && warSt.s[sq] || [0, 0];
+    var what = ph.id === 'd2-wall' ? (enemy ? '築城期間不能闖敵方的關' : '通過＝城堡上限 +' + pts) :
+      ph.id === 'd2-war' ? (enemy ? '敵方來攻：通過＝攻擊 ' + pts + '（另加熟練度）' : '己方：通過＝回血（先副塔）') :
+      ph.id === 'd2-final' ? (enemy ? '敵方來攻：通過＝直接攻擊城堡' : '己方：通過＝蓄力') : '現在不是攻防階段';
+    card.appendChild(h('div', { class: 'gr-lv' + (enemy ? ' enemy' : '') }, h('b', null, T.name), '　' + (T.desc || ''),
+      h('div', { class: 'small' }, T.zero ? '第零關：只揭曉陣營，不影響血量' : '固定分數 ' + pts + '。第 ' + sq + ' 隊熟練度 +' + q[0] + '%' + (q[1] ? '、已蓄力' : '') + '。' + what)));
+    if (T.zero) { card.appendChild(keyBlock('第零關過了：給第 ' + sq + ' 隊陣營鑰匙（打開陣營信）', sideCode(host, D, sq), st.reveal ? '控場已經全部揭曉，不用再給' : '')); return; }
+    var tk = T.id + '|' + sq, t0 = timers[tk];
     var clock = h('div', { class: 'gr-clock' }, t0 ? mmss((host.now() - t0) / 1000) : '0:00');
-    var startBtn = h('button', { class: 'btn' + (t0 ? '' : ' primary') }, t0 ? '重新開始' : '開始計時');
-    startBtn.onclick = function () { timers[tk] = host.now(); host.save('timers', timers); pend = null; draw(); };
-    var base = { sq: sq, fid: f.id, lv: T.id, lvName: T.name };
-    var finish = function (kind, manual) {
-      var secs = manual ? 0 : t0 ? (host.now() - t0) / 1000 : 0;
-      var g = manual || (kind === 'late' ? 2 : grGlory(secs, lim)), pts = r1(enemy ? g * ctx.eWin : g);
+    var startBtn = h('button', { class: 'btn' }, t0 ? '重新開始' : '開始計時');
+    startBtn.onclick = function () { timers[tk] = host.now(); host.save('timers', timers); draw(); };
+    card.appendChild(h('div', { class: 'gr-timer' }, h('div', null, h('div', { class: 'small gr-mdim' }, '碼表（只供參考，不影響分數）'), clock), startBtn));
+    var over = warSt && warSt.w, ok = !over && (ph.id === 'd2-war' || ph.id === 'd2-final' || (ph.id === 'd2-wall' && !enemy));
+    var base = { sq: sq, fid: f.id, lv: T.id, lvName: T.name, side: T.side, ph: ph.id };
+    var done = function (act, amount, word) {
+      var secs = t0 ? Math.round((host.now() - t0) / 1000) : 0, team = base.sq;
       delete timers[tk]; host.save('timers', timers);
-      if (kind === 'fail') {
-        if (enemy) record(Object.assign({}, base, { pts: ctx.eLose, act: 'pen', secs: Math.round(secs) }));
-        msg = '第 ' + sq + ' 隊沒過「' + T.name + '」' + (enemy ? '，反噬扣自己主塔 ' + ctx.eLose : ''); pend = null; host.toast(msg); draw(); return;
+      if (act === 'pass' && host.activity) {   // 同一關重送是更新，所以上傳累計分數
+        var times = recs.filter(function (r) { return r.act === 'pass' && r.lv === T.id && String(r.sq) === team; }).length + 1;
+        host.scoreSafe({ stage: 'd2-' + T.id, stageName: T.name, team: Number(team), score: pts * times });
       }
-      if (host.activity) host.scoreSafe({ stage: 'd2-' + T.id, stageName: T.name, team: Number(sq), score: pts });
-      if (ph.id !== 'd2-war') { record(Object.assign({}, base, { pts: pts, act: 'wall', secs: Math.round(secs) })); msg = '第 ' + sq + ' 隊過了「' + T.name + '」，聖輝 ' + pts + '，加到自己主塔'; pend = null; host.toast(msg); draw(); return; }
-      pend = Object.assign({}, base, { pts: pts, secs: Math.round(secs) }); draw();
+      msg = '第 ' + team + ' 隊' + word + '「' + T.name + '」'; host.toast(msg);
+      record(Object.assign({}, base, { act: act, pts: amount, secs: secs })); draw();
     };
-    card.appendChild(h('div', { class: 'gr-timer' }, h('div', null, h('div', { class: 'small gr-mdim' }, '計時（上限 ' + lim + ' 分；一半時間內滿分 10）'), clock), startBtn));
-    if (pend && pend.sq === sq && pend.lv === T.id) {
-      var go = function (act, word) { var p = pend; record(Object.assign({}, p, { act: act })); msg = '第 ' + sq + ' 隊' + word + ' ' + p.pts; pend = null; host.toast(msg); draw(); };
-      card.appendChild(h('div', { class: 'gr-pend' }, h('div', { class: 'gr-big' }, '聖輝 ' + pend.pts), h('div', { class: 'small' }, (pend.secs ? '用時 ' + mmss(pend.secs) + '。' : '') + '請隊伍決定：'),
-        h('div', { class: 'gr-acts' }, h('button', { class: 'btn primary', onclick: function () { go('wall', '防守 +'); } }, '防守：加自己主塔'),
-          h('button', { class: 'btn danger', onclick: function () { go('atk', '攻擊 −'); } }, '攻擊：扣對方主塔'))));
-    } else {
-      var acts = h('div', { class: 'gr-acts' }, h('button', { class: 'btn primary', onclick: function () { finish('ok'); } }, '通過'), h('button', { class: 'btn', onclick: function () { finish('late'); } }, '超時放行（2 分）'));
-      if (enemy) acts.appendChild(h('button', { class: 'btn danger', onclick: function () { finish('fail'); } }, '失敗（反噬 −' + ctx.eLose + '）'));
-      card.appendChild(acts);
-      var man = h('input', { class: 'input', type: 'number', placeholder: '聖輝', style: { width: '90px' } });
-      card.appendChild(h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '8px', alignItems: 'center' } }, h('span', { class: 'small' }, '不計時的關，手動填：'), man,
-        h('button', { class: 'btn sm', onclick: function () { var v = r1(Number(man.value)); if (!(v > 0)) { host.toast('請填聖輝', true); return; } finish('ok', v); } }, '確定')));
-    }
+    var pass = h('button', { class: 'btn primary', onclick: function () {
+      host.modal({ title: '確認過關', body: h('div', null, '第 ' + sq + ' 隊通過「' + T.name + '」？送出後不能收回。'),
+        actions: [{ text: '取消' }, { text: '確定過關', cls: 'primary', onClick: function () { done('pass', pts, '通過了'); } }] });
+    } }, '通過');
+    pass.disabled = !ok;
+    var acts = h('div', { class: 'gr-acts' }, pass);
+    if (enemy && ctx.R.pen > 0 && ok) acts.appendChild(h('button', { class: 'btn danger', onclick: function () { done('pen', ctx.R.pen, '沒通過'); } }, '失敗（反噬 −' + ctx.R.pen + '）'));
+    card.appendChild(acts);
+    if (over) card.appendChild(h('div', { class: 'small' }, '城堡已經陷落，戰鬥結束。'));
     if (msg) card.appendChild(h('div', { class: 'small gr-mdim', style: { marginTop: '6px' } }, msg));
     card.appendChild(towers());
     clearInterval(tick);
@@ -481,17 +659,17 @@ function grStaff(el, host, ctx, ctrl) {
     box.appendChild(card);
     if (ph.day === 2) card.appendChild(keyBlock('陣營鑰匙：真名之謎過了以後給第 ' + gsq + ' 隊（打開陣營信）', sideCode(host, D, gsq), st.reveal ? '控場已經全部揭曉，不用再給' : ''));
     // 天賜／詛咒登記（第二天才算）
-    var gift = fam.gift || {}, curse = fam.curse || {}, gp = Number(gift.pts) || 5, cp = Number(curse.pts) || 3;
+    var gift = fam.gift || {}, curse = fam.curse || {}, gp = Math.round((Number(gift.pts) || 0.5) * ctx.R.trait), cp = Math.round((Number(curse.pts) || 0.3) * ctx.R.trait);
     var cust = h('input', { class: 'input', type: 'number', placeholder: '分數', style: { width: '90px' } });
     var mineR = recs.filter(function (r) { return String(r.sq) === gsq && (r.act === 'gift' || r.act === 'curse'); });
-    var tc = h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-msec' }, '天賜加分／詛咒扣分（算在自己主塔上，分數暫定）'));
+    var tc = h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-msec' }, '天賜加分／詛咒扣分（算在自己血量上，數值暫定）'));
     if (ph.day === 1) tc.appendChild(h('div', { class: 'small gr-mdim' }, '第一天詛咒會出現但不扣分，天賜還沒啟用。'));
     else {
       tc.appendChild(h('div', { class: 'gr-acts' },
-        h('button', { class: 'btn primary', onclick: function () { record({ sq: gsq, fid: f.id, pts: gp, act: 'gift', lvName: gift.name || '天賜' }); host.toast('天賜 +' + gp); draw(); } }, '天賜「' + (gift.name || '') + '」+' + gp),
-        h('button', { class: 'btn danger', onclick: function () { record({ sq: gsq, fid: f.id, pts: cp, act: 'curse', lvName: curse.name || '詛咒' }); host.toast('詛咒 −' + cp); draw(); } }, '詛咒「' + (curse.name || '') + '」沒做到 −' + cp)));
+        h('button', { class: 'btn primary', onclick: function () { record({ sq: gsq, fid: f.id, ph: ph.id, pts: gp, act: 'gift', lvName: gift.name || '天賜' }); host.toast('天賜 +' + gp); draw(); } }, '天賜「' + (gift.name || '') + '」+' + gp),
+        h('button', { class: 'btn danger', onclick: function () { record({ sq: gsq, fid: f.id, ph: ph.id, pts: cp, act: 'curse', lvName: curse.name || '詛咒' }); host.toast('詛咒 −' + cp); draw(); } }, '詛咒「' + (curse.name || '') + '」沒做到 −' + cp)));
       tc.appendChild(h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '8px', alignItems: 'center' } }, h('span', { class: 'small' }, '其他：'), cust,
-        h('button', { class: 'btn sm', onclick: function () { var v = r1(Number(cust.value)); if (!v) return; record({ sq: gsq, fid: f.id, pts: Math.abs(v), act: v > 0 ? 'gift' : 'curse', lvName: '隊輔登記' }); draw(); } }, '登記（負數＝扣分）')));
+        h('button', { class: 'btn sm', onclick: function () { var v = r1(Number(cust.value)); if (!v) return; record({ sq: gsq, fid: f.id, ph: ph.id, pts: Math.abs(v), act: v > 0 ? 'gift' : 'curse', lvName: '隊輔登記' }); draw(); } }, '登記（負數＝扣分）')));
     }
     if (mineR.length) tc.appendChild(h('div', { class: 'gr-log' }, mineR.slice(-6).reverse().map(function (r) { return h('div', { class: 'small' }, hm(r.at) + '　' + grActName(r.act) + (r.act === 'gift' ? ' +' : ' −') + r.pts + '　' + (r.lvName || '')); })));
     box.appendChild(tc);
@@ -499,7 +677,7 @@ function grStaff(el, host, ctx, ctrl) {
     ctx.npcs.forEach(function (n) { dots.appendChild(h('span', { class: 'gr-dot' + (g.got[n.id] ? ' on' : ''), style: g.got[n.id] ? { background: f.color } : null }, n.name)); });
     var cards = h('div', { class: 'small' }, '神諭卡已用 ' + Object.keys(g.cards || {}).length + ' / 3' + Object.keys(g.cards || {}).map(function (k) { var x = ctx.byId[g.cards[k].npc]; return '　第' + k + '張→' + (x ? x.name : '?'); }).join(''));
     box.appendChild(h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-msec' }, '第一天：過了幾關　' + Object.keys(g.got).length + ' / ' + ctx.npcs.length), dots, cards,
-      ph.day === 2 ? h('div', null, h('div', { class: 'gr-msec' }, '兩座主塔'), towers()) : null));
+      ph.day === 2 ? h('div', null, h('div', { class: 'gr-msec' }, '戰場'), towers()) : null));
   }
 
   /* ---- 控場 ---- */
@@ -539,12 +717,13 @@ function grStaff(el, host, ctx, ctrl) {
     var cl = h('div', { class: 'gr-cardlist' });
     for (var j = 1; j <= ctx.nSq; j++) cl.appendChild(h('div', { class: 'small' }, '第 ' + j + ' 隊（' + grFam(ctx, j).name + '）　' + [1, 2, 3].map(function (n) { return cardCode(host, D, String(j), n); }).join('　')));
     box.appendChild(h('div', { class: 'card gr-mcard' }, h('details', null, h('summary', { class: 'gr-msec' }, '上古神諭卡序號（印卡用，每隊 3 張）'), cl)));
-    var hp = warSt && warSt.hp, tl = warSt && warSt.t, win = null;
-    if (ph.day === 2 && hp) win = hp[ctx.F[0].id] >= hp[ctx.F[1].id] ? ctx.F[0] : ctx.F[1];
+    var tl = warSt && warSt.t, win = null;
+    var pct = function (fw) { var x = warSt.f[fw.id]; return x[0] / x[1]; };
+    if (ph.day === 2 && warSt) win = warSt.w ? ctx.fById[warSt.w] : pct(ctx.F[0]) >= pct(ctx.F[1]) ? ctx.F[0] : ctx.F[1];
     else if (tl) win = (tl[ctx.F[0].id] || {}).pct >= (tl[ctx.F[1].id] || {}).pct ? ctx.F[0] : ctx.F[1];
     var endBtn = h('button', { class: 'btn danger' }, st.phase === 'end' ? '已宣布：' + (ctx.fById[st.winner] || {}).name : '宣布結局');
     endBtn.onclick = function () {
-      host.modal({ title: '宣布結局', body: h('div', null, '照目前主塔血量領先的是「' + (win ? win.name : '？') + '」。也可以手動選。'),
+      host.modal({ title: '宣布結局', body: h('div', null, '照目前城堡血量比例領先的是「' + (win ? win.name : '？') + '」。也可以手動選。'),
         actions: [{ text: '取消' }].concat(ctx.F.map(function (fw) { return { text: fw.name + '獲勝', cls: win === fw ? 'primary' : '', onClick: function () { set({ phase: 'end', winner: fw.id }); host.toast('已宣布：' + fw.name); } }; })) });
     };
     box.appendChild(h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-msec' }, '結局'), endBtn));
@@ -563,12 +742,13 @@ function grStaff(el, host, ctx, ctrl) {
       recs = out.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
     }, function () {}));
     return Promise.all(jobs).then(function () {
-      var log = recs.slice(-40).map(function (r) { return { sq: r.sq, act: r.act, pts: r.pts, at: r.at, lvName: r.lvName }; });
-      var w = { v: host.now(), at: host.now(), t: grTally(ctx, teams(), per), hp: grTowers(ctx, recs), log: log };
+      var w = grWarState(grBattle(ctx, recs, grPhase(st).id), recs.length, host.now());
+      w.t = grTally(ctx, teams(), per);
       war.sync.setState(w); warSt = w; if (!typing()) draw();
     });
   }
-  ctrl.on(function (s) { st = s || {}; if (!typing()) draw(); });
+  var lastPh = st.phase;
+  ctrl.on(function (s) { st = s || {}; if (st.phase !== lastPh) { lastPh = st.phase; load(); } if (!typing()) draw(); });
   draw();
-  host.every(45000, load, { now: true });
+  host.every(12000 + Math.floor(Math.random() * 3000), load, { now: true });
 }

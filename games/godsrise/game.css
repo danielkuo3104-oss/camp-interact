@@ -86,3 +86,19 @@
 .gr-clock { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .gr-pend { margin-top: 10px; padding: 10px; border-radius: 10px; border: 2px solid #2c2440; }
 .gr-cardlist { line-height: 1.9; font-family: ui-monospace, monospace; }
+
+.gr-field { width: 100%; height: auto; border-radius: 12px; display: block; }
+.gr-news { margin-top: 8px; display: grid; gap: 4px; }
+.gr-nrow { font-size: 14px; padding: 6px 8px; border-left: 3px solid #b8862b; background: rgba(128,128,128,.12); }
+.gr-field .gr-hit { animation: gr-hit .5s 3; }
+.gr-field .gr-heal { animation: gr-heal .8s 2; }
+@keyframes gr-hit { 50% { filter: brightness(1.8) sepia(1) hue-rotate(-50deg) saturate(6); } }
+@keyframes gr-heal { 50% { filter: brightness(1.5) sepia(1) hue-rotate(60deg) saturate(4); } }
+@media (prefers-reduced-motion: reduce) { .gr-field g { animation: none; } }
+.gr-field .gr-flame > path { animation: gr-flick .9s ease-in-out infinite alternate; transform-origin: 0 0; }
+.gr-field .gr-pulse { animation: gr-pulse 2.6s ease-in-out infinite alternate; }
+.gr-field .gr-swirl { animation: gr-swirl 3s linear infinite; }
+@keyframes gr-flick { to { transform: scale(.88, 1.14); } }
+@keyframes gr-pulse { from { opacity: .55; } to { opacity: 1; } }
+@keyframes gr-swirl { to { stroke-dashoffset: 216; } }
+@media (prefers-reduced-motion: reduce) { .gr-field * { animation: none !important; } }
