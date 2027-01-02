@@ -98,8 +98,8 @@ function grRules(D) {
 function grKey(r) { return [r.at, r.sq || '', r.act, r.lv || r.ev || ''].join('|'); }
 /** 扣掉被撤銷的紀錄 */
 function grLive(recs) {
-  var off = {}; recs.forEach(function (r) { if (r.act === 'undo') off[r.ref] = 1; });
-  return recs.filter(function (r) { return r.act !== 'undo' && !off[grKey(r)]; });
+  var off = {}, cut = 0; recs.forEach(function (r) { if (r.act === 'undo') off[r.ref] = 1; else if (r.act === 'reset') cut = Math.max(cut, Number(r.at) || 0); });
+  return recs.filter(function (r) { return r.act !== 'undo' && r.act !== 'reset' && (Number(r.at) || 0) > cut && !off[grKey(r)]; });
 }
 /** 決戰倒數剩下時間對應的狂暴級數：最後 3／2／1 分鐘＝1／2／3 */
 function grRage(cd, at) { if (!cd) return 0; var left = cd - at; return left <= 60000 ? 3 : left <= 120000 ? 2 : left <= 180000 ? 1 : 0; }
@@ -853,6 +853,12 @@ function grStaff(el, host, ctx, ctrl) {
       evRow('決戰倒數（泰坦之戰）', [evBtn('開始 ' + ctx.R.finalMin + ' 分鐘倒數', GR_EV.countdown, '開始倒數。最後 3 分鐘攻擊力逐分提高。', { ev: 'countdown', min: ctx.R.finalMin }, ph.id !== 'd2-final')])));
     var showUrl = new URL(location.href); showUrl.searchParams.set('view', 'show');
     box.appendChild(h('div', { class: 'card gr-mcard' }, h('a', { class: 'btn', href: showUrl.href, target: '_blank' }, '打開投影畫面')));
+    box.appendChild(h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-msec' }, '重新開始'),
+      h('div', { class: 'small gr-dim' }, '血量、熟練度、事件、快訊和戰功榜全部清掉，回到築城階段。'),
+      h('button', { class: 'btn danger', onclick: function () {
+        host.modal({ title: '戰場歸零', body: h('div', null, '兩邊血量回到一開始，戰場紀錄全部清掉，無法在畫面上復原。小隊的解謎進度和已上傳的團隊分數不受影響。'), actions: [{ text: '取消' }, { text: '歸零', cls: 'primary', onClick: function () {
+          record({ act: 'reset', ph: ph.id }); set({ phase: 'd2-wall', winner: null }); host.toast('戰場已歸零'); } }] });
+      } }, '戰場歸零')));
     var prog = h('div');
     if (warSt && warSt.t) ctx.F.forEach(function (f) { var x = warSt.t[f.id] || { pct: 0, got: 0, max: 0 }; prog.appendChild(h('div', { class: 'small' }, h('b', { style: { color: f.color } }, f.name), '　第一天進度 ' + x.pct + '%（' + x.got + '/' + x.max + '）')); });
     var log = h('div', { class: 'gr-log' });
