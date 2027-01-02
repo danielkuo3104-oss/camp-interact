@@ -16,7 +16,7 @@ CampGame.register({
     var ctx = grCtx(host.data);
     if (!ctx.npcs.length || ctx.F.length < 2) { el.appendChild(host.h('div', { class: 'card' }, '這個活動還沒設定關卡或陣營')); return; }
     var ctrl = host.stage('ctrl', { fast: 3000, slow: 10000 });
-    if (host.mode === 'player') grPlayer(el, host, ctx, ctrl); else grStaff(el, host, ctx, ctrl);
+    if (host.param('view') === 'show') grShow(el, host, ctx, ctrl); else if (host.mode === 'player') grPlayer(el, host, ctx, ctrl); else grStaff(el, host, ctx, ctrl);
   }
 });
 
@@ -88,35 +88,64 @@ function grRules(D) {
   var n = function (k, d) { var v = D[k]; return v === '' || v === undefined || v === null || !isFinite(Number(v)) ? d : Number(v); };
   return { castle: n('castleHp', 10000), sub: n('subHp', 5000), build: n('buildCap', 5000), heal: n('healPct', 50),
     gain: [n('mastery1', 10), n('mastery2', 5), n('mastery3', 2)], mCap: n('masteryCap', 50),
-    charge: n('chargePct', 50), final: n('finalPct', 50), first: n('firstBreakPct', 20), pen: n('penaltyHp', 0), trait: n('traitScale', 1000) };
+    charge: n('chargePct', 50), final: n('finalPct', 50), first: n('firstBreakPct', 20), pen: n('penaltyHp', 0), trait: n('traitScale', 1000),
+    evMin: n('eventMin', 3), zeus: n('zeusPct', 100), ares: n('aresPct', 50), athena: n('athenaHp', 2000), finalMin: n('finalMin', 10), rage: n('ragePct', 50), low: n('lowPct', 30) };
 }
 /**
  * 依時間順序重算整場（每支手機算出來一樣）。
  * recs：{sq, fid, lv, lvName, pts, act, ph, side, at}；act＝pass（新）／gift／curse／pen，舊的 wall／atk 照樣認得。
  */
+function grKey(r) { return [r.at, r.sq || '', r.act, r.lv || r.ev || ''].join('|'); }
+/** 扣掉被撤銷的紀錄 */
+function grLive(recs) {
+  var off = {}; recs.forEach(function (r) { if (r.act === 'undo') off[r.ref] = 1; });
+  return recs.filter(function (r) { return r.act !== 'undo' && !off[grKey(r)]; });
+}
+/** 決戰倒數剩下時間對應的狂暴級數：最後 3／2／1 分鐘＝1／2／3 */
+function grRage(cd, at) { if (!cd) return 0; var left = cd - at; return left <= 60000 ? 3 : left <= 120000 ? 2 : left <= 180000 ? 1 : 0; }
 function grBattle(ctx, recs, phase) {
-  var R = ctx.R, S = { f: {}, s: {}, news: [], winner: '', first: '' };
+  var R = ctx.R, S = { f: {}, s: {}, news: [], winner: '', first: '', buffs: [], big: [], st: {}, cd: 0, cdMin: 0 }, lows = {};
+  function big(at, k, x) { S.big.push([at, k, x || '']); }
+  function stat(r) { var k = String(r.sq); return S.st[k] || (S.st[k] = [0, 0, 0]); }
+  function buff(k, x, at) { return S.buffs.some(function (b) { return b[0] === k && b[1] === x && at >= b[3] && at < b[2]; }); }
   ctx.F.forEach(function (f) { S.f[f.id] = { hp: R.castle, max: R.castle, sub: R.sub }; });
   function sqd(k) { return S.s[k] || (S.s[k] = { m: 0, charge: 0, times: {} }); }
-  function news(r, k, n, to) { S.news.push({ at: Number(r.at) || 0, sq: String(r.sq || ''), f: r.fid, k: k, n: Math.round(n || 0), to: to || '' }); }
+  function news(r, k, n, to) {
+    S.news.push({ at: Number(r.at) || 0, sq: String(r.sq || ''), f: r.fid, k: k, n: Math.round(n || 0), to: to || '', lv: r.lv || '' });
+    if (r.sq && (r.act === 'pass' || r.act === 'atk')) { if (k === 'atk') stat(r)[0] += Math.round(n); else if (k === 'heal' || k === 'build') stat(r)[1] += Math.round(n); }
+  }
   function razeSubs() { ctx.F.forEach(function (f) { S.f[f.id].sub = 0; }); }
   function hurt(r, fid, dmg, subFirst) {
     var t = S.f[fid];
     if (subFirst && t.sub > 0) {            // 副塔先擋，超出的傷害不打到城堡
       var a = Math.min(t.sub, dmg); t.sub -= a; news(r, 'atk', a, 'sub');
-      if (!t.sub) { if (!S.first) S.first = r.fid; news(r, 'break', 0, fid); }
+      if (!t.sub) { if (!S.first) S.first = r.fid; news(r, 'break', 0, fid); big(r.at, 'break', fid); }
       return;
     }
     var b = Math.min(t.hp, dmg); t.hp -= b; news(r, 'atk', b, 'castle');
-    if (!t.hp) { S.winner = grOther(ctx, fid).id; news(r, 'win', 0, fid); }
+    if (!t.hp) { S.winner = grOther(ctx, fid).id; news(r, 'win', 0, fid); big(r.at, 'win', S.winner); }
+    else if (!lows[fid] && t.hp * 100 < t.max * R.low) { lows[fid] = 1; big(r.at, 'low', fid); }
   }
   function heal(r, fid, amt) {
     var t = S.f[fid];
     if (t.sub > 0) { var a = Math.min(ctx.R.sub - t.sub, amt); t.sub += a; if (a > 0) news(r, 'heal', a, 'sub'); return; }
     var b = Math.min(t.max - t.hp, amt); t.hp += b; if (b > 0) news(r, 'heal', b, 'castle');
   }
-  recs.slice().sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).forEach(function (r) {
-    if (S.winner || !S.f[r.fid]) return;
+  grLive(recs).sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).forEach(function (r) {
+    if (S.winner) return;
+    if (r.act === 'event') {
+      var at = Number(r.at) || 0, until = at + R.evMin * 60000, x = r.ev === 'zeus' ? r.lv : r.fid;
+      if (r.ph === 'd2-final') razeSubs();
+      if (r.ev === 'athena' && S.f[r.fid]) { var t = S.f[r.fid]; t.hp += R.athena; t.max = Math.max(t.max, t.hp); }
+      else if (r.ev === 'ares' || r.ev === 'zeus') S.buffs.push([r.ev, x, until, at]);
+      else if (r.ev === 'raze') ctx.F.forEach(function (f) { if (r.fid === 'all' || r.fid === f.id) S.f[f.id].sub = 0; });
+      else if (r.ev === 'countdown') { S.cdMin = Number(r.min) || R.finalMin; S.cd = at + S.cdMin * 60000; }
+      else return;
+      big(at, r.ev, x);
+      S.news.push({ at: at, sq: '', f: r.fid, k: 'ev', n: 0, to: r.ev, lv: r.lv || '' });
+      return;
+    }
+    if (!S.f[r.fid]) return;
     var me = S.f[r.fid], foe = grOther(ctx, r.fid).id, p = Math.max(0, Number(r.pts) || 0), ph = r.ph || 'd2-war';
     if (ph === 'd2-final') razeSubs();
     if (r.act === 'gift' || r.act === 'wall') {
@@ -129,6 +158,7 @@ function grBattle(ctx, recs, phase) {
     if (r.act !== 'pass') return;
     var q = sqd(String(r.sq)), own = r.side === r.fid;
     if (ph === 'd2-wall' && !own) return;
+    stat(r)[2]++;
     var times = q.times[r.lv] || 0, bonus = q.m;
     q.times[r.lv] = times + 1; q.m = Math.min(R.mCap, q.m + (R.gain[times] || 0));
     if (ph === 'd2-wall') { var x = Math.min(R.castle + R.build - me.max, p); me.max += x; me.hp += x; news(r, 'build', x); }
@@ -136,7 +166,9 @@ function grBattle(ctx, recs, phase) {
       if (ph === 'd2-final') { q.charge = 1; news(r, 'charge', 0); }
       else heal(r, r.fid, Math.round(p * R.heal / 100 * (100 + bonus) / 100));
     } else {
-      if (ph === 'd2-final') { bonus += R.final + (q.charge ? R.charge : 0) + (S.first === r.fid ? R.first : 0); q.charge = 0; }
+      if (buff('ares', r.fid, r.at)) bonus += R.ares;
+      if (buff('zeus', r.lv, r.at)) bonus += R.zeus;
+      if (ph === 'd2-final') { bonus += R.final + (q.charge ? R.charge : 0) + (S.first === r.fid ? R.first : 0) + R.rage * grRage(S.cd, r.at); q.charge = 0; }
       hurt(r, foe, Math.round(p * (100 + bonus) / 100), ph !== 'd2-final');
     }
   });
@@ -148,9 +180,67 @@ function grWarState(S, n, now) {
   var f = {}, s = {};
   Object.keys(S.f).forEach(function (k) { var x = S.f[k]; f[k] = [x.hp, x.max, x.sub]; });
   Object.keys(S.s).forEach(function (k) { s[k] = [S.s[k].m, S.s[k].charge]; });
-  return { v: now, at: now, n: n, f: f, s: s, w: S.winner, nw: S.news.slice(-10).map(function (e) { return [e.at, e.sq, e.f, e.k, e.n, e.to]; }) };
+  return { v: now, at: now, n: n, f: f, s: s, w: S.winner, cd: S.cd, cm: S.cdMin, st: S.st, big: S.big.slice(-6),
+    bf: S.buffs.filter(function (b) { return b[2] > now; }).slice(-4).map(function (b) { return b.slice(0, 3); }),
+    nw: S.news.slice(-10).map(function (e) { return [e.at, e.sq, e.f, e.k, e.n, e.to, e.lv]; }) };
+}
+var GR_EV = { athena: '雅典娜的庇護', ares: '戰神怒火', zeus: '宙斯之雷', raze: '天崩', countdown: '決戰倒數' };
+/** 大事件的標題與說明（只有大事件才跳整頁） */
+function grBigText(ctx, b) {
+  var k = b[1], x = b[2], f = ctx.fById[x], nm = f ? f.name : '雙方', R = ctx.R, T = ctx.tById[x];
+  var t = { break: [nm + '副塔崩塌', '城堡已經暴露在敵人面前'], win: [nm + '獲勝', '敵方城堡陷落'], low: [nm + '城堡告急', '血量低於 ' + R.low + '%'],
+    athena: [GR_EV.athena, nm + '城堡 +' + R.athena], ares: [GR_EV.ares, nm + '攻擊 +' + R.ares + '%，持續 ' + R.evMin + ' 分鐘'],
+    zeus: [GR_EV.zeus, '「' + (T ? T.name : '') + '」攻擊 +' + R.zeus + '%，持續 ' + R.evMin + ' 分鐘'], raze: [GR_EV.raze, nm + '副塔被神力摧毀'],
+    countdown: [GR_EV.countdown, '最後 3 分鐘，攻擊力逐分提高'] }[k] || [k, ''];
+  return { title: t[0], sub: t[1], color: f ? f.color : '#b9862f' };
+}
+function grBigShow(host, x) {
+  var h = host.h, box = h('div', { class: 'gr-over', style: { '--ev': x.color } }, h('div', { class: 'gr-over-t' }, x.title), h('div', { class: 'gr-over-s' }, x.sub));
+  var old = document.querySelector('.gr-over'); if (old) old.remove();
+  var done = function () { if (box.parentNode) box.remove(); };
+  box.onclick = done; document.body.appendChild(box); host.fx.buzz(200); setTimeout(done, 3800);
+}
+/** 只播放開著畫面之後才發生的大事件 */
+function grBigWatch(host, ctx) {
+  var seen = null;
+  return function (w) {
+    var list = w.big || [], top = list.length ? list[list.length - 1][0] : 0;
+    if (seen !== null && top > seen) grBigShow(host, grBigText(ctx, list[list.length - 1]));
+    seen = Math.max(seen || 0, top);
+  };
+}
+/** 儀式進度、決戰倒數、進行中的神力 */
+function grBanner(h, ctx, war, phase, now) {
+  var A = ctx.F[0], B = ctx.F[1], cd = war && war.cd || 0, w = war && war.w;
+  var pct = phase === 'd2-wall' ? 25 : phase === 'd2-war' ? 50 : phase === 'd2-final' ? 60 : 10;
+  if (phase === 'd2-final' && cd) pct = Math.round(60 + 40 * Math.max(0, Math.min(1, 1 - (cd - now) / ((war.cm || ctx.R.finalMin) * 60000))));
+  if (w) pct = w === B.id ? 100 : 0;
+  var label = w === B.id ? '遺忘儀式完成' : w === A.id ? '遺忘儀式中止' : '遺忘儀式　' + pct + '%';
+  var buffs = (war && war.bf || []).filter(function (b) { return b[2] > now; });
+  return h('div', { class: 'gr-banner' },
+    h('div', { class: 'gr-rit' }, h('i', { style: { width: pct + '%' } }), h('b', null, label)),
+    phase === 'd2-final' && cd && !w ? h('div', { class: 'gr-cd', 'data-end': String(cd) }, grLeft(cd, now)) : null,
+    buffs.length ? h('div', { class: 'gr-buffs' }, buffs.map(function (b) { var x = grBigText(ctx, [0, b[0], b[1]]); return h('span', null, x.title + '　' + x.sub.split('，')[0] + '　剩 ', h('em', { class: 'gr-left', 'data-end': String(b[2]) }, mmss((b[2] - now) / 1000))); })) : null);
+}
+function grLeft(end, now) { var r = grRage(end, now); return (end > now ? '決戰倒數 ' + mmss((end - now) / 1000) : '時間到，狂暴持續') + (r ? '　狂暴 ' + r + ' 級' : ''); }
+/** 每秒更新畫面上的倒數；最後 3 分鐘整頁加紅框 */
+function grTick(host, root) {
+  host.every(1000, function () {
+    var now = host.now();
+    root.querySelectorAll('.gr-cd').forEach(function (e) { e.textContent = grLeft(Number(e.getAttribute('data-end')), now); });
+    root.querySelectorAll('.gr-left').forEach(function (e) { e.textContent = mmss(Math.max(0, Number(e.getAttribute('data-end')) - now) / 1000); });
+    var c = root.querySelector('.gr-cd'); root.classList.toggle('gr-raging', !!c && grRage(Number(c.getAttribute('data-end')), now) > 0);
+  });
+}
+/** 結算戰功榜 */
+function grResults(h, ctx, war, teams) {
+  var st = war && war.st || {}, rows = Object.keys(st).sort(function (a, b) { return st[b][0] - st[a][0] || st[b][1] - st[a][1]; });
+  return h('div', { class: 'gr-res' }, h('div', { class: 'gr-ct' }, '戰功榜'), h('table', null,
+    h('tr', null, h('th', null, '名次'), h('th', null, '小隊'), h('th', null, '造成傷害'), h('th', null, '建設與修復'), h('th', null, '過關')),
+    rows.map(function (k, i) { var f = ctx.fById[teams[k]]; return h('tr', null, h('td', null, String(i + 1)), h('td', { style: { color: f ? f.color : '' } }, '第 ' + k + ' 隊'), h('td', null, String(st[k][0])), h('td', null, String(st[k][1])), h('td', null, String(st[k][2]))); })));
 }
 function grNewsText(ctx, e) {
+  if (e[3] === 'ev') { var x = grBigText(ctx, [0, e[5], e[5] === 'zeus' ? e[6] : e[2]]); return x.title + '：' + x.sub; }
   var me = ctx.fById[e[2]]; if (!me) return '';
   var who = me.name + (e[1] ? '第 ' + e[1] + ' 隊' : ''), k = e[3], n = e[4], part = e[5] === 'sub' ? '副塔' : '城堡';
   if (k === 'atk') return who + '進攻！' + grOther(ctx, me.id).name + part + ' −' + n;
@@ -163,7 +253,7 @@ function grNewsText(ctx, e) {
   if (k === 'win') return (ctx.fById[e[5]] || {}).name + '的城堡陷落！';
   return '';
 }
-function grActName(a) { return { pass: '過關', wall: '築城', atk: '攻擊', pen: '反噬', gift: '天賜', curse: '詛咒' }[a] || a; }
+function grActName(a) { return { event: '事件', undo: '撤銷', pass: '過關', wall: '築城', atk: '攻擊', pen: '反噬', gift: '天賜', curse: '詛咒' }[a] || a; }
 function grTally(ctx, teams, per) {
   var out = {}, n = ctx.npcs.length;
   ctx.F.forEach(function (f) { out[f.id] = { got: 0, max: 0 }; });
@@ -266,6 +356,7 @@ function grField(ctx, war, mine, phase, prev) {
   path('M0 -34 L10 -10 L34 0 L10 10 L0 34 L-10 10 L-34 0 L-10 -10 Z', '#fff', vx);
   label(vx, 0, 96, 'CHAOS', 28, '#e9dcff');
 
+  var where = {};
   ctx.F.forEach(function (f, i) {
     var x = war && war.f[f.id] || [ctx.R.castle, ctx.R.castle, ctx.R.sub], o = prev && prev.f[f.id], b = bases[i], t = subs[i], ratio = x[0] / x[1];
     var cls = !o ? '' : x[0] + x[2] < o[0] + o[2] ? 'gr-hit' : x[0] + x[2] > o[0] + o[2] ? 'gr-heal' : '';
@@ -273,7 +364,7 @@ function grField(ctx, war, mine, phase, prev) {
 
     // 試煉位置
     ctx.trials.filter(function (q) { return q.side === f.id && !q.zero; }).slice(0, 4).forEach(function (q, k) {
-      var p = spots[i][k];
+      var p = spots[i][k]; where[q.id] = p;
       el('circle', { cx: p[0], cy: p[1], r: 40, fill: glow });
       path('M' + p[0] + ' ' + (p[1] - 30) + ' l30 30 l-30 30 l-30 -30 Z', '#15121a', svg, { stroke: f.color, 'stroke-width': 5 });
       label(svg, p[0], p[1] + 10, q.god && q.god !== '待命名' ? q.god.charAt(0) : String(k + 1), 28);
@@ -323,6 +414,16 @@ function grField(ctx, war, mine, phase, prev) {
     bar(t[0] - 55, t[1] + 64, 110, 10, x[2], ctx.R.sub);
     label(svg, t[0], t[1] + 104, x[2] > 0 ? '副塔 ' + x[2] : '副塔已毀', 24);
   });
+  // 新發生的攻擊：從關卡射向對方
+  if (prev && war) {
+    var last = prev.nw.length ? prev.nw[prev.nw.length - 1][0] : 0;
+    war.nw.filter(function (e) { return e[0] > last && e[3] === 'atk' && where[e[6]]; }).slice(-3).forEach(function (e) {
+      var j = ctx.F[0].id === e[2] ? 1 : 0, to = e[5] === 'sub' ? subs[j] : bases[j], from = where[e[6]], d = 'M' + from[0] + ' ' + from[1] + ' L' + to[0] + ' ' + to[1], col = ctx.fById[e[2]].color;
+      path(d, 'none', svg, { stroke: col, 'stroke-width': 18, 'stroke-linecap': 'round', class: 'gr-beam', pathLength: 100 });
+      path(d, 'none', svg, { stroke: '#fff', 'stroke-width': 6, 'stroke-linecap': 'round', class: 'gr-beam', pathLength: 100 });
+      el('text', { x: to[0], y: to[1] - 20, 'text-anchor': 'middle', 'font-size': 56, 'font-weight': 900, fill: '#fff', stroke: '#a01808', 'stroke-width': 8, 'paint-order': 'stroke', class: 'gr-dmg' }, svg, '−' + e[4]);
+    });
+  }
   return svg;
 }
 function grNews(h, ctx, war) {
@@ -340,6 +441,28 @@ function grFamBlock(h, fam, day) {
     h('div', { class: 'gr-trait curse' }, h('b', null, '詛咒　' + (c.name || '')), h('div', null, c.text || '—'), h('div', { class: 'small gr-dim' }, (c.judge ? '誰判定：' + c.judge + '　' : '') + (c.penalty ? '沒做到：' + c.penalty + '　' : '') + '［' + ts.curse + '］')));
 }
 
+/* ================= 投影（view=show） ================= */
+function grShow(el, host, ctx, ctrl) {
+  var h = host.h, st = ctrl.get() || {}, war = null, prev = null, watch = grBigWatch(host, ctx);
+  var root = h('div', { class: 'gr-show' }); el.appendChild(root);
+  function render() {
+    var ph = grPhase(st), over = war && war.w || st.phase === 'end';
+    clear(root);
+    root.appendChild(h('div', { class: 'gr-show-h' }, h('b', null, ph.name), h('span', null, ph.say)));
+    root.appendChild(grBanner(h, ctx, war, ph.id, host.now()));
+    root.appendChild(h('div', { class: 'gr-show-b' }, h('div', { class: 'gr-show-map' }, grField(ctx, war, null, ph.id, prev)),
+      h('div', { class: 'gr-show-side' }, over ? grResults(h, ctx, war, grTeams(ctx, st)) : null, grNews(h, ctx, war))));
+  }
+  var lastPh = st.phase;
+  ctrl.on(function (s) {
+    st = s || {};
+    if (st.phase !== lastPh) { lastPh = st.phase; var ph = grPhase(st); if (ph.day === 2) grBigShow(host, { title: ph.name, sub: ph.say, color: '#b9862f' }); }
+    render();
+  });
+  grWatchWar(host, { peek: true, fast: 3000, slow: 8000 }, function (w) { prev = war; war = w; watch(w); render(); prev = null; });
+  render(); grTick(host, root);
+}
+
 /* ================= 學員 ================= */
 function grPlayer(el, host, ctx, ctrl) {
   var h = host.h, D = ctx.D, sq = host.me.squad;
@@ -348,6 +471,7 @@ function grPlayer(el, host, ctx, ctrl) {
   var ch = host.ch('sq' + sq + '-gr'), mine = host.load('mine', null) || {};
   mine = { got: mine.got || {}, side: !!mine.side, cards: mine.cards || {} };
   var st = ctrl.get() || {}, warSt = null, prevWar = null, tab = host.load('tab', 'adv'), seenW = host.load('seenW', []) || [];
+  var watch = grBigWatch(host, ctx), lastPhase = st.phase;
   var root = h('div', { class: 'gr-root' }), head = h('div', { class: 'gr-head' }), tabs = h('div', { class: 'gr-tabs' }), body = h('div', { class: 'gr-body' });
   root.appendChild(head); root.appendChild(tabs); root.appendChild(body); el.appendChild(root);
   var code = h('input', { class: 'input gr-code', placeholder: '輸入密鑰或神諭卡序號', autocomplete: 'off', autocapitalize: 'characters' });
@@ -419,8 +543,9 @@ function grPlayer(el, host, ctx, ctrl) {
     if (ph.day === 2 && !revealed()) body.appendChild(h('div', { class: 'gr-card gr-letter' }, h('div', { class: 'gr-ct' }, '陣營信（還沒打開）'), h('div', { class: 'small' }, '解開真名之謎後，把拿到的陣營鑰匙輸入在下面。')));
     body.appendChild(codeCard());
     if (ph.day === 2) {
-      body.appendChild(h('div', { class: 'gr-card' }, h('div', { class: 'gr-ct' }, '戰場'), grField(ctx, warSt, f && f.id, ph.id, prevWar), grNews(h, ctx, warSt),
+      body.appendChild(h('div', { class: 'gr-card' }, h('div', { class: 'gr-ct' }, '戰場'), grBanner(h, ctx, warSt, ph.id, host.now()), grField(ctx, warSt, f && f.id, ph.id, prevWar), grNews(h, ctx, warSt),
         h('div', { class: 'small gr-dim' }, warSt ? '更新時間 ' + hm(warSt.at || host.now()) : '等待戰況…')));
+      if (warSt && (warSt.w || ph.id === 'end')) body.appendChild(h('div', { class: 'gr-card' }, grResults(h, ctx, warSt, grTeams(ctx, st))));
       var me = warSt && warSt.s[sq] || [0, 0];
       body.appendChild(h('div', { class: 'gr-card' }, h('div', { class: 'gr-ct' }, '小隊熟練度 +' + me[0] + '%'), h('div', { class: 'small gr-dim' }, me[1] ? '已蓄力：下一次攻擊 +' + ctx.R.charge + '%' : '過關累積熟練度，攻擊和回血更強。')));
     }
@@ -508,18 +633,19 @@ function grPlayer(el, host, ctx, ctrl) {
     var fid = function () { return revealed() && myF() ? myF().id : null; };
     var before = grWhispers(ctx, st, fid()).length;
     st = s || {};
+    if (st.phase !== lastPhase) { lastPhase = st.phase; var np = grPhase(st); if (np.day === 2 && np.id !== 'end') grBigShow(host, { title: np.name, sub: np.say, color: '#b9862f' }); }
     if (!busy()) render();
     if (grWhispers(ctx, st, fid()).length > before) host.toast('神的低語：有新訊息');
     if (st.phase === 'end' && st.winner && lastEnd !== st.winner + ':' + st.v) { lastEnd = st.winner + ':' + st.v; host.save('endShown', lastEnd); ending(); }
   });
   grWatchWar(host, { peek: true, fast: 4000, slow: 10000 }, function (w) {
     var seen = warSt && warSt.nw.length ? warSt.nw[warSt.nw.length - 1][0] : 0, last = w.nw[w.nw.length - 1];
-    prevWar = warSt; warSt = w;
+    prevWar = warSt; warSt = w; watch(w);
     if (seen && last && last[0] > seen) host.toast('快訊：' + grNewsText(ctx, last));
     if (tab === 'adv' && !busy()) render();
     prevWar = null;
   });
-  render();
+  render(); grTick(host, root);
   host.every(25000 + Math.floor(Math.random() * 8000), refresh, { now: true });
   var k = host.param('k');
   if (k) { try { var u = new URL(location.href); u.searchParams.delete('k'); history.replaceState(null, '', u.href); } catch (e) {} setTimeout(function () { claim(k); }, 400); }
@@ -635,7 +761,7 @@ function grStaff(el, host, ctx, ctrl) {
       var secs = t0 ? Math.round((host.now() - t0) / 1000) : 0, team = base.sq;
       delete timers[tk]; host.save('timers', timers);
       if (act === 'pass' && host.activity) {   // 同一關重送是更新，所以上傳累計分數
-        var times = recs.filter(function (r) { return r.act === 'pass' && r.lv === T.id && String(r.sq) === team; }).length + 1;
+        var times = grLive(recs).filter(function (r) { return r.act === 'pass' && r.lv === T.id && String(r.sq) === team; }).length + 1;
         host.scoreSafe({ stage: 'd2-' + T.id, stageName: T.name, team: Number(team), score: pts * times });
       }
       msg = '第 ' + team + ' 隊' + word + '「' + T.name + '」'; host.toast(msg);
@@ -711,10 +837,33 @@ function grStaff(el, host, ctx, ctrl) {
         h('button', { class: 'btn sm' + (isOn ? '' : ' primary'), onclick: function () { set({ whispers: isOn ? on.filter(function (x) { return x !== o.id; }) : on.concat([o.id]) }); } }, isOn ? '收回' : '發布')));
     });
     box.appendChild(h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-msec' }, '神的低語（發布後學員「神諭」分頁看得到）'), ol));
+    var can = ph.id === 'd2-war' || ph.id === 'd2-final';
+    var fire = function (title, text, rec) {
+      host.modal({ title: title, body: h('div', null, text), actions: [{ text: '取消' }, { text: '發動', cls: 'primary', onClick: function () {
+        record(Object.assign({ act: 'event', ph: ph.id }, rec)); host.toast('已發動：' + title); draw(); } }] });
+    };
+    var evBtn = function (label, title, text, rec, off) { var b = h('button', { class: 'btn', onclick: function () { fire(title, text, rec); } }, label); b.disabled = !can || !!off; return b; };
+    var evRow = function (name, btns) { return h('div', null, h('div', { class: 'gr-msec' }, name), h('div', { class: 'gr-btns' }, btns)); };
+    var zl = ctx.trials.filter(function (x) { return !x.zero; });
+    box.appendChild(h('div', { class: 'card gr-mcard' }, h('div', { class: 'gr-msec' }, '戰場事件（攻城與泰坦之戰才能發動）'),
+      evRow(GR_EV.athena + '：城堡 +' + ctx.R.athena, ctx.F.map(function (f) { return evBtn(f.name, GR_EV.athena, f.name + '城堡 +' + ctx.R.athena, { ev: 'athena', fid: f.id }); })),
+      evRow(GR_EV.ares + '：攻擊 +' + ctx.R.ares + '%，' + ctx.R.evMin + ' 分鐘', ctx.F.map(function (f) { return evBtn(f.name, GR_EV.ares, f.name + '攻擊 +' + ctx.R.ares + '%', { ev: 'ares', fid: f.id }); })),
+      evRow(GR_EV.zeus + '：指定關卡攻擊 +' + ctx.R.zeus + '%，' + ctx.R.evMin + ' 分鐘', zl.map(function (x) { return evBtn(x.name, GR_EV.zeus, '「' + x.name + '」攻擊 +' + ctx.R.zeus + '%', { ev: 'zeus', lv: x.id }); })),
+      evRow('摧毀副塔', ctx.F.map(function (f) { return evBtn(f.name, '摧毀副塔', '直接摧毀' + f.name + '的副塔', { ev: 'raze', fid: f.id }); }).concat([evBtn('雙方', '摧毀副塔', '直接摧毀雙方副塔', { ev: 'raze', fid: 'all' })])),
+      evRow('決戰倒數（泰坦之戰）', [evBtn('開始 ' + ctx.R.finalMin + ' 分鐘倒數', GR_EV.countdown, '開始倒數。最後 3 分鐘攻擊力逐分提高。', { ev: 'countdown', min: ctx.R.finalMin }, ph.id !== 'd2-final')])));
+    var showUrl = new URL(location.href); showUrl.searchParams.set('view', 'show');
+    box.appendChild(h('div', { class: 'card gr-mcard' }, h('a', { class: 'btn', href: showUrl.href, target: '_blank' }, '打開投影畫面')));
     var prog = h('div');
     if (warSt && warSt.t) ctx.F.forEach(function (f) { var x = warSt.t[f.id] || { pct: 0, got: 0, max: 0 }; prog.appendChild(h('div', { class: 'small' }, h('b', { style: { color: f.color } }, f.name), '　第一天進度 ' + x.pct + '%（' + x.got + '/' + x.max + '）')); });
     var log = h('div', { class: 'gr-log' });
-    recs.slice(-12).reverse().forEach(function (r) { log.appendChild(h('div', { class: 'small' }, hm(r.at) + '　第 ' + r.sq + ' 隊　' + grActName(r.act) + ' ' + r.pts + '　' + (r.lvName || '') + (r.by ? '（' + r.by + '）' : ''))); });
+    grLive(recs).slice(-12).reverse().forEach(function (r) {
+      var what = r.act === 'event' ? (GR_EV[r.ev] || r.ev) + (r.fid && ctx.fById[r.fid] ? '　' + ctx.fById[r.fid].name : r.lv ? '　' + (ctx.tById[r.lv] || {}).name : '') : '第 ' + r.sq + ' 隊　' + grActName(r.act) + ' ' + r.pts + '　' + (r.lvName || '');
+      log.appendChild(h('div', { class: 'gr-logrow' }, h('span', { class: 'small grow' }, hm(r.at) + '　' + what + (r.by ? '（' + r.by + '）' : '')),
+        h('button', { class: 'btn sm', onclick: function () {
+          host.modal({ title: '撤銷這筆紀錄', body: h('div', null, what + '。血量會重新計算，已上傳的團隊分數不會退回。'), actions: [{ text: '取消' }, { text: '撤銷', cls: 'primary', onClick: function () { record({ act: 'undo', ref: grKey(r), ph: ph.id }); draw(); } }] });
+        } }, '撤銷')));
+    });
+    if (warSt && (warSt.w || ph.id === 'end')) box.appendChild(h('div', { class: 'card gr-mcard' }, grResults(h, ctx, warSt, t)));
     var rf = h('button', { class: 'btn sm' }, '重新統計');
     rf.onclick = function () { rf.disabled = true; load().then(function () { rf.disabled = false; }); };
     box.appendChild(h('div', { class: 'card gr-mcard' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('div', { class: 'gr-msec' }, '戰況'), rf), towers(), prog, log));
@@ -742,7 +891,7 @@ function grStaff(el, host, ctx, ctrl) {
     })(String(i));
     jobs.push(host.inbox(host.ch('w-tower'), 0).then(function (r) {
       var seen = {}, out = [];
-      (r.items || []).map(function (x) { return x.d || {}; }).concat(recs).forEach(function (d) { var k = [d.sq, d.lv, d.act, d.pts, d.at].join('|'); if (d.act && !seen[k]) { seen[k] = 1; out.push(d); } });
+      (r.items || []).map(function (x) { return x.d || {}; }).concat(recs).forEach(function (d) { var k = [d.sq, d.lv, d.act, d.pts, d.at, d.ev, d.ref].join('|'); if (d.act && !seen[k]) { seen[k] = 1; out.push(d); } });
       recs = out.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
     }, function () {}));
     return Promise.all(jobs).then(function () {

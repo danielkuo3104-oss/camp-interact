@@ -102,3 +102,33 @@
 @keyframes gr-pulse { from { opacity: .55; } to { opacity: 1; } }
 @keyframes gr-swirl { to { stroke-dashoffset: 216; } }
 @media (prefers-reduced-motion: reduce) { .gr-field * { animation: none !important; } }
+
+/* 大事件整頁提示（掛在 body 上） */
+.gr-over { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #fff4d6; background: radial-gradient(circle, rgba(10,8,14,.88), rgba(0,0,0,.96)); border: 6px solid var(--ev); animation: gr-over 3.8s both; font-family: 'Noto Serif TC','Songti TC',serif; }
+.gr-over-t { font-size: clamp(32px, 9vw, 96px); font-weight: 900; letter-spacing: 6px; text-shadow: 0 0 28px var(--ev); }
+.gr-over-s { font-size: clamp(16px, 3vw, 32px); }
+@keyframes gr-over { 0% { opacity: 0; } 8% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+.gr-banner { display: grid; gap: 6px; margin-bottom: 8px; }
+.gr-rit { position: relative; height: 24px; border-radius: 12px; overflow: hidden; background: #1a1426; border: 1px solid #6f4fc0; }
+.gr-rit i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #4b2a8a, #a47be0); transition: width 1s; }
+.gr-rit b { position: relative; display: block; text-align: center; font-size: 13px; line-height: 22px; color: #fff; }
+.gr-cd { text-align: center; font-size: 22px; font-weight: 900; color: #fff; background: #7a1d12; border-radius: 10px; padding: 6px; font-variant-numeric: tabular-nums; }
+.gr-buffs { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.gr-buffs span { padding: 3px 8px; border-radius: 999px; border: 1px solid #b9862f; }
+.gr-buffs em { font-style: normal; font-weight: 800; }
+.gr-raging { box-shadow: inset 0 0 0 4px #b3261e; border-radius: 14px; }
+.gr-field .gr-beam { stroke-dasharray: 100; animation: gr-beam 1.4s ease-out both; }
+.gr-field .gr-dmg { animation: gr-dmg 1.8s ease-out both; }
+@keyframes gr-beam { 0% { stroke-dashoffset: 100; opacity: 1; } 45% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes gr-dmg { 0%, 30% { opacity: 0; transform: translateY(20px); } 45%, 75% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-30px); } }
+.gr-res table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+.gr-res th, .gr-res td { padding: 4px 6px; text-align: right; border-bottom: 1px solid rgba(128,128,128,.3); }
+.gr-logrow { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.gr-show { background: #0e1013; color: #efe9da; padding: 12px; min-height: 100vh; box-sizing: border-box; }
+.gr-show-h { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 8px; }
+.gr-show-h b { font-size: 26px; }
+.gr-show-b { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.gr-show-map { flex: 1 1 360px; max-width: min(100%, 82vh); margin: 0 auto; }
+.gr-show-side { flex: 1 1 280px; min-width: 0; display: grid; gap: 12px; }
+.gr-show .gr-nrow { font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .gr-over, .gr-field .gr-beam, .gr-field .gr-dmg { animation: none; } .gr-field .gr-beam, .gr-field .gr-dmg { display: none; } }
